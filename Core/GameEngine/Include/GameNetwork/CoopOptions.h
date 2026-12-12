@@ -24,6 +24,7 @@
 #pragma once
 
 #include "Common/AsciiString.h"
+#include "Common/GameCommon.h"
 
 struct CoopOptions
 {
@@ -37,5 +38,6 @@ struct CoopOptions
 	/// Reads what toString() returned. Returns FALSE (and changes nothing) if the text is not valid.
 	Bool fromString(const char* text);
 
-	Bool isCashLocked;	///< The lobby offers no starting cash. The map is expected to hand out the money
+	GameDifficulty difficulty;	///< Same meaning as the difficulty of the single player campaigns
+	Bool isCashLocked;					///< The lobby offers no starting cash. The map is expected to hand out the money
 };

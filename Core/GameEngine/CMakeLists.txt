@@ -519,6 +519,7 @@ set(GAMEENGINE_SRC
 #    Include/GameLogic/WeaponStatus.h
     Include/GameNetwork/Connection.h
     Include/GameNetwork/ConnectionManager.h
+    Include/GameNetwork/CoopDifficultySelector.h
     Include/GameNetwork/CoopLobby.h
     Include/GameNetwork/CoopOptions.h
     Include/GameNetwork/DisconnectManager.h
@@ -1130,6 +1131,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/RankInfo.cpp
     Source/GameNetwork/Connection.cpp
     Source/GameNetwork/ConnectionManager.cpp
+    Source/GameNetwork/CoopDifficultySelector.cpp
     Source/GameNetwork/CoopLobby.cpp
     Source/GameNetwork/CoopOptions.cpp
     Source/GameNetwork/DisconnectManager.cpp

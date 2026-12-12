@@ -66,6 +66,7 @@
 #include "GameClient/MessageBox.h"
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/CoopDifficultySelector.h"
 #include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/IPEnumeration.h"
 #include "WWDownload/Registry.h"
@@ -1164,6 +1165,7 @@ void skirmishUpdateSlotList()
 										comboBoxColor, comboBoxPlayerTemplate,
 									  comboBoxTeam, nullptr, buttonStart, buttonMapStartPosition );
 		CoopLobby::updateCashDisplay(TheSkirmishGameInfo, comboBoxStartingCash);
+		CoopDifficultySelector::update(TheSkirmishGameInfo, comboBoxStartingCash);
 		updateMapStartSpots(TheSkirmishGameInfo, buttonMapStartPosition, FALSE);
     doUpdateSlotList = TRUE;
   }
@@ -1553,6 +1555,10 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
         {
           handleStartingCashSelection();
         }
+				else if (CoopDifficultySelector::handleSelection(control, TheSkirmishGameInfo))
+				{
+					// Nobody else needs to know. It is stored together with the slot list.
+				}
         else
         {
 				  for (Int i = 0; i < MAX_SLOTS; i++)

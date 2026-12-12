@@ -80,6 +80,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/CoopCampaign.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Scripts.h"
@@ -3402,7 +3403,8 @@ UnsignedInt Player::getOrStartSpecialPowerReadyFrame( const SpecialPowerTemplate
 //-------------------------------------------------------------------------------------------------
 void Player::friend_applyDifficultyBonusesForObject(Object* obj, Bool apply) const
 {
-	if (TheGameLogic->isInSinglePlayerGame())
+	// Coop missions have a difficulty too. Its bonuses are neutral on normal.
+	if (TheGameLogic->isInSinglePlayerGame() || CoopCampaign::isActive())
 	{
 		Real healthFactor = TheGlobalData->m_soloPlayerHealthBonusForDifficulty[getPlayerType()][getPlayerDifficulty()];
 		if (healthFactor != 1.0f)

@@ -26,6 +26,7 @@
 #include "Common/GlobalData.h"
 #include "GameClient/CoopMapInfo.h"
 #include "Common/WellKnownKeys.h"
+#include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
 #include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/GameInfo.h"
@@ -127,6 +128,8 @@ void applyOptions(GameInfo& gameInfo)
 		return;
 
 	const CoopOptions& options = gameInfo.getCoopOptions();
+
+	TheScriptEngine->setGlobalDifficulty(options.difficulty);
 
 	// The amount that is still selected in the hidden control must not have an effect. It is only
 	// replaced now, so that the lobby remembers it for other maps.

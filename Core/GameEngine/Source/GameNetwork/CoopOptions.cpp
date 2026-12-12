@@ -24,7 +24,8 @@
 
 //-------------------------------------------------------------------------------------------------
 CoopOptions::CoopOptions()
-	: isCashLocked(FALSE)
+	: difficulty(DIFFICULTY_NORMAL)
+	, isCashLocked(FALSE)
 {
 }
 
@@ -38,17 +39,21 @@ Bool CoopOptions::isDefault() const
 AsciiString CoopOptions::toString() const
 {
 	AsciiString text;
-	text.format("%d", isCashLocked ? 1 : 0);
+	text.format("%d,%d", (Int)difficulty, isCashLocked ? 1 : 0);
 	return text;
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool CoopOptions::fromString(const char* text)
 {
+	Int newDifficulty = DIFFICULTY_NORMAL;
 	Int cashLocked = 0;
-	if (sscanf(text, "%d", &cashLocked) != 1)
+	if (sscanf(text, "%d,%d", &newDifficulty, &cashLocked) != 2)
+		return FALSE;
+	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
 		return FALSE;
 
+	difficulty = (GameDifficulty)newDifficulty;
 	isCashLocked = cashLocked != 0;
 	return TRUE;
 }

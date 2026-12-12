@@ -59,6 +59,7 @@
 #include "Common/MultiplayerSettings.h"
 #include "GameClient/GameText.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/CoopDifficultySelector.h"
 #include "GameNetwork/CoopLobby.h"
 
 
@@ -631,6 +632,23 @@ static void handleStartingCashSelection()
   }
 }
 
+static void handleCoopDifficultyChange()
+{
+	LANGameInfo *myGame = TheLAN->GetMyGame();
+
+	LANPreferences pref;
+	CoopDifficultySelector::save(*myGame, pref);
+	pref.write();
+
+	myGame->resetAccepted();
+	if (!s_isIniting)
+	{
+		// send around the new data
+		TheLAN->RequestGameOptions(GenerateGameOptionsString(), true);
+		lanUpdateSlotList(); // Update the accepted button UI
+	}
+}
+
 static void handleLimitSuperweaponsClick()
 {
   LANGameInfo *myGame = TheLAN->GetMyGame();
@@ -668,6 +686,7 @@ void lanUpdateSlotList()
 	UpdateSlotList( TheLAN->GetMyGame(), comboBoxPlayer, comboBoxColor,
 		comboBoxPlayerTemplate, comboBoxTeam, buttonAccept, buttonStart, buttonMapStartPosition);
 	CoopLobby::updateCashDisplay(TheLAN->GetMyGame(), comboBoxStartingCash);
+	CoopDifficultySelector::update(TheLAN->GetMyGame(), comboBoxStartingCash);
 
 	updateMapStartSpots(TheLAN->GetMyGame(), buttonMapStartPosition);
 }
@@ -872,6 +891,7 @@ void LanGameOptionsMenuInit( WindowLayout *layout, void *userData )
 		game->setMap(mapName);
     game->setStartingCash( pref.getStartingCash() );
     game->setSuperweaponRestriction( pref.getSuperweaponRestricted() ? 1 : 0 );
+		CoopDifficultySelector::restore(*game, pref);
 		if (mapData != nullptr)
 		{
 			TheLAN->GetMyGame()->getSlot(0)->setMapAvailability(true);
@@ -1165,6 +1185,10 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
         {
           handleStartingCashSelection();
         }
+				else if (CoopDifficultySelector::handleSelection(control, TheLAN->GetMyGame()))
+				{
+					handleCoopDifficultyChange();
+				}
         else
         {
 				  for (Int i = 0; i < MAX_SLOTS; i++)

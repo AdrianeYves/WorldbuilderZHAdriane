@@ -45,6 +45,9 @@ void lockSlotControls(GameInfo* game, GameWindow* comboColor[], GameWindow* comb
 void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* comboColor[],
 	GameWindow* comboPlayerTemplate[], GameWindow* comboTeam[]);
 
+/// Returns the label of the starting cash, or nullptr if the window file has none.
+GameWindow* findCashLabel(GameWindow* comboStartingCash);
+
 /// Hides the starting cash and its label while the coop campaign does not offer it.
 void updateCashDisplay(const GameInfo* game, GameWindow* comboStartingCash);
 

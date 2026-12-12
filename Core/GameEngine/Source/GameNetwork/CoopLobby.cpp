@@ -144,7 +144,10 @@ static void enforceOptions(GameInfo* game, Bool isCoopMap)
 	CoopOptions options;
 #if RTS_ZEROHOUR
 	if (isCoopMap)
+	{
+		options.difficulty = game->getCoopOptions().difficulty;
 		CoopCampaignFile::loadOptions(game->getMap(), options);
+	}
 #endif
 	game->setCoopOptions(options);
 }
@@ -308,7 +311,7 @@ void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* co
 
 //-------------------------------------------------------------------------------------------------
 // The label has no name, but it is next to the combo box.
-static GameWindow* findCashLabel(GameWindow* comboStartingCash)
+GameWindow* findCashLabel(GameWindow* comboStartingCash)
 {
 	GameWindow* parent = comboStartingCash->winGetParent();
 	GameWindow* window = parent ? parent->winGetChild() : nullptr;
