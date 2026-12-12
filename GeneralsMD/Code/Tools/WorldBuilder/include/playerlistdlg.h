@@ -27,6 +27,15 @@
 
 #include "GameLogic/SidesList.h"
 #include "CButtonShowColor.h"
+#include <vector>
+
+/// One "Set Name" in the player list. Several are applied in the order they were made.
+struct PlayerRename
+{
+	AsciiString m_from;
+	AsciiString m_to;
+};
+typedef std::vector<PlayerRename> PlayerRenameVec;
 
 /////////////////////////////////////////////////////////////////////////////
 // PlayerListDlg dialog
@@ -36,6 +45,10 @@ class PlayerListDlg : public CDialog
 // Construction
 public:
 	PlayerListDlg(CWnd* pParent = NULL);   // standard constructor
+
+	/// Rename a player and everything in the sides list that refers to it by name: its teams, the
+	/// other players' allies & enemies, and the script parameters. Returns false if not possible.
+	static Bool renamePlayer(SidesList& sides, const AsciiString& from, const AsciiString& to);
 
 // Dialog Data
 	//{{AFX_DATA(PlayerListDlg)
@@ -57,6 +70,7 @@ protected:
 	Int					m_updating;
 	SidesList			m_sides;
 	Int					m_curPlayerIdx;
+	PlayerRenameVec		m_renames;			///< renames made since the dialog opened
 	CButtonShowColor	m_colorButton;
 
 	void updateTheUI(void);

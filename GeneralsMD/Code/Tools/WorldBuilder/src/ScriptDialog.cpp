@@ -24,6 +24,7 @@
 #include "WorldBuilderDoc.h"
 #include "CUndoable.h"
 #include "ScriptDialog.h"
+#include "playerlistdlg.h"
 #include "GameLogic/ScriptEngine.h"
 #include "ScriptProperties.h"
 #include "ScriptConditions.h"
@@ -1998,6 +1999,24 @@ void ScriptDialog::reloadPlayer(Int playerIndex, ScriptList *pSL)
 	pTree->SetRedraw(TRUE);
 	pTree->Invalidate();
 	pTree->UpdateWindow();
+}
+
+/*static*/ void ScriptDialog::onPlayerRenamed(const AsciiString& from, const AsciiString& to)
+{
+	if (m_staticThis == NULL || !PlayerListDlg::renamePlayer(m_staticThis->m_sides, from, to))
+		return;
+
+	Int index = -1;
+	if (m_staticThis->mTree == NULL || !::IsWindow(m_staticThis->mTree->GetSafeHwnd()) ||
+			m_staticThis->m_sides.findSideInfo(to, &index) == NULL)
+		return;
+
+	ListType sel;
+	sel.m_objType = ListType::PLAYER_TYPE;
+	sel.m_playerIndex = index;
+	HTREEITEM item = m_staticThis->findItem(sel);
+	if (item)
+		m_staticThis->mTree->SetItemText(item, to.str());
 }
 
 void ScriptDialog::updateSelection(ListType sel)

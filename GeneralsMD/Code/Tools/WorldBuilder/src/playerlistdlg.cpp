@@ -26,10 +26,12 @@
 #include "WorldBuilderDoc.h"
 #include "CUndoable.h"
 #include "addplayerdialog.h"
+#include "ScriptDialog.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/MultiplayerSettings.h"
 #include "GameLogic/SidesList.h"
+#include "GameLogic/Scripts.h"
 #include "GameClient/GameText.h"
 #include "Common/UnicodeString.h"
 
@@ -43,45 +45,198 @@ static Bool islegalplayernamechar(char c)
 	return ::isalnum(c) || c == '_';
 }
 
-static void fixDefaultTeamName(SidesList& sides, AsciiString oldpname, AsciiString newpname)
+static AsciiString defaultTeamName(const AsciiString& playerName)
 {
-	AsciiString tname;
-	tname.set("team");
-	tname.concat(oldpname);
-	TeamsInfo *ti = sides.findTeamInfo(tname);
-	if (ti)
+	AsciiString tname("team");
+	tname.concat(playerName);
+	return tname;
+}
+
+static void renameInTokenList(Dict *d, NameKeyType key, const AsciiString& from, const AsciiString& to)
+{
+	AsciiString list = d->getAsciiString(key);
+	AsciiString newList, token;
+	Bool changed = false;
+	while (list.nextToken(&token))
 	{
-		tname.set("team");
-		tname.concat(newpname);
-		DEBUG_LOG(("rename team %s -> %s\n",ti->getDict()->getAsciiString(TheKey_teamName).str(),tname.str()));
-		ti->getDict()->setAsciiString(TheKey_teamName, tname);
-		ti->getDict()->setAsciiString(TheKey_teamOwner, newpname);
+		if (token == from)
+		{
+			token = to;
+			changed = true;
+		}
+		if (!newList.isEmpty())
+			newList.concat(" ");
+		newList.concat(token);
 	}
-	else
+	if (changed)
+		d->setAsciiString(key, newList);
+}
+
+static void renameInParameter(Parameter *parm, const AsciiString& from, const AsciiString& to)
+{
+	if (parm == NULL)
+		return;
+
+	if (parm->getParameterType() == Parameter::SIDE)
 	{
-		DEBUG_CRASH(("team not found"));
+		if (parm->getString() == from)
+			parm->friend_setString(to);
+	}
+	else if (parm->getParameterType() == Parameter::TEAM)
+	{
+		if (parm->getString() == defaultTeamName(from))
+			parm->friend_setString(defaultTeamName(to));
 	}
 }
 
-static void updateAllTeams(SidesList& sides, AsciiString oldpname, AsciiString newpname)
+static void renameInActions(ScriptAction *action, const AsciiString& from, const AsciiString& to)
 {
-	Int numTeams = sides.getNumTeams();
-	for (Int i = 0; i < numTeams; ++i) {
-		TeamsInfo *teamInfo = sides.getTeamInfo(i);
-		if (teamInfo) {
-			Bool exists;
-			Dict *dict = teamInfo->getDict();
-			
-			AsciiString teamOwner = dict->getAsciiString(TheKey_teamOwner, &exists);
+	for (; action; action = action->getNext())
+	{
+		for (Int i = 0; i < action->getNumParameters(); i++)
+			renameInParameter(action->getParameter(i), from, to);
+	}
+}
 
-			if (exists && teamOwner.compare(oldpname) == 0) {
-				dict->setAsciiString(TheKey_teamOwner, newpname);
+static void renameInScripts(Script *script, const AsciiString& from, const AsciiString& to)
+{
+	for (; script; script = script->getNext())
+	{
+		for (OrCondition *orCond = script->getOrCondition(); orCond; orCond = orCond->getNextOrCondition())
+		{
+			for (Condition *cond = orCond->getFirstAndCondition(); cond; cond = cond->getNext())
+			{
+				for (Int i = 0; i < cond->getNumParameters(); i++)
+					renameInParameter(cond->getParameter(i), from, to);
 			}
 		}
+		renameInActions(script->getAction(), from, to);
+		renameInActions(script->getFalseAction(), from, to);
 	}
 }
 
+/*static*/ Bool PlayerListDlg::renamePlayer(SidesList& sides, const AsciiString& from, const AsciiString& to)
+{
+	// the neutral player is identified by its empty name, so it can't be renamed.
+	if (from.isEmpty() || to.isEmpty())
+		return false;
 
+	SidesInfo *renamed = sides.findSideInfo(from);
+	if (renamed == NULL || sides.findSideInfo(to) != NULL)
+		return false;
+
+	// a team may not share its name with a player, and the player's default team needs its name free.
+	if (sides.findTeamInfo(to) != NULL || sides.findTeamInfo(defaultTeamName(to)) != NULL)
+		return false;
+
+	renamed->getDict()->setAsciiString(TheKey_playerName, to);
+
+	Int i;
+	for (i = 0; i < sides.getNumTeams(); i++)
+	{
+		Dict *tdict = sides.getTeamInfo(i)->getDict();
+		if (tdict->getAsciiString(TheKey_teamOwner) == from)
+			tdict->setAsciiString(TheKey_teamOwner, to);
+		if (tdict->getAsciiString(TheKey_teamName) == defaultTeamName(from))
+			tdict->setAsciiString(TheKey_teamName, defaultTeamName(to));
+	}
+
+	// any player's scripts can refer to this one, so go through all of them.
+	for (i = 0; i < sides.getNumSides(); i++)
+	{
+		SidesInfo *si = sides.getSideInfo(i);
+		renameInTokenList(si->getDict(), TheKey_playerAllies, from, to);
+		renameInTokenList(si->getDict(), TheKey_playerEnemies, from, to);
+
+		ScriptList *scripts = si->getScriptList();
+		if (scripts == NULL)
+			continue;
+		renameInScripts(scripts->getScript(), from, to);
+		for (ScriptGroup *group = scripts->getScriptGroup(); group; group = group->getNext())
+			renameInScripts(group->getScript(), from, to);
+	}
+	return true;
+}
+
+// Map objects store the name of their team. Returns what that name is after the renames; only a
+// player's default team changes its name along with the player.
+static AsciiString teamNameAfterRenames(AsciiString teamName, const PlayerRenameVec& renames)
+{
+	for (size_t i = 0; i < renames.size(); i++)
+	{
+		if (teamName == defaultTeamName(renames[i].m_from))
+			teamName = defaultTeamName(renames[i].m_to);
+	}
+	return teamName;
+}
+
+// The sides list edit plus the matching change to the map objects, as one undo step.
+class PlayerListUndoable : public SidesListUndoable
+{
+protected:
+	PlayerRenameVec						m_renames;
+	std::vector<MapObject *>	m_objects;		///< objects on a renamed team. (the undo stack keeps deleted objects alive.)
+	std::vector<AsciiString>	m_oldTeams;
+	std::vector<AsciiString>	m_newTeams;
+
+public:
+	PlayerListUndoable(const SidesList& newSL, const PlayerRenameVec& renames, CWorldBuilderDoc *pDoc) :
+		SidesListUndoable(newSL, pDoc),
+		m_renames(renames)
+	{
+		if (m_renames.empty())
+			return;
+		for (MapObject *pObj = MapObject::getFirstMapObject(); pObj; pObj = pObj->getNext())
+		{
+			Bool exists = false;
+			AsciiString oldTeam = pObj->getProperties()->getAsciiString(TheKey_originalOwner, &exists);
+			if (!exists)
+				continue;
+			AsciiString newTeam = teamNameAfterRenames(oldTeam, m_renames);
+			if (newTeam == oldTeam)
+				continue;
+			m_objects.push_back(pObj);
+			m_oldTeams.push_back(oldTeam);
+			m_newTeams.push_back(newTeam);
+		}
+	}
+
+	// Objects first: the base class refreshes the panels and the 3d view, which look up the owners.
+	virtual void Do(void)
+	{
+		setTeams(m_newTeams);
+		for (size_t i = 0; i < m_renames.size(); i++)
+			ScriptDialog::onPlayerRenamed(m_renames[i].m_from, m_renames[i].m_to);
+		SidesListUndoable::Do();
+	}
+
+	virtual void Undo(void)
+	{
+		setTeams(m_oldTeams);
+		for (size_t i = m_renames.size(); i > 0; i--)
+			ScriptDialog::onPlayerRenamed(m_renames[i-1].m_to, m_renames[i-1].m_from);
+		SidesListUndoable::Undo();
+	}
+
+protected:
+	void setTeams(const std::vector<AsciiString>& teams)
+	{
+		for (size_t i = 0; i < m_objects.size(); i++)
+			m_objects[i]->getProperties()->setAsciiString(TheKey_originalOwner, teams[i]);
+	}
+};
+
+// MapObject::countMapObjectsWithOwner(), but the map still has the names from before this dialog.
+static Int countObjectsOnTeam(const AsciiString& teamName, const PlayerRenameVec& renames)
+{
+	Int count = 0;
+	for (MapObject *pObj = MapObject::getFirstMapObject(); pObj; pObj = pObj->getNext())
+	{
+		if (teamNameAfterRenames(pObj->getProperties()->getAsciiString(TheKey_originalOwner), renames) == teamName)
+			++count;
+	}
+	return count;
+}
 
 static void ensureValidPlayerName(Dict *d)
 {
@@ -395,7 +550,7 @@ void PlayerListDlg::OnRemoveplayer()
 		Dict *tdict = m_sides.getTeamInfo(i)->getDict();
 		if (tdict->getAsciiString(TheKey_teamOwner) == pname)
 		{
-			count += MapObject::countMapObjectsWithOwner(tdict->getAsciiString(TheKey_teamName));
+			count += countObjectsOnTeam(tdict->getAsciiString(TheKey_teamName), m_renames);
 		}
 	} 
 
@@ -603,6 +758,7 @@ BOOL PlayerListDlg::OnInitDialog()
 	
 	m_updating = 0;
 	m_sides = *TheSidesList;
+	m_renames.clear();
 	m_curPlayerIdx = thePrevCurPlyr;
 
 	CRect rect;
@@ -750,7 +906,7 @@ void PlayerListDlg::OnOK()
 	DEBUG_ASSERTLOG(!modified,("had to clean up sides in CTeamsDialog::OnOK"));
 
 	CWorldBuilderDoc* pDoc = CWorldBuilderDoc::GetActiveDoc();
-	SidesListUndoable *pUndo = new SidesListUndoable(m_sides, pDoc);
+	PlayerListUndoable *pUndo = new PlayerListUndoable(m_sides, m_renames, pDoc);
 	pDoc->AddAndDoUndoable(pUndo);
 	REF_PTR_RELEASE(pUndo); // belongs to pDoc now.
 
@@ -800,24 +956,26 @@ void PlayerListDlg::OnChangePlayername()
 	char buf[1024];
 	playername->GetWindowText(buf, sizeof(buf)-2);
 
-	Dict *pdict = m_sides.getSideInfo(m_curPlayerIdx)->getDict();
-	AsciiString pnamenew(buf);
-	AsciiString pnameold = pdict->getAsciiString(TheKey_playerName);
+	AsciiString pnameold = m_sides.getSideInfo(m_curPlayerIdx)->getDict()->getAsciiString(TheKey_playerName);
+	if (pnameold.isEmpty())
+		return;	// neutral has no name to change.
 
-	if (pnameold == pnamenew)
-		return;	// hmm, no change, so just punt.
+	// clean up the name first, so that everything that refers to the player gets the same one.
+	Dict tmp;
+	tmp.setAsciiString(TheKey_playerName, AsciiString(buf));
+	ensureValidPlayerName(&tmp);
 
-	if (m_sides.findSideInfo(pnamenew))
+	PlayerRename rename;
+	rename.m_from = pnameold;
+	rename.m_to = tmp.getAsciiString(TheKey_playerName);
+
+	if (rename.m_from != rename.m_to)
 	{
-		::AfxMessageBox(IDS_NAME_IN_USE);
-	}
-	else
-	{
-		pdict->setAsciiString(TheKey_playerName, pnamenew);
-		ensureValidPlayerName(pdict);
-		
-		updateAllTeams(m_sides, pnameold, pnamenew);
-		fixDefaultTeamName(m_sides, pnameold, pnamenew);
+		// the objects on the map are renamed in OnOK, since this dialog can still be cancelled.
+		if (renamePlayer(m_sides, rename.m_from, rename.m_to))
+			m_renames.push_back(rename);
+		else
+			::AfxMessageBox(IDS_NAME_IN_USE);
 	}
 
 	updateTheUI();

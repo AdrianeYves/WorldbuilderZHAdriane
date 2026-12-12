@@ -97,6 +97,9 @@ public:
 	static void SaveScriptWarningsState();
 	static Bool LoadScriptWarningsState();
 
+	/// The editor works on its own copy of the sides; keep an open one in step with the player list.
+	static void onPlayerRenamed(const AsciiString& from, const AsciiString& to);
+
 
 	/// To allow CSDTreeCtrl access to these member functions of ScriptDialog
 	Script *friend_getCurScript(void);
