@@ -78,6 +78,10 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "IsChallengeCampaign",			INI::parseBool,				nullptr, offsetof( Campaign, m_isChallengeCampaign ) },
 	{ "PlayerFaction",		INI::parseAsciiString,					nullptr, offsetof( Campaign, m_playerFactionName ) },
 	{ "DisableMoneySelector",	INI::parseBool,						nullptr, offsetof( Campaign, m_disableMoneySelector ) },
+	{ "ScaleEnemies",					INI::parseBool,						nullptr, offsetof( Campaign, m_scaleEnemies ) },
+	{ "EnemyUnitsPerExtraPlayer",				INI::parseInt,	nullptr, offsetof( Campaign, m_enemyUnitsPerExtraPlayer ) },
+	{ "EnemyMoneyPerExtraPlayer",				INI::parseInt,	nullptr, offsetof( Campaign, m_enemyMoneyPerExtraPlayer ) },
+	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,	nullptr, offsetof( Campaign, m_enemyBuildSpeedPerExtraPlayer ) },
 
 	{ nullptr,										nullptr,													nullptr, 0 }
 
@@ -116,7 +120,11 @@ void INI::parseCampaignDefinition( INI *ini )
 //-----------------------------------------------------------------------------
 Campaign::Campaign():
 	m_isChallengeCampaign(FALSE),
-	m_disableMoneySelector(FALSE)
+	m_disableMoneySelector(FALSE),
+	m_scaleEnemies(FALSE),
+	m_enemyUnitsPerExtraPlayer(50),
+	m_enemyMoneyPerExtraPlayer(50),
+	m_enemyBuildSpeedPerExtraPlayer(25)
 {
 	m_missions.clear();
 	m_firstMission.clear();

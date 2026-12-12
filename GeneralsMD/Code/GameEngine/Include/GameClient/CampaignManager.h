@@ -110,6 +110,10 @@ public:
 	Bool m_isChallengeCampaign;
 	AsciiString m_playerFactionName;
 	Bool m_disableMoneySelector;				///< coop campaigns: the lobby offers no starting cash
+	Bool m_scaleEnemies;								///< coop campaigns: enemies get stronger with every player after the first
+	Int m_enemyUnitsPerExtraPlayer;			///< in percent, only used if m_scaleEnemies is set
+	Int m_enemyMoneyPerExtraPlayer;			///< in percent, only used if m_scaleEnemies is set
+	Int m_enemyBuildSpeedPerExtraPlayer;	///< in percent, only used if m_scaleEnemies is set
 };
 
 class CampaignManager : public Snapshot

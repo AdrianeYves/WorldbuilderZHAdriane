@@ -26,6 +26,9 @@
 CoopOptions::CoopOptions()
 	: difficulty(DIFFICULTY_NORMAL)
 	, isCashLocked(FALSE)
+	, enemyUnitsPercent(0)
+	, enemyMoneyPercent(0)
+	, enemyBuildSpeedPercent(0)
 {
 }
 
@@ -39,8 +42,15 @@ Bool CoopOptions::isDefault() const
 AsciiString CoopOptions::toString() const
 {
 	AsciiString text;
-	text.format("%d,%d", (Int)difficulty, isCashLocked ? 1 : 0);
+	text.format("%d,%d,%d,%d,%d", (Int)difficulty, isCashLocked ? 1 : 0,
+		enemyUnitsPercent, enemyMoneyPercent, enemyBuildSpeedPercent);
 	return text;
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool isValidPercent(Int percent)
+{
+	return percent >= 0 && percent <= CoopOptions::MAX_PERCENT;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -48,12 +58,20 @@ Bool CoopOptions::fromString(const char* text)
 {
 	Int newDifficulty = DIFFICULTY_NORMAL;
 	Int cashLocked = 0;
-	if (sscanf(text, "%d,%d", &newDifficulty, &cashLocked) != 2)
+	Int unitsPercent = 0;
+	Int moneyPercent = 0;
+	Int buildSpeedPercent = 0;
+	if (sscanf(text, "%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent) != 5)
 		return FALSE;
 	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
+		return FALSE;
+	if (!isValidPercent(unitsPercent) || !isValidPercent(moneyPercent) || !isValidPercent(buildSpeedPercent))
 		return FALSE;
 
 	difficulty = (GameDifficulty)newDifficulty;
 	isCashLocked = cashLocked != 0;
+	enemyUnitsPercent = unitsPercent;
+	enemyMoneyPercent = moneyPercent;
+	enemyBuildSpeedPercent = buildSpeedPercent;
 	return TRUE;
 }

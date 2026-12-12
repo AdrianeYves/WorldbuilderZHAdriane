@@ -66,6 +66,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/CaveContain.h"
@@ -4072,7 +4073,7 @@ void ScriptActions::doSetMoney(const AsciiString& playerName, Int money)
 		return;
 
 	m->withdraw(m->countMoney());
-	m->deposit(money, FALSE, FALSE);
+	m->deposit(CoopEnemyScaling::scaleScriptCash(*player, money), FALSE, FALSE);
 }
 
 //-------------------------------------------------------------------------------------------------

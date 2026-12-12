@@ -28,6 +28,8 @@
 
 struct CoopOptions
 {
+	enum { MAX_PERCENT = 500 };
+
 	CoopOptions();
 
 	/// TRUE if the game plays like it has no coop options at all.
@@ -40,4 +42,9 @@ struct CoopOptions
 
 	GameDifficulty difficulty;	///< Same meaning as the difficulty of the single player campaigns
 	Bool isCashLocked;					///< The lobby offers no starting cash. The map is expected to hand out the money
+
+	// What the enemies of the players get on top, in percent for each player after the first. 0 is off.
+	Int enemyUnitsPercent;				///< more units in every team
+	Int enemyMoneyPercent;				///< more starting cash
+	Int enemyBuildSpeedPercent;		///< faster production and construction
 };

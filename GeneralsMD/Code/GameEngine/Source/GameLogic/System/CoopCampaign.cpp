@@ -26,6 +26,7 @@
 #include "Common/GlobalData.h"
 #include "GameClient/CoopMapInfo.h"
 #include "Common/WellKnownKeys.h"
+#include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
 #include "GameNetwork/CoopLobby.h"
@@ -135,6 +136,8 @@ void applyOptions(GameInfo& gameInfo)
 	// replaced now, so that the lobby remembers it for other maps.
 	if (options.isCashLocked)
 		gameInfo.setStartingCash(TheGlobalData->m_defaultStartingCash);
+
+	CoopEnemyScaling::applyToMap(gameInfo);
 }
 
 }

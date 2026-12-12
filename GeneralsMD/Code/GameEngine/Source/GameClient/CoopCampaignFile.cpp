@@ -80,23 +80,44 @@ AsciiString getNextMap(const AsciiString& mapName)
 }
 
 //-------------------------------------------------------------------------------------------------
+static Int clampPercent(Int percent)
+{
+	return clamp(0, percent, (Int)CoopOptions::MAX_PERCENT);
+}
+
+//-------------------------------------------------------------------------------------------------
 void loadOptions(const AsciiString& mapName, CoopOptions& options)
 {
 	static std::string s_mapName;
 	static Bool s_hasCampaign = FALSE;
-	static Bool s_isCashLocked = FALSE;
+	static CoopOptions s_options;
 
 	if (s_mapName != mapName.str())
 	{
 		s_mapName = mapName.str();
 		CampaignManager campaignManager;
 		s_hasCampaign = loadMission(mapName, campaignManager);
+		s_options = CoopOptions();
 		if (s_hasCampaign)
-			s_isCashLocked = campaignManager.getCurrentCampaign()->m_disableMoneySelector;
+		{
+			const Campaign* campaign = campaignManager.getCurrentCampaign();
+			s_options.isCashLocked = campaign->m_disableMoneySelector;
+			if (campaign->m_scaleEnemies)
+			{
+				s_options.enemyUnitsPercent = clampPercent(campaign->m_enemyUnitsPerExtraPlayer);
+				s_options.enemyMoneyPercent = clampPercent(campaign->m_enemyMoneyPerExtraPlayer);
+				s_options.enemyBuildSpeedPercent = clampPercent(campaign->m_enemyBuildSpeedPerExtraPlayer);
+			}
+		}
 	}
 
-	if (s_hasCampaign)
-		options.isCashLocked = s_isCashLocked;
+	if (!s_hasCampaign)
+		return;
+
+	// The difficulty is selected in the lobby.
+	const GameDifficulty difficulty = options.difficulty;
+	options = s_options;
+	options.difficulty = difficulty;
 }
 
 }
