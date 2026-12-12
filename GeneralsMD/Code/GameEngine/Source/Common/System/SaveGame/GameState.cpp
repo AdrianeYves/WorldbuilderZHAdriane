@@ -901,6 +901,17 @@ static AsciiString getMapLeafAndDirName(const AsciiString& in)
 }
 
 // ------------------------------------------------------------------------------------------------
+// Returns the path of a map inside the given maps directory, including the folders that group maps,
+// such as foo\bar\bar.map for c:\mydocs\c&cdata\maps\foo\bar\bar.map
+static AsciiString getMapPathInDirectory(const AsciiString& in, const AsciiString& mapDir)
+{
+	const char* p = in.str() + mapDir.getLength();
+	while (isPathSeparator(*p))
+		++p;
+	return p;
+}
+
+// ------------------------------------------------------------------------------------------------
 const char* PORTABLE_SAVE				= "Save\\";
 const char* PORTABLE_MAPS				= "Maps\\";
 const char* PORTABLE_USER_MAPS	= "UserData\\Maps\\";
@@ -921,8 +932,9 @@ AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const
 	}
 	else if (in.startsWithNoCase(TheMapCache->getUserMapDir()))
 	{
+		// TheSuperHackers @bugfix Keeps the folders that group user maps, because the map cannot be found without them.
 		prefix = PORTABLE_USER_MAPS;
-		prefix.concat(getMapLeafAndDirName(in));
+		prefix.concat(getMapPathInDirectory(in, TheMapCache->getUserMapDir()));
 	}
 	else
 	{
@@ -962,7 +974,7 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
 		prefix = TheMapCache->getUserMapDir();
 		prefix.concat("\\");
 		containingBasePath = prefix;
-		prefix.concat(getMapLeafAndDirName(in));
+		prefix.concat(getMapPathInDirectory(in, PORTABLE_USER_MAPS));
 	}
 	else
 	{
