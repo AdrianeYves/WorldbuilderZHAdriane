@@ -90,6 +90,7 @@
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/CampaignManager.h"
+#include "GameClient/CoopCampaignFile.h"
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
@@ -342,11 +343,13 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 		}
 		else if( TheGameLogic->isInLanGame())
 		{
+			CoopCampaignFile::preselectNextMission();
 			initLANMultiPlayer();
 			TheTransitionHandler->setGroup("ScoreScreenShow");
 		}
 		else if( TheGameLogic->isInSkirmishGame())
 		{
+			CoopCampaignFile::preselectNextMission();
 			initSkirmish();
 			TheTransitionHandler->setGroup("ScoreScreenShow");
 		}

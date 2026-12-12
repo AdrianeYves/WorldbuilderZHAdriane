@@ -23,7 +23,12 @@
 #include "GameClient/CoopCampaignFile.h"
 
 #include "Common/FileSystem.h"
+#include "Common/GlobalData.h"
 #include "Common/INI.h"
+#include "Common/QuotedPrintable.h"
+#include "Common/UserPreferences.h"
+#include "GameClient/MapUtil.h"
+#include "GameLogic/GameLogic.h"
 #include "GameNetwork/FileTransfer.h"
 
 namespace CoopCampaignFile
@@ -64,6 +69,37 @@ Bool loadMission(const AsciiString& mapName, CampaignManager& campaignManager)
 	}
 
 	return campaignManager.setMissionByMap(mapName.str() + campaignDir.getLength() + 1);
+}
+
+//-------------------------------------------------------------------------------------------------
+void preselectNextMission()
+{
+	if (!TheCampaignManager->isVictorious())
+		return;
+
+	const char* preferencesFileName = nullptr;
+	if (TheGameLogic->isInLanGame())
+		preferencesFileName = "Network.ini";
+	else if (TheGameLogic->isInSkirmishGame())
+		preferencesFileName = "Skirmish.ini";
+	else
+		return;
+
+	const AsciiString mapName = TheGlobalData->m_mapName;
+	CampaignManager campaignManager;
+	if (!loadMission(mapName, campaignManager) || !campaignManager.gotoNextMission())
+		return;
+
+	AsciiString nextMapName;
+	nextMapName.format("%s\\%s", getCampaignDir(mapName).str(), campaignManager.getCurrentMap().str());
+	nextMapName.toLower();
+	if (!isValidMap(nextMapName, TRUE))
+		return;
+
+	UserPreferences preferences;
+	preferences.load(preferencesFileName);
+	preferences["Map"] = AsciiStringToQuotedPrintable(nextMapName);
+	preferences.write();
 }
 
 }

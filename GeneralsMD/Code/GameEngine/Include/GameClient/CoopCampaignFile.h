@@ -53,4 +53,8 @@ private:
 /// Returns FALSE if the map is not part of a coop campaign.
 Bool loadMission(const AsciiString& mapName, CampaignManager& campaignManager);
 
+/// Call when a skirmish or LAN game has ended. If it was a won mission of a coop campaign, then the
+/// map of the next mission is the preselected map when the next game is created.
+void preselectNextMission();
+
 }
