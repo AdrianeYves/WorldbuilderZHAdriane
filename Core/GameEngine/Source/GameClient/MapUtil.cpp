@@ -646,12 +646,7 @@ Bool MapCache::addMap(
 	md.m_waypoints.update();
 	md.m_numPlayers = md.m_waypoints.m_numStartSpots;
 	md.m_isMultiplayer = (md.m_numPlayers >= 2);
-	if (CoopMapInfo::getNumCoopSides() >= 2)
-	{
-		// Coop map: one player slot per CoopPlayerN side, no Player_N_Start waypoints needed.
-		md.m_numPlayers = CoopMapInfo::getNumCoopSides();
-		md.m_isMultiplayer = TRUE;
-	}
+	CoopMapInfo::applyToMetaData(md);
 	md.m_timestamp.m_highTimeStamp = fileInfo.timestampHigh;
 	md.m_timestamp.m_lowTimeStamp = fileInfo.timestampLow;
 	md.m_supplyPositions = m_supplyPositions;

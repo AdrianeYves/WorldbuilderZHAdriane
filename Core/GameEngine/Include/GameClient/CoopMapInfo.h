@@ -27,6 +27,7 @@
 
 class DataChunkInput;
 struct DataChunkInfo;
+class MapMetaData;
 
 namespace CoopMapInfo
 {
@@ -40,7 +41,8 @@ void reset();
 /// Chunk parser for the "SidesList" chunk. Records which CoopPlayerN sides the map defines.
 Bool parseSidesChunk(DataChunkInput& file, DataChunkInfo* info, void* userData);
 
-/// Number of consecutive sides CoopPlayer1..N found in the last parsed map. 0 if not a coop map.
-Int getNumCoopSides();
+/// If the last parsed map defines at least CoopPlayer1 and CoopPlayer2, flags it as a multiplayer map
+/// with one player slot per CoopPlayerN side. Does nothing for any other map.
+void applyToMetaData(MapMetaData& md);
 
 }

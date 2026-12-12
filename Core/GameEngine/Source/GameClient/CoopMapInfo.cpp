@@ -24,8 +24,11 @@
 
 #include "Common/DataChunk.h"
 #include "Common/Dict.h"
+#include "Common/NameKeyGenerator.h"
 #include "Common/WellKnownKeys.h"
+#include "GameClient/MapUtil.h"
 #include "GameLogic/SidesList.h"
+#include "GameNetwork/NetworkDefs.h"
 
 namespace CoopMapInfo
 {
@@ -48,9 +51,29 @@ void reset()
 }
 
 //-------------------------------------------------------------------------------------------------
-Int getNumCoopSides()
+void applyToMetaData(MapMetaData& md)
 {
-	return s_numCoopSides;
+	if (s_numCoopSides < 2)
+		return;
+
+	md.m_numPlayers = s_numCoopSides;
+	md.m_isMultiplayer = TRUE;
+
+	// The map cache and the lobby expect one Player_N_Start per player slot. Coop maps do not need them
+	// in the map file, so fill in the missing ones to keep the cached data well defined.
+	Coord3D defaultPos;
+	defaultPos.zero();
+	WaypointMap::const_iterator it = md.m_waypoints.find(TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition));
+	if (it != md.m_waypoints.end())
+		defaultPos = it->second;
+
+	for (Int i = 1; i <= md.m_numPlayers; ++i)
+	{
+		AsciiString waypointName;
+		waypointName.format("Player_%d_Start", i);
+		if (md.m_waypoints.find(waypointName) == md.m_waypoints.end())
+			md.m_waypoints[waypointName] = defaultPos;
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -92,7 +115,7 @@ Bool parseSidesChunk(DataChunkInput& file, DataChunkInfo* info, void* /*userData
 
 	// Count consecutive CoopPlayer1..N.
 	s_numCoopSides = 0;
-	for (Int coopIndex = 1; coopIndex <= MAX_PLAYER_COUNT; ++coopIndex)
+	for (Int coopIndex = 1; coopIndex <= MAX_SLOTS; ++coopIndex)
 	{
 		AsciiString wanted;
 		makeSideName(coopIndex, wanted);
