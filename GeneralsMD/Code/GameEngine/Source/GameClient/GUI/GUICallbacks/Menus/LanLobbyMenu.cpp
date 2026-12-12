@@ -40,6 +40,7 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/QuotedPrintable.h"
 #include "Common/OptionPreferences.h"
+#include "GameClient/CoopNextMission.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ClientInstance.h"
 #include "GameClient/GameText.h"
@@ -549,6 +550,7 @@ void LanLobbyMenuShutdown( WindowLayout *layout, void *userData )
 	prefs["UserName"] = UnicodeStringToQuotedPrintable(GadgetTextEntryGetText( textEntryPlayerName ));
 	prefs.write();
 
+	CoopNextMission::cancel();
 	DestroyGameInfoWindow();
 	// hide menu
 	//layout->hide( TRUE );
@@ -611,6 +613,9 @@ void LanLobbyMenuUpdate( WindowLayout * layout, void *userData)
 
 	if (TheShell->isAnimFinished() && !LANbuttonPushed && TheLAN)
 		TheLAN->update();
+
+	if (!justEntered && !LANisShuttingDown && !LANbuttonPushed && TheLAN)
+		CoopNextMission::updateLanLobby();
 
 	if (LANSocketErrorDetected == TRUE) {
 		LANSocketErrorDetected = FALSE;

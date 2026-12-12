@@ -139,6 +139,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/CampaignManager.h
     Include/GameClient/CoopCampaignFile.h
     Include/GameClient/CoopIntro.h
+    Include/GameClient/CoopNextMission.h
 #    Include/GameClient/ChallengeGenerals.h
 #    Include/GameClient/ClientInstance.h
 #    Include/GameClient/ClientRandomValue.h
@@ -810,6 +811,7 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/System/Anim2D.cpp
     Source/GameClient/CoopCampaignFile.cpp
     Source/GameClient/CoopIntro.cpp
+    Source/GameClient/CoopNextMission.cpp
     Source/GameClient/System/CampaignManager.cpp
 #    "Source/GameClient/System/Debug Displayers/AudioDebugDisplay.cpp"
 #    Source/GameClient/System/DebugDisplay.cpp

@@ -90,7 +90,7 @@
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/CampaignManager.h"
-#include "GameClient/CoopCampaignFile.h"
+#include "GameClient/CoopNextMission.h"
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
@@ -156,6 +156,7 @@ static Bool buttonIsFinishCampaign = FALSE;
 static WindowLayout *s_blankLayout = nullptr;
 
 void initSkirmish();
+static void initCoopNextMission();
 void initLANMultiPlayer();
 void initInternetMultiPlayer();
 void initReplayMultiPlayer();
@@ -343,14 +344,14 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 		}
 		else if( TheGameLogic->isInLanGame())
 		{
-			CoopCampaignFile::preselectNextMission();
 			initLANMultiPlayer();
+			initCoopNextMission();
 			TheTransitionHandler->setGroup("ScoreScreenShow");
 		}
 		else if( TheGameLogic->isInSkirmishGame())
 		{
-			CoopCampaignFile::preselectNextMission();
 			initSkirmish();
+			initCoopNextMission();
 			TheTransitionHandler->setGroup("ScoreScreenShow");
 		}
 		else
@@ -580,6 +581,13 @@ WindowMsgHandledType ScoreScreenSystem( GameWindow *window, UnsignedInt msg,
 							startNextCampaignGame();
 						}
 					}
+					else if( screenType == SCORESCREEN_SKIRMISH || screenType == SCORESCREEN_LAN )
+					{
+						// The button is only visible after winning a mission of a coop campaign.
+						ReplayWasPressed = FALSE;
+						CoopNextMission::start();
+						TheShell->pop();
+					}
 				}
 			}
 			else if ( controlID == buttonBuddiesID )
@@ -706,6 +714,17 @@ void initSkirmish()
 		staticTextGameSaved->winHide(TRUE);
 //	if (buttonRehost)
 //		buttonRehost->winHide(TRUE);
+}
+
+/** Shows the continue button if the won mission of a coop campaign is followed by another one */
+//-------------------------------------------------------------------------------------------------
+static void initCoopNextMission()
+{
+	if (buttonContinue && CoopNextMission::isAvailable())
+	{
+		GadgetButtonSetText(buttonContinue, CoopNextMission::getButtonText());
+		buttonContinue->winHide(FALSE);
+	}
 }
 
 void PlayMovieAndBlock(AsciiString movieTitle)
