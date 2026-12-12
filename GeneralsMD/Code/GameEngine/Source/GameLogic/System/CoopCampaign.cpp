@@ -26,6 +26,7 @@
 #include "GameClient/CoopMapInfo.h"
 #include "Common/WellKnownKeys.h"
 #include "GameLogic/SidesList.h"
+#include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/GameInfo.h"
 
 namespace CoopCampaign
@@ -57,22 +58,25 @@ Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& si
 	if (!isActive())
 		return FALSE;
 
-	// The Nth controlling slot (in slot order) takes CoopPlayerN. Slot order is identical on every
-	// machine, so all clients agree on the mapping.
-	Int coopIndex = 0;
-	for (Int i = 0; i < MAX_SLOTS; ++i)
-	{
-		if (!isControllingSlot(gameInfo.getConstSlot(i)))
-			continue;
+	if (!isControllingSlot(gameInfo.getConstSlot(slotIndex)))
+		return FALSE;
 
-		++coopIndex;
-		if (i == slotIndex)
-		{
-			makeSideName(coopIndex, sideName);
-			return TheSidesList->findSideInfo(sideName) != nullptr;
-		}
+	Int numSides = 0;
+	for (; numSides < MAX_SLOTS; ++numSides)
+	{
+		makeSideName(numSides + 1, sideName);
+		if (!TheSidesList->findSideInfo(sideName))
+			break;
 	}
-	return FALSE;
+
+	// Same mapping as shown in the lobby. It only depends on the slots, which are identical on every
+	// machine, so all clients agree on it.
+	const Int sideIndex = CoopLobby::getSideIndexForSlot(gameInfo, slotIndex, numSides);
+	if (sideIndex < 0)
+		return FALSE;
+
+	makeSideName(sideIndex + 1, sideName);
+	return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------

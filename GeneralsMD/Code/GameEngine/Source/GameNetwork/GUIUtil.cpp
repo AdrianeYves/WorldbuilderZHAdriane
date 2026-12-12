@@ -28,6 +28,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/NetworkDefs.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/MapUtil.h"
@@ -124,6 +125,8 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 			}
 		}
 	}
+
+	CoopLobby::lockSlotControls(myGame, comboColor, comboPlayerTemplate, comboTeam, buttonMapStartPosition);
 }
 
 // -----------------------------------------------------------------------------
@@ -371,6 +374,8 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 		return;
 	//LANGameInfo *myGame = TheLAN->GetMyGame();
 
+	CoopLobby::enforceSlots(myGame);
+
 	const MapMetaData *mapData = TheMapCache->findMap( myGame->getMap() );
 	Bool willTransfer = TRUE;
 	if (mapData)
@@ -508,6 +513,8 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 				}
 			}
 		}
+
+		CoopLobby::updateSlotDisplay(myGame, comboPlayer, comboColor, comboPlayerTemplate, comboTeam);
 	}
 }
 

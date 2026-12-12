@@ -1,0 +1,48 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// CoopLobby.h
+// Lobby rules for coop maps (maps with sides named "CoopPlayer1", "CoopPlayer2", ...). The map decides
+// how many player slots there are and which faction and color each of them has. Everything the map does
+// not allow is closed and cannot be selected. Nothing in here affects any other map.
+
+#pragma once
+
+class GameInfo;
+class GameWindow;
+
+namespace CoopLobby
+{
+
+/// 0-based index of the CoopPlayerN side that belongs to a lobby slot, or -1 if it has none. Slot N owns
+/// side N. A player sitting in a slot that the map does not have gets the first side without a player.
+Int getSideIndexForSlot(const GameInfo& game, Int slotIndex, Int numSides);
+
+/// Host only: closes the slots that the map does not have and gives every player the faction and color
+/// of the side they will control.
+void enforceSlots(GameInfo* game);
+
+/// Disables the color, faction, team and start position controls, because the map defines all of them.
+void lockSlotControls(GameInfo* game, GameWindow* comboColor[], GameWindow* comboPlayerTemplate[],
+	GameWindow* comboTeam[], GameWindow* buttonMapStartPosition[]);
+
+/// Shows the faction and color of the map for each slot and grays out the slots that the map does not have.
+void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* comboColor[],
+	GameWindow* comboPlayerTemplate[], GameWindow* comboTeam[]);
+
+}

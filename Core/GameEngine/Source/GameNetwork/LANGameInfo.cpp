@@ -32,6 +32,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameNetwork/LANGameInfo.h"
+#include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "Common/MultiplayerSettings.h"
 #include "WWLib/strtok_r.h"
@@ -245,6 +246,9 @@ AsciiString GenerateGameOptionsString()
 	if(!TheLAN->GetMyGame() || !TheLAN->GetMyGame()->amIHost())
 		return AsciiString::TheEmptyString;
 
+#if RTS_ZEROHOUR
+	CoopLobby::enforceSlots(TheLAN->GetMyGame());
+#endif
 	return GameInfoToAsciiString(TheLAN->GetMyGame());
 }
 

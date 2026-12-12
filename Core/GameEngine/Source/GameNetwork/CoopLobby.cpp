@@ -1,0 +1,294 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// CoopLobby.cpp
+
+#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+
+#include "GameNetwork/CoopLobby.h"
+
+#include "Common/MultiplayerSettings.h"
+#include "Common/NameKeyGenerator.h"
+#include "Common/PlayerTemplate.h"
+#include "GameClient/Color.h"
+#include "GameClient/CoopMapInfo.h"
+#include "GameClient/GadgetComboBox.h"
+#include "GameClient/GadgetTextEntry.h"
+#include "GameClient/GameText.h"
+#include "GameClient/GameWindow.h"
+#include "GameNetwork/GameInfo.h"
+
+namespace CoopLobby
+{
+
+static const Color UNAVAILABLE_TEXT_COLOR = GameMakeColor(110, 110, 110, 255);
+
+// TRUE while the player combo boxes are in the state that a coop map requires.
+static Bool s_playerCombosLocked = FALSE;
+
+//-------------------------------------------------------------------------------------------------
+static Bool isControllingSlot(const GameSlot* slot)
+{
+	return slot && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER;
+}
+
+//-------------------------------------------------------------------------------------------------
+Int getSideIndexForSlot(const GameInfo& game, Int slotIndex, Int numSides)
+{
+	const Bool hasOwnSide = slotIndex < numSides;
+	if (hasOwnSide && isControllingSlot(game.getConstSlot(slotIndex)))
+		return slotIndex;
+
+	// Players in slots beyond the last side, in slot order, take the free sides, in side order.
+	Int numExtraPlayers = 0;
+	Int extraPlayerRank = -1;
+	for (Int i = numSides; i < MAX_SLOTS; ++i)
+	{
+		if (!isControllingSlot(game.getConstSlot(i)))
+			continue;
+		if (i == slotIndex)
+			extraPlayerRank = numExtraPlayers;
+		++numExtraPlayers;
+	}
+
+	if (!hasOwnSide && extraPlayerRank < 0)
+		return -1;
+
+	Int freeSideRank = 0;
+	for (Int i = 0; i < numSides; ++i)
+	{
+		if (isControllingSlot(game.getConstSlot(i)))
+			continue;
+		if (i == slotIndex)
+			return freeSideRank < numExtraPlayers ? -1 : i;
+		if (freeSideRank == extraPlayerRank)
+			return i;
+		++freeSideRank;
+	}
+	return -1;
+}
+
+//-------------------------------------------------------------------------------------------------
+static const PlayerTemplate* findFaction(const CoopMapInfo::SideInfo& side)
+{
+	// Also resolves the outdated faction names that the original campaign maps use.
+	return ThePlayerTemplateStore->findPlayerTemplate(TheNameKeyGenerator->nameToKey(side.faction));
+}
+
+//-------------------------------------------------------------------------------------------------
+static Int findFactionIndex(const PlayerTemplate* faction)
+{
+	for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i)
+	{
+		if (faction && ThePlayerTemplateStore->getNthPlayerTemplate(i) == faction)
+			return i;
+	}
+	return PLAYERTEMPLATE_RANDOM;
+}
+
+//-------------------------------------------------------------------------------------------------
+static RGBColor getSideColor(const CoopMapInfo::SideInfo& side, const PlayerTemplate* faction)
+{
+	RGBColor color;
+	color.setFromInt(0xffffff);
+	if (side.hasColor)
+		color.setFromInt(side.color);
+	else if (faction)
+		color = *faction->getPreferredColor();
+	return color;
+}
+
+//-------------------------------------------------------------------------------------------------
+// The lobby can only store one of the multiplayer colors, but a map can use any color.
+static Int findNearestColorIndex(const RGBColor& color)
+{
+	Int nearest = -1;
+	Real nearestDistance = 0.0f;
+	for (Int i = 0; i < TheMultiplayerSettings->getNumColors(); ++i)
+	{
+		const RGBColor other = TheMultiplayerSettings->getColor(i)->getRGBValue();
+		const Real r = other.red - color.red;
+		const Real g = other.green - color.green;
+		const Real b = other.blue - color.blue;
+		const Real distance = r * r + g * g + b * b;
+		if (nearest < 0 || distance < nearestDistance)
+		{
+			nearest = i;
+			nearestDistance = distance;
+		}
+	}
+	return nearest;
+}
+
+//-------------------------------------------------------------------------------------------------
+void enforceSlots(GameInfo* game)
+{
+	if (!game || !game->isInGame() || game->isGameInProgress() || !game->amIHost())
+		return;
+
+	const Int numSides = CoopMapInfo::getNumSides(game->getMap());
+	if (numSides == 0)
+		return;
+
+	Int i = 0;
+	for (; i < MAX_SLOTS; ++i)
+	{
+		GameSlot* slot = game->getSlot(i);
+		if (slot->isHuman())
+		{
+			// There is no side to give to an observer, so everybody plays.
+			if (slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
+				slot->setPlayerTemplate(PLAYERTEMPLATE_RANDOM);
+		}
+		else if (i >= numSides && slot->getState() != SLOT_CLOSED)
+		{
+			slot->setState(SLOT_CLOSED);
+		}
+	}
+
+	for (i = 0; i < MAX_SLOTS; ++i)
+	{
+		GameSlot* slot = game->getSlot(i);
+		const CoopMapInfo::SideInfo* side = CoopMapInfo::getSide(game->getMap(), getSideIndexForSlot(*game, i, numSides));
+		if (!slot->isOccupied())
+		{
+			if (!side && slot->getState() != SLOT_CLOSED)
+				slot->setState(SLOT_CLOSED);
+			continue;
+		}
+
+		if (side)
+		{
+			const PlayerTemplate* faction = findFaction(*side);
+			slot->setPlayerTemplate(findFactionIndex(faction));
+			slot->setColor(findNearestColorIndex(getSideColor(*side, faction)));
+		}
+		slot->setTeamNumber(-1);
+		slot->setStartPos(-1);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void disableCombo(GameWindow* combo)
+{
+	if (!combo)
+		return;
+	if (combo->winGetEnabled())
+		GadgetComboBoxHideList(combo);
+	combo->winEnable(FALSE);
+}
+
+//-------------------------------------------------------------------------------------------------
+void lockSlotControls(GameInfo* game, GameWindow* comboColor[], GameWindow* comboPlayerTemplate[],
+	GameWindow* comboTeam[], GameWindow* buttonMapStartPosition[])
+{
+	if (!game || CoopMapInfo::getNumSides(game->getMap()) == 0)
+		return;
+
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		disableCombo(comboColor[i]);
+		disableCombo(comboPlayerTemplate[i]);
+		disableCombo(comboTeam[i]);
+		if (buttonMapStartPosition[i])
+			buttonMapStartPosition[i]->winEnable(FALSE);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+// The next selection made in the combo box replaces both the text and the color again.
+static void showDisabledText(GameWindow* combo, Color color, const UnicodeString* text = nullptr)
+{
+	if (!combo)
+		return;
+	if (text)
+		GadgetComboBoxSetText(combo, *text);
+	if (GameWindow* editBox = GadgetComboBoxGetEditBox(combo))
+		editBox->winSetDisabledTextColors(color, editBox->winGetDisabledTextBorderColor());
+}
+
+//-------------------------------------------------------------------------------------------------
+static UnicodeString getFactionText(const PlayerTemplate* faction)
+{
+	if (!faction)
+		return TheGameText->fetch("GUI:Random");
+
+	AsciiString label;
+	label.format("SIDE:%s", faction->getSide().str());
+	Bool exists = FALSE;
+	const UnicodeString text = TheGameText->fetch(label, &exists);
+	return exists ? text : faction->getDisplayName();
+}
+
+//-------------------------------------------------------------------------------------------------
+void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* comboColor[],
+	GameWindow* comboPlayerTemplate[], GameWindow* comboTeam[])
+{
+	if (!game)
+		return;
+
+	const Int numSides = CoopMapInfo::getNumSides(game->getMap());
+	const Bool isHost = game->amIHost();
+	const Bool wasLocked = s_playerCombosLocked;
+	s_playerCombosLocked = isHost && numSides > 0;
+
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const GameSlot* slot = game->getConstSlot(i);
+		const CoopMapInfo::SideInfo* side = nullptr;
+		if (numSides > 0)
+			side = CoopMapInfo::getSide(game->getMap(), getSideIndexForSlot(*game, i, numSides));
+
+		// Slot 0 is the host, who never has a usable player combo box. Slots of human players stay
+		// enabled, so that the host can still remove them.
+		if (i > 0 && isHost && comboPlayer[i] && (numSides > 0 || wasLocked))
+		{
+			if (numSides == 0 || side || slot->isHuman())
+				comboPlayer[i]->winEnable(TRUE);
+			else
+				disableCombo(comboPlayer[i]);
+		}
+
+		if (numSides == 0)
+			continue;
+
+		if (side)
+		{
+			const PlayerTemplate* faction = findFaction(*side);
+			const UnicodeString factionText = getFactionText(faction);
+			showDisabledText(comboPlayerTemplate[i], GameMakeColor(255, 255, 255, 255), &factionText);
+
+			const RGBColor rgb = getSideColor(*side, faction);
+			const Int colorIndex = findNearestColorIndex(rgb);
+			if (colorIndex >= 0)
+			{
+				const UnicodeString colorText = TheGameText->fetch(TheMultiplayerSettings->getColor(colorIndex)->getTooltipName());
+				showDisabledText(comboColor[i], rgb.getAsInt() | 0xff000000, &colorText);
+			}
+		}
+		else if (!slot->isHuman())
+		{
+			showDisabledText(comboPlayer[i], UNAVAILABLE_TEXT_COLOR);
+			showDisabledText(comboColor[i], UNAVAILABLE_TEXT_COLOR);
+			showDisabledText(comboPlayerTemplate[i], UNAVAILABLE_TEXT_COLOR);
+		}
+		showDisabledText(comboTeam[i], UNAVAILABLE_TEXT_COLOR);
+	}
+}
+
+}
