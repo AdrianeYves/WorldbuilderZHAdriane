@@ -256,6 +256,18 @@ VideoStreamInterface*	FFmpegVideoPlayer::open( AsciiString movieTitle )
 			DEBUG_ASSERTLOG(!file, ("opened bink file %s", filePath));
 		}
 
+#if RTS_ZEROHOUR
+		// Look for movies of the original Generals, whose assets are used by Zero Hour as well.
+		AsciiString installPath;
+		if (!file && GetStringFromGeneralsRegistry("", "InstallPath", installPath) && !installPath.isEmpty())
+		{
+			char filePath[ _MAX_PATH ];
+			snprintf( filePath, ARRAY_SIZE(filePath), "%s\\%s\\%s.%s", installPath.str(), VIDEO_PATH, pVideo->m_filename.str(), VIDEO_EXT );
+			file = TheFileSystem->openFile(filePath);
+			DEBUG_ASSERTLOG(!file, ("opened bink file %s", filePath));
+		}
+#endif
+
 		DEBUG_LOG(("FFmpegVideoPlayer::createStream() - About to create stream"));
 		stream = createStream( file );
 	}

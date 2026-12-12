@@ -279,6 +279,18 @@ VideoStreamInterface*	BinkVideoPlayer::open( AsciiString movieTitle )
 			DEBUG_ASSERTLOG(!handle, ("opened bink file %s", localizedFilePath));
 		}
 
+#if RTS_ZEROHOUR
+		// Look for movies of the original Generals, whose assets are used by Zero Hour as well.
+		AsciiString installPath;
+		if (!handle && GetStringFromGeneralsRegistry("", "InstallPath", installPath) && !installPath.isEmpty())
+		{
+			char filePath[ _MAX_PATH ];
+			snprintf( filePath, ARRAY_SIZE(filePath), "%s\\%s\\%s.%s", installPath.str(), VIDEO_PATH, pVideo->m_filename.str(), VIDEO_EXT );
+			handle = BinkOpen(filePath , BINKPRELOADALL );
+			DEBUG_ASSERTLOG(!handle, ("opened bink file %s", filePath));
+		}
+#endif
+
 		DEBUG_LOG(("BinkVideoPlayer::createStream() - About to create stream"));
 		stream = createStream( handle );
 	}
