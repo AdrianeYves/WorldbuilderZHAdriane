@@ -1526,6 +1526,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 		}
 
 		CoopCampaign::markEmptySides(*TheGameInfo);
+		CoopCampaign::applyOptions(*TheGameInfo);
 	}
 	//if(m_gameMode != GAME_REPLAY)
 	//{

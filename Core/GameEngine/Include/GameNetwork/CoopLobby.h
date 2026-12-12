@@ -33,8 +33,8 @@ namespace CoopLobby
 /// side N. A player sitting in a slot that the map does not have gets the first side without a player.
 Int getSideIndexForSlot(const GameInfo& game, Int slotIndex, Int numSides);
 
-/// Host only: closes the slots that the map does not have and gives every player the faction and color
-/// of the side they will control.
+/// Host only: closes the slots that the map does not have, gives every player the faction and color of
+/// the side they will control and applies the settings of the coop campaign that the map belongs to.
 void enforceSlots(GameInfo* game);
 
 /// Disables the color, faction, team and start position controls, because the map defines all of them.
@@ -44,5 +44,8 @@ void lockSlotControls(GameInfo* game, GameWindow* comboColor[], GameWindow* comb
 /// Shows the faction and color of the map for each slot and grays out the slots that the map does not have.
 void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* comboColor[],
 	GameWindow* comboPlayerTemplate[], GameWindow* comboTeam[]);
+
+/// Hides the starting cash and its label while the coop campaign does not offer it.
+void updateCashDisplay(const GameInfo* game, GameWindow* comboStartingCash);
 
 }

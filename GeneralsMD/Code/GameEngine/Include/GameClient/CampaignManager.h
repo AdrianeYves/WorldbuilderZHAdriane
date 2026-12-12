@@ -109,6 +109,7 @@ public:
 	AsciiString m_finalMovieName;
 	Bool m_isChallengeCampaign;
 	AsciiString m_playerFactionName;
+	Bool m_disableMoneySelector;				///< coop campaigns: the lobby offers no starting cash
 };
 
 class CampaignManager : public Snapshot

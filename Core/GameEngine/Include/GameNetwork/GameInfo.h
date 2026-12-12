@@ -30,6 +30,7 @@
 
 #include "Common/Snapshot.h"
 #include "Common/Money.h"
+#include "GameNetwork/CoopOptions.h"
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/FirewallHelper.h"
 
@@ -202,6 +203,9 @@ public:
   inline const Money & getStartingCash() const;
   void setStartingCash( const Money & startingCash );
 
+	const CoopOptions& getCoopOptions() const { return m_coopOptions; }	///< Options of coop games. Always the defaults for other games
+	void setCoopOptions( const CoopOptions& options ) { m_coopOptions = options; }
+
 	void setSlotPointer( Int index, GameSlot *slot );	///< Set the slot info pointer
 
 	void setLocalIP( UnsignedInt ip ) { m_localIP =ip; }	///< Set the local IP
@@ -254,6 +258,7 @@ protected:
   Money         m_startingCash;
   UnsignedShort m_superweaponRestriction;
   Bool m_oldFactionsOnly; // Only USA, China, GLA -- not USA Air Force General, GLA Toxic General, et al
+	CoopOptions m_coopOptions;
 };
 
 extern GameInfo *TheGameInfo;

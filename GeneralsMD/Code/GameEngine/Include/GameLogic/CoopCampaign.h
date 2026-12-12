@@ -48,4 +48,7 @@ Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& si
 /// detect them with the condition "starting position is 0" and hand their units to another player.
 void markEmptySides(const GameInfo& gameInfo);
 
+/// Applies the coop options of the game to the loaded map. Must be called before the players are created.
+void applyOptions(GameInfo& gameInfo);
+
 }

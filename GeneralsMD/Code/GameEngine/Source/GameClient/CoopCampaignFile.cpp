@@ -79,4 +79,24 @@ AsciiString getNextMap(const AsciiString& mapName)
 	return nextMapName;
 }
 
+//-------------------------------------------------------------------------------------------------
+void loadOptions(const AsciiString& mapName, CoopOptions& options)
+{
+	static std::string s_mapName;
+	static Bool s_hasCampaign = FALSE;
+	static Bool s_isCashLocked = FALSE;
+
+	if (s_mapName != mapName.str())
+	{
+		s_mapName = mapName.str();
+		CampaignManager campaignManager;
+		s_hasCampaign = loadMission(mapName, campaignManager);
+		if (s_hasCampaign)
+			s_isCashLocked = campaignManager.getCurrentCampaign()->m_disableMoneySelector;
+	}
+
+	if (s_hasCampaign)
+		options.isCashLocked = s_isCashLocked;
+}
+
 }

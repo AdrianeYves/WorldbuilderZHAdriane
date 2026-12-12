@@ -77,6 +77,7 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "FinalVictoryMovie",	INI::parseAsciiString,							nullptr, offsetof( Campaign, m_finalMovieName ) },
 	{ "IsChallengeCampaign",			INI::parseBool,				nullptr, offsetof( Campaign, m_isChallengeCampaign ) },
 	{ "PlayerFaction",		INI::parseAsciiString,					nullptr, offsetof( Campaign, m_playerFactionName ) },
+	{ "DisableMoneySelector",	INI::parseBool,						nullptr, offsetof( Campaign, m_disableMoneySelector ) },
 
 	{ nullptr,										nullptr,													nullptr, 0 }
 
@@ -114,7 +115,8 @@ void INI::parseCampaignDefinition( INI *ini )
 
 //-----------------------------------------------------------------------------
 Campaign::Campaign():
-	m_isChallengeCampaign(FALSE)
+	m_isChallengeCampaign(FALSE),
+	m_disableMoneySelector(FALSE)
 {
 	m_missions.clear();
 	m_firstMission.clear();

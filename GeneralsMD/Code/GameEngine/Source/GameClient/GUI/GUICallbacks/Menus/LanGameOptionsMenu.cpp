@@ -59,6 +59,7 @@
 #include "Common/MultiplayerSettings.h"
 #include "GameClient/GameText.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/CoopLobby.h"
 
 
 extern char *LANnextScreen;
@@ -666,6 +667,7 @@ void lanUpdateSlotList()
 		return;
 	UpdateSlotList( TheLAN->GetMyGame(), comboBoxPlayer, comboBoxColor,
 		comboBoxPlayerTemplate, comboBoxTeam, buttonAccept, buttonStart, buttonMapStartPosition);
+	CoopLobby::updateCashDisplay(TheLAN->GetMyGame(), comboBoxStartingCash);
 
 	updateMapStartSpots(TheLAN->GetMyGame(), buttonMapStartPosition);
 }

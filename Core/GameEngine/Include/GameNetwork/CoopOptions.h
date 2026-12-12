@@ -1,0 +1,41 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// CoopOptions.h
+// Options of a coop game that are no regular lobby options. The host owns them and sends them to the
+// other players as part of the game options, so everybody plays with the same values even if the
+// campaigncoop.ini files differ. Replays and save games store them as well.
+
+#pragma once
+
+#include "Common/AsciiString.h"
+
+struct CoopOptions
+{
+	CoopOptions();
+
+	/// TRUE if the game plays like it has no coop options at all.
+	Bool isDefault() const;
+
+	AsciiString toString() const;
+
+	/// Reads what toString() returned. Returns FALSE (and changes nothing) if the text is not valid.
+	Bool fromString(const char* text);
+
+	Bool isCashLocked;	///< The lobby offers no starting cash. The map is expected to hand out the money
+};

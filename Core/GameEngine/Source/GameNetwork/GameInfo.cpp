@@ -326,6 +326,7 @@ void GameInfo::reset()
 	m_mapSize = 0;
   m_superweaponRestriction = 0;
   m_startingCash = TheGlobalData->m_defaultStartingCash;
+	m_coopOptions = CoopOptions();
 
 	for (Int i=0; i<MAX_SLOTS; ++i)
 	{
@@ -996,6 +997,14 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 		game.getStartingCash().countMoney(), game.oldFactionsOnly() ? 'Y' : 'N' );
 #endif
 
+	// Only coop games have these, so the options of all other games stay compatible.
+	if (!game.getCoopOptions().isDefault())
+	{
+		optionsString.concat("CO=");
+		optionsString.concat(game.getCoopOptions().toString());
+		optionsString.concat(';');
+	}
+
 	//add player info for each slot
 	optionsString.concat(slotListID);
 	optionsString.concat('=');
@@ -1120,6 +1129,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 	Int useStats = TRUE;
   Money startingCash = TheGlobalData->m_defaultStartingCash;
   UnsignedShort restriction = 0; // Always the default
+	CoopOptions coopOptions;
 
 	Bool sawMap = FALSE;
 	Bool sawMapCRC = FALSE;
@@ -1239,6 +1249,14 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
       oldFactionsOnly = ( val.compareNoCase( "Y" ) == 0 );
       sawOldFactions = TRUE;
     }
+		else if (key.compare("CO") == 0)
+		{
+			if (!coopOptions.fromString(val.str()))
+			{
+				optionsOk = FALSE;
+				break;
+			}
+		}
 		else if (key.getLength() == 1 && *key.str() == slotListID)
 		{
 			sawSlotlist = true;
@@ -1607,6 +1625,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		game->setSuperweaponRestriction(restriction);
 		game->setStartingCash(startingCash);
 		game->setOldFactionsOnly(oldFactionsOnly);
+		game->setCoopOptions(coopOptions);
 
 		return true;
 	}
@@ -1636,7 +1655,9 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
 #if RTS_GENERALS
 	const XferVersion currentVersion = 2;
 #else
-	const XferVersion currentVersion = 4;
+	// Only save games with coop options need version 5, so all others stay compatible.
+	const Bool isSavingWithoutCoopOptions = xfer->getXferMode() == XFER_SAVE && m_coopOptions.isDefault();
+	const XferVersion currentVersion = isSavingWithoutCoopOptions ? 4 : 5;
 #endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -1735,6 +1756,16 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
     m_startingCash = TheGlobalData->m_defaultStartingCash;
   }
 
+	if (version >= 5)
+	{
+		AsciiString coopOptions = m_coopOptions.toString();
+		xfer->xferAsciiString(&coopOptions);
+		m_coopOptions.fromString(coopOptions.str());
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_coopOptions = CoopOptions();
+	}
 }
 
 // ------------------------------------------------------------------------------------------------

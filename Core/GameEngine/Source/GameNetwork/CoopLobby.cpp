@@ -32,6 +32,9 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindow.h"
 #include "GameNetwork/GameInfo.h"
+#if RTS_ZEROHOUR
+#include "GameClient/CoopCampaignFile.h"
+#endif
 
 namespace CoopLobby
 {
@@ -136,12 +139,24 @@ static Int findNearestColorIndex(const RGBColor& color)
 }
 
 //-------------------------------------------------------------------------------------------------
+static void enforceOptions(GameInfo* game, Bool isCoopMap)
+{
+	CoopOptions options;
+#if RTS_ZEROHOUR
+	if (isCoopMap)
+		CoopCampaignFile::loadOptions(game->getMap(), options);
+#endif
+	game->setCoopOptions(options);
+}
+
+//-------------------------------------------------------------------------------------------------
 void enforceSlots(GameInfo* game)
 {
 	if (!game || !game->isInGame() || game->isGameInProgress() || !game->amIHost())
 		return;
 
 	const Int numSides = CoopMapInfo::getNumSides(game->getMap());
+	enforceOptions(game, numSides > 0);
 	if (numSides == 0)
 		return;
 
@@ -289,6 +304,34 @@ void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* co
 		}
 		showDisabledText(comboTeam[i], UNAVAILABLE_TEXT_COLOR);
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+// The label has no name, but it is next to the combo box.
+static GameWindow* findCashLabel(GameWindow* comboStartingCash)
+{
+	GameWindow* parent = comboStartingCash->winGetParent();
+	GameWindow* window = parent ? parent->winGetChild() : nullptr;
+	while (window && window->winGetInstanceData()->m_textLabelString.compareNoCase("GUI:StartingMoney") != 0)
+		window = window->winGetNext();
+	return window;
+}
+
+//-------------------------------------------------------------------------------------------------
+void updateCashDisplay(const GameInfo* game, GameWindow* comboStartingCash)
+{
+	if (!game || !comboStartingCash)
+		return;
+
+	const Bool isHidden = game->getCoopOptions().isCashLocked;
+	if (comboStartingCash->winIsHidden() == isHidden)
+		return;
+
+	if (isHidden)
+		GadgetComboBoxHideList(comboStartingCash);
+	comboStartingCash->winHide(isHidden);
+	if (GameWindow* label = findCashLabel(comboStartingCash))
+		label->winHide(isHidden);
 }
 
 }

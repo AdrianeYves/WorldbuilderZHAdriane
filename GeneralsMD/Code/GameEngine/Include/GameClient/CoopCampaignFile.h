@@ -30,6 +30,7 @@
 
 #include "Common/AsciiString.h"
 #include "GameClient/CampaignManager.h"
+#include "GameNetwork/CoopOptions.h"
 
 namespace CoopCampaignFile
 {
@@ -56,5 +57,9 @@ Bool loadMission(const AsciiString& mapName, CampaignManager& campaignManager);
 /// Returns the map of the mission that follows the mission of the given map, or an empty string if the
 /// map is the last mission or is not part of a coop campaign.
 AsciiString getNextMap(const AsciiString& mapName);
+
+/// Sets the options that the coop campaign of the map defines. Changes nothing if it has no campaign.
+/// The file is only read again after another map was asked for, so this is cheap to call often.
+void loadOptions(const AsciiString& mapName, CoopOptions& options);
 
 }

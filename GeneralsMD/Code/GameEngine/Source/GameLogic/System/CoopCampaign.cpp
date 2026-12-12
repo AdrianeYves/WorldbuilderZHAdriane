@@ -23,6 +23,7 @@
 #include "GameLogic/CoopCampaign.h"
 
 #include "Common/Dict.h"
+#include "Common/GlobalData.h"
 #include "GameClient/CoopMapInfo.h"
 #include "Common/WellKnownKeys.h"
 #include "GameLogic/SidesList.h"
@@ -117,6 +118,20 @@ void markEmptySides(const GameInfo& gameInfo)
 		if (!isControlled)
 			side->getDict()->setInt(TheKey_multiplayerStartIndex, -1);
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void applyOptions(GameInfo& gameInfo)
+{
+	if (!isActive())
+		return;
+
+	const CoopOptions& options = gameInfo.getCoopOptions();
+
+	// The amount that is still selected in the hidden control must not have an effect. It is only
+	// replaced now, so that the lobby remembers it for other maps.
+	if (options.isCashLocked)
+		gameInfo.setStartingCash(TheGlobalData->m_defaultStartingCash);
 }
 
 }
