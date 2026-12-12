@@ -44,4 +44,8 @@ Bool assignSlotToSide(const GameInfo& gameInfo, Int slotIndex);
 /// coop map or the slot does not control a side (observers, or more players than coop sides).
 Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& sideName);
 
+/// Gives the CoopPlayerN sides that no slot controls the start position "none", so map scripts can
+/// detect them with the condition "starting position is 0" and hand their units to another player.
+void markEmptySides(const GameInfo& gameInfo);
+
 }

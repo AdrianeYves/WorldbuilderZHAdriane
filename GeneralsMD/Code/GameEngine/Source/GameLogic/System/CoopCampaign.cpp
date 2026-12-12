@@ -96,4 +96,27 @@ Bool assignSlotToSide(const GameInfo& gameInfo, Int slotIndex)
 	return TRUE;
 }
 
+//-------------------------------------------------------------------------------------------------
+void markEmptySides(const GameInfo& gameInfo)
+{
+	AsciiString sideName;
+	AsciiString slotSideName;
+
+	for (Int coopIndex = 1; coopIndex <= MAX_SLOTS; ++coopIndex)
+	{
+		makeSideName(coopIndex, sideName);
+		SidesInfo* side = TheSidesList->findSideInfo(sideName);
+		if (!side)
+			break;
+
+		Bool isControlled = FALSE;
+		for (Int i = 0; i < MAX_SLOTS && !isControlled; ++i)
+			isControlled = getSideNameForSlot(gameInfo, i, slotSideName) && slotSideName == sideName;
+
+		// Script conditions count start positions from 1, so this one is position 0 for them.
+		if (!isControlled)
+			side->getDict()->setInt(TheKey_multiplayerStartIndex, -1);
+	}
+}
+
 }

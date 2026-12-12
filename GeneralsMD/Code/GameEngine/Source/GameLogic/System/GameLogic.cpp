@@ -1524,6 +1524,8 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			DEBUG_LOG(("Added side %d", i));
 			updateLoadProgress(progressCount + i);
 		}
+
+		CoopCampaign::markEmptySides(*TheGameInfo);
 	}
 	//if(m_gameMode != GAME_REPLAY)
 	//{
