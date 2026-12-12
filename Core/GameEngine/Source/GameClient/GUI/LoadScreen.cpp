@@ -184,6 +184,7 @@ SinglePlayerLoadScreen::SinglePlayerLoadScreen()
 	m_videoStream = nullptr;
 	m_videoBuffer = nullptr;
 	m_objectiveWin = nullptr;
+	m_ambientLoopHandle = AHSV_NoSound;
 	for(Int i = 0; i < MAX_OBJECTIVE_LINES; ++i)
 		m_objectiveLines[i] = nullptr;
 
@@ -199,6 +200,20 @@ SinglePlayerLoadScreen::~SinglePlayerLoadScreen()
 	}
 
 	TheAudio->removeAudioEvent( m_ambientLoopHandle );
+}
+
+Bool SinglePlayerLoadScreen::isMovieInterrupted()
+{
+	return GameClient::isMovieAbortRequested();
+}
+
+Bool SinglePlayerLoadScreen::showsMissionText() const
+{
+#if RTS_GENERALS
+	return TRUE;
+#else
+	return FALSE;
+#endif
 }
 
 void SinglePlayerLoadScreen::moveWindows( Int frame )
@@ -222,7 +237,7 @@ void SinglePlayerLoadScreen::moveWindows( Int frame )
 	if(frame < STATE_BEGIN || frame > STATE_END)
 		return;
 
-	if( frame == STATE_BEGIN_BRIEFING)
+	if( frame == STATE_BEGIN_BRIEFING && !TheCampaignManager->getCurrentMission()->m_briefingVoice.getEventName().isEmpty())
 	{
 		// add sound support here
 		TheAudio->friend_forcePlayAudioEventRTS(&TheCampaignManager->getCurrentMission()->m_briefingVoice);
@@ -418,13 +433,15 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 		lineName.format("SinglePlayerLoadScreen.wnd:StaticTextCameoText%d",i);
 		m_unitDesc[i] = TheWindowManager->winGetWindowFromId( m_loadScreen,TheNameKeyGenerator->nameToKey( lineName ));
 		DEBUG_ASSERTCRASH(m_unitDesc[i], ("Can't initialize the m_objectiveLines[%d] for the single player loadscreen", i));
-		GadgetStaticTextSetText(m_unitDesc[i],TheGameText->fetch(mission->m_unitNames[i]));
+		if(mission->m_unitNames[i].isNotEmpty())
+			GadgetStaticTextSetText(m_unitDesc[i],TheGameText->fetch(mission->m_unitNames[i]));
 		m_unitDesc[i]->winHide(TRUE);
 	}
 	m_location = TheWindowManager->winGetWindowFromId( m_loadScreen,TheNameKeyGenerator->nameToKey( "SinglePlayerLoadScreen.wnd:StaticTextCameoText3" ));
 	DEBUG_ASSERTCRASH(m_location, ("Can't initialize the m_objectiveWin for the single player loadscreen"));
 	m_location->winHide(TRUE);
-	GadgetStaticTextSetText(m_location, TheGameText->fetch(mission->m_locationNameLabel));
+	if(mission->m_locationNameLabel.isNotEmpty())
+		GadgetStaticTextSetText(m_location, TheGameText->fetch(mission->m_locationNameLabel));
 
 
 
@@ -541,7 +558,7 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 		Int shiftedPercent = -FRAME_FUDGE_ADD + 1;
 		while (m_videoStream->frameIndex() < m_videoStream->frameCount() - 1 )
 		{
-			if (GameClient::isMovieAbortRequested())
+			if (isMovieInterrupted())
 			{
 				break;
 			}
@@ -555,9 +572,8 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 			m_videoStream->frameDecompress();
 			m_videoStream->frameRender(m_videoBuffer);
 
-#if RTS_GENERALS
-			moveWindows( m_videoStream->frameIndex());
-#endif
+			if (showsMissionText())
+				moveWindows( m_videoStream->frameIndex());
 
 			m_videoStream->frameNext();
 

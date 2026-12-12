@@ -137,6 +137,8 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/Anim2D.h
 #    Include/GameClient/AnimateWindowManager.h
     Include/GameClient/CampaignManager.h
+    Include/GameClient/CoopCampaignFile.h
+    Include/GameClient/CoopIntro.h
 #    Include/GameClient/ChallengeGenerals.h
 #    Include/GameClient/ClientInstance.h
 #    Include/GameClient/ClientRandomValue.h
@@ -806,6 +808,8 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/Snow.cpp
 #    Source/GameClient/Statistics.cpp
 #    Source/GameClient/System/Anim2D.cpp
+    Source/GameClient/CoopCampaignFile.cpp
+    Source/GameClient/CoopIntro.cpp
     Source/GameClient/System/CampaignManager.cpp
 #    "Source/GameClient/System/Debug Displayers/AudioDebugDisplay.cpp"
 #    Source/GameClient/System/DebugDisplay.cpp

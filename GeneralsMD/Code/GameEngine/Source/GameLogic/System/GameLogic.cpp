@@ -82,6 +82,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/CoopCampaign.h"
+#include "GameClient/CoopIntro.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
@@ -1321,6 +1322,10 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// Get the m_loadScreen for this kind of game
 	if(!m_loadScreen && !(TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_SIMULATION_PLAYBACK))
 	{
+		// Missions of coop campaigns begin with their intro.
+		if (!loadingSaveGame && (isInMultiplayerGame() || isInSkirmishGame()))
+			CoopIntro::play( TheGlobalData->m_mapName );
+
 		m_loadScreen = getLoadScreen( loadingSaveGame );
 		if(m_loadScreen)
 		{

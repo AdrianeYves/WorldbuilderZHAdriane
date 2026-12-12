@@ -93,6 +93,10 @@ public:
 
 	virtual void setProgressRange( Int min, Int max ) override;
 
+protected:
+	virtual Bool isMovieInterrupted();				///< Called continuously while the movie plays. Return TRUE to skip the rest of it
+	virtual Bool showsMissionText() const;		///< Whether the objectives, units, location and briefing are presented on top of the movie
+
 private:
 	GameWindow *m_progressBar;				///< Pointer to the Progress Bar on the window
 	GameWindow *m_percent;

@@ -127,6 +127,7 @@ public:
 	Mission *getCurrentMission();			///< Returns a point to the current mission
 	Mission *gotoNextMission();				///< Set the next mission as the current Mission, and returns a point to it
 	void setCampaignAndMission( AsciiString campaign, AsciiString mission );		///< Sets the campaign and Mission we're on
+	Bool setMissionByMap( const AsciiString& mapName );	///< Sets the first mission that uses this map and its campaign. Returns FALSE if there is none
 	void setCampaign( AsciiString campaign );																		///< sets the campaign and set's it's first mission
 	AsciiString getCurrentMap();			///< Get the map located in m_currentMission;
 	enum { INVALID_MISSION_NUMBER = -1 };

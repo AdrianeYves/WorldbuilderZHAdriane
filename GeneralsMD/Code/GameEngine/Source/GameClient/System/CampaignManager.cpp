@@ -294,6 +294,25 @@ void CampaignManager::setCampaignAndMission( AsciiString campaign, AsciiString m
 }
 
 //-----------------------------------------------------------------------------
+Bool CampaignManager::setMissionByMap( const AsciiString& mapName )
+{
+	for (CampaignListIt campaignIt = m_campaignList.begin(); campaignIt != m_campaignList.end(); ++campaignIt)
+	{
+		Campaign::MissionList& missions = (*campaignIt)->m_missions;
+		for (Campaign::MissionListIt missionIt = missions.begin(); missionIt != missions.end(); ++missionIt)
+		{
+			if ((*missionIt)->m_mapName.compareNoCase(mapName) == 0)
+			{
+				m_currentCampaign = *campaignIt;
+				m_currentMission = *missionIt;
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+//-----------------------------------------------------------------------------
 void CampaignManager::setCampaign( AsciiString campaign )
 {
 	CampaignListIt it;
