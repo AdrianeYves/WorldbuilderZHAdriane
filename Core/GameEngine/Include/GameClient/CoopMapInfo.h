@@ -32,6 +32,16 @@ class MapMetaData;
 namespace CoopMapInfo
 {
 
+/// What the map file defines for one CoopPlayerN side.
+struct SideInfo
+{
+	SideInfo() : hasColor(FALSE), color(0) {}
+
+	AsciiString faction;	///< player template name
+	Bool hasColor;				///< FALSE if the side uses the preferred color of its faction
+	Int color;						///< 0xRRGGBB, only valid if hasColor is set
+};
+
 /// Name of the map side that the Nth (1-based) coop player controls: "CoopPlayerN".
 void makeSideName(Int coopIndex, AsciiString& sideName);
 
@@ -44,5 +54,11 @@ Bool parseSidesChunk(DataChunkInput& file, DataChunkInfo* info, void* userData);
 /// If the last parsed map defines at least CoopPlayer1 and CoopPlayer2, flags it as a multiplayer map
 /// with one player slot per CoopPlayerN side. Does nothing for any other map.
 void applyToMetaData(MapMetaData& md);
+
+/// Number of CoopPlayerN sides of a map in the map cache, or 0 if it is not a coop map.
+Int getNumSides(const AsciiString& mapName);
+
+/// Info about side CoopPlayer<sideIndex + 1>. Returns nullptr if the map has no such side.
+const SideInfo* getSide(const AsciiString& mapName, Int sideIndex);
 
 }

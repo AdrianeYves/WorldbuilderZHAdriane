@@ -24,6 +24,7 @@
 
 #include "Common/DataChunk.h"
 #include "Common/Dict.h"
+#include "Common/MapReaderWriterInfo.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/WellKnownKeys.h"
 #include "GameClient/MapUtil.h"
@@ -33,7 +34,16 @@
 namespace CoopMapInfo
 {
 
+// Result of the last parsed map.
 static Int s_numCoopSides = 0;
+static SideInfo s_coopSides[MAX_SLOTS];
+
+// The last map that was looked up by name. Read from the map file instead of the map cache, so that the
+// format of MapCache.ini does not change.
+static AsciiString s_lookupMapName;
+static UnsignedInt s_lookupMapCRC = 0;
+static Int s_lookupNumSides = 0;
+static SideInfo s_lookupSides[MAX_SLOTS];
 
 // Same value as K_SIDES_DATA_VERSION_3 in SidesList.cpp (the version that added build list script data).
 static const Int SIDES_DATA_VERSION_WITH_BUILDLIST_SCRIPTS = 3;
@@ -77,10 +87,11 @@ void applyToMetaData(MapMetaData& md)
 }
 
 //-------------------------------------------------------------------------------------------------
-// Mirrors the layout read by SidesList::ParseSidesDataChunk, but only keeps the side names.
+// Mirrors the layout read by SidesList::ParseSidesDataChunk, but only keeps the names, factions and colors.
 Bool parseSidesChunk(DataChunkInput& file, DataChunkInfo* info, void* /*userData*/)
 {
 	AsciiString sideNames[MAX_PLAYER_COUNT];
+	SideInfo sideInfos[MAX_PLAYER_COUNT];
 	Int numSides = 0;
 
 	const Int count = file.readInt();
@@ -88,7 +99,12 @@ Bool parseSidesChunk(DataChunkInput& file, DataChunkInfo* info, void* /*userData
 	{
 		const Dict d = file.readDict();
 		if (numSides < MAX_PLAYER_COUNT)
-			sideNames[numSides++] = d.getAsciiString(TheKey_playerName);
+		{
+			sideNames[numSides] = d.getAsciiString(TheKey_playerName);
+			sideInfos[numSides].faction = d.getAsciiString(TheKey_playerFaction);
+			sideInfos[numSides].color = d.getInt(TheKey_playerColor, &sideInfos[numSides].hasColor);
+			++numSides;
+		}
 
 		// Skip this side's build list.
 		const Int buildListCount = file.readInt();
@@ -125,6 +141,7 @@ Bool parseSidesChunk(DataChunkInput& file, DataChunkInfo* info, void* /*userData
 		{
 			if (sideNames[i] == wanted)
 			{
+				s_coopSides[s_numCoopSides] = sideInfos[i];
 				found = TRUE;
 				break;
 			}
@@ -135,6 +152,54 @@ Bool parseSidesChunk(DataChunkInput& file, DataChunkInfo* info, void* /*userData
 	}
 
 	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+static void lookUpMap(const AsciiString& mapName)
+{
+	const MapMetaData* md = TheMapCache ? TheMapCache->findMap(mapName) : nullptr;
+	if (!md || !md->m_isMultiplayer)
+	{
+		s_lookupMapName.clear();
+		s_lookupNumSides = 0;
+		return;
+	}
+
+	if (s_lookupMapName == md->m_fileName && s_lookupMapCRC == md->m_CRC)
+		return;
+
+	s_lookupMapName = md->m_fileName;
+	s_lookupMapCRC = md->m_CRC;
+	s_lookupNumSides = 0;
+
+	CachedFileInputStream stream;
+	if (!stream.open(md->m_fileName))
+		return;
+
+	reset();
+	DataChunkInput file(&stream);
+	file.registerParser("SidesList", AsciiString::TheEmptyString, parseSidesChunk);
+	if (!file.parse(nullptr) || s_numCoopSides < 2)
+		return;
+
+	s_lookupNumSides = s_numCoopSides;
+	for (Int i = 0; i < s_lookupNumSides; ++i)
+		s_lookupSides[i] = s_coopSides[i];
+}
+
+//-------------------------------------------------------------------------------------------------
+Int getNumSides(const AsciiString& mapName)
+{
+	lookUpMap(mapName);
+	return s_lookupNumSides;
+}
+
+//-------------------------------------------------------------------------------------------------
+const SideInfo* getSide(const AsciiString& mapName, Int sideIndex)
+{
+	if (sideIndex < 0 || sideIndex >= getNumSides(mapName))
+		return nullptr;
+	return &s_lookupSides[sideIndex];
 }
 
 }
