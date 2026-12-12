@@ -1,0 +1,47 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// CoopCampaign.h
+// Lets human lobby players take over pre-defined sides of a map, so a map authored with its own
+// sides, teams and scripts (such as a campaign mission) can be played in a multiplayer lobby game.
+//
+// A map opts in by naming its human-controllable sides "CoopPlayer1", "CoopPlayer2", ... in
+// WorldBuilder. Maps without a side named "CoopPlayer1" are never affected.
+
+#pragma once
+
+#include "Common/AsciiString.h"
+
+class GameInfo;
+
+namespace CoopCampaign
+{
+
+/// True if the currently loaded map defines a side named "CoopPlayer1".
+Bool isActive();
+
+/// Marks the map's CoopPlayerN sides as human, one per occupied human lobby slot, and returns
+/// the local slot via localSlot. Returns FALSE (and changes nothing) if the map is not a coop map.
+/// Replaces the normal "wipe the map sides and create player<N> sides" path in GameLogic::startNewGame.
+Bool applyLobbySlots(const GameInfo& gameInfo, Int& localSlot);
+
+/// Name of the map side controlled by the given lobby slot. Returns FALSE if the map is not a
+/// coop map or the slot does not control a side.
+Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& sideName);
+
+}
