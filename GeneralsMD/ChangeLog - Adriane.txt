@@ -540,3 +540,15 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 
 == Script Editor ==
 - An open script editor now follows the player rename
+
+12/12/2026 -- Player rename fix
+======================================================
+== Player List ==
+- Set Name now carries over to everything that uses the player
+    > Objects, Teams, Scripts, Allies and Enemies
+- Renaming a player is now a single undo
+- Fixed a bug where names with spaces or symbols makes the teams lose their owner
+- Set Name now rejects names already used by a team
+
+== Script Editor ==
+- An open script editor now follows the player rename
