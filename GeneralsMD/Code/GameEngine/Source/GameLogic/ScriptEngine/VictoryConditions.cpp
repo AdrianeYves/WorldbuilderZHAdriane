@@ -46,6 +46,7 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/MessageBox.h"
 #include "GameClient/GameClient.h"
+#include "GameLogic/CoopCampaign.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/ScriptActions.h"
@@ -359,6 +360,11 @@ Bool VictoryConditions::hasSinglePlayerBeenDefeated(Player *player)
 void VictoryConditions::cachePlayerPtrs()
 {
 	if (!TheRecorder->isMultiplayer())
+		return;
+
+	// Coop maps decide victory and defeat with their own scripts. The multiplayer rules would
+	// destroy every side that owns no buildings.
+	if (CoopCampaign::isActive())
 		return;
 
 	Int playerCount = 0;

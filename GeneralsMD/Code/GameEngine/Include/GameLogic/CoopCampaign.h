@@ -35,13 +35,13 @@ namespace CoopCampaign
 /// True if the currently loaded map defines a side named "CoopPlayer1".
 Bool isActive();
 
-/// Marks the map's CoopPlayerN sides as human, one per occupied human lobby slot, and returns
-/// the local slot via localSlot. Returns FALSE (and changes nothing) if the map is not a coop map.
-/// Replaces the normal "wipe the map sides and create player<N> sides" path in GameLogic::startNewGame.
-Bool applyLobbySlots(const GameInfo& gameInfo, Int& localSlot);
+/// Hands the map side CoopPlayerN to the given lobby slot: human controlled for a human slot,
+/// computer controlled for an AI slot. Returns FALSE (and changes nothing) if the slot gets no coop
+/// side, in which case the caller must create the regular player<N> side for it.
+Bool assignSlotToSide(const GameInfo& gameInfo, Int slotIndex);
 
 /// Name of the map side controlled by the given lobby slot. Returns FALSE if the map is not a
-/// coop map or the slot does not control a side.
+/// coop map or the slot does not control a side (observers, or more players than coop sides).
 Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& sideName);
 
 }

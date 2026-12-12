@@ -1365,14 +1365,11 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	Int localSlot = 0;
 	Int progressCount = LOAD_PROGRESS_SIDE_POPULATION;
-	if (TheGameInfo && CoopCampaign::applyLobbySlots(*TheGameInfo, localSlot))
-	{
-		// Coop map: lobby slots control the map's own CoopPlayerN sides, which keep their scripts and teams.
-	}
-	else if (TheGameInfo)
+	if (TheGameInfo)
 	{
 
-		if (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay)
+		// Coop maps keep their own sides, scripts and teams.
+		if (!CoopCampaign::isActive() && (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay))
 		{
 			// Saves off any player, and resets the sides to 0 players so we can add the skirmish players.
 			TheSidesList->prepareForMP_or_Skirmish();
@@ -1392,6 +1389,13 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 			if (!slot || !slot->isOccupied())
 				continue;
+
+			if (CoopCampaign::assignSlotToSide(*TheGameInfo, i))
+			{
+				if (i == TheGameInfo->getLocalSlotNum())
+					localSlot = i;
+				continue;
+			}
 
 			Dict d;
 			d.clear();
@@ -1981,8 +1985,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	#endif
 
 	// place initial network buildings/units
-	// (coop maps already contain their own starting units)
-	if (TheGameInfo && !loadingSaveGame && !CoopCampaign::isActive())
+	if (TheGameInfo && !loadingSaveGame)
 	{
 		Int progressCount = LOAD_PROGRESS_LOOP_INITIAL_NETWORK_BUILDINGS;
 		for (int i=0; i<MAX_SLOTS; ++i)
@@ -2043,7 +2046,9 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 
 
-				placeNetworkBuildingsForPlayer(i, slot, player, pt);
+				// Coop maps already contain their own starting units.
+				if (!CoopCampaign::isActive())
+					placeNetworkBuildingsForPlayer(i, slot, player, pt);
 			}
 
 			updateLoadProgress(progressCount++);

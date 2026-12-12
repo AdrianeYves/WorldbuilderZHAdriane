@@ -34,7 +34,7 @@ namespace CoopCampaign
 //-------------------------------------------------------------------------------------------------
 static Bool isControllingSlot(const GameSlot* slot)
 {
-	return slot && slot->isOccupied() && slot->isHuman() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER;
+	return slot && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -76,29 +76,18 @@ Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& si
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool applyLobbySlots(const GameInfo& gameInfo, Int& localSlot)
+Bool assignSlotToSide(const GameInfo& gameInfo, Int slotIndex)
 {
-	if (!isActive())
+	AsciiString sideName;
+	if (!getSideNameForSlot(gameInfo, slotIndex, sideName))
 		return FALSE;
 
-	for (Int i = 0; i < MAX_SLOTS; ++i)
-	{
-		AsciiString sideName;
-		if (!getSideNameForSlot(gameInfo, i, sideName))
-			continue;
+	const GameSlot* slot = gameInfo.getConstSlot(slotIndex);
+	Dict* d = TheSidesList->findSideInfo(sideName)->getDict();
 
-		const GameSlot* slot = gameInfo.getConstSlot(i);
-		Dict* d = TheSidesList->findSideInfo(sideName)->getDict();
-
-		d->setBool(TheKey_playerIsHuman, TRUE);
-		d->setUnicodeString(TheKey_playerDisplayName, slot->getName());
-
-		if (i == gameInfo.getLocalSlotNum())
-		{
-			d->setBool(TheKey_multiplayerIsLocal, TRUE);
-			localSlot = i;
-		}
-	}
+	d->setBool(TheKey_playerIsHuman, slot->isHuman());
+	d->setUnicodeString(TheKey_playerDisplayName, slot->getName());
+	d->setBool(TheKey_multiplayerIsLocal, slot->isHuman() && slotIndex == gameInfo.getLocalSlotNum());
 
 	return TRUE;
 }
