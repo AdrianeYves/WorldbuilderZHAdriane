@@ -552,3 +552,21 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 
 == Script Editor ==
 - An open script editor now follows the player rename
+
+12/12/2026 -- Coop map tools
+======================================================
+== Script Editor ==
+- New Coop Scripts button - helps with porting a mission map to a coop map
+    > Lists every script that only knows CoopPlayer1
+    > Edit Script opens the selected script directly
+- Set Up Slots - adds the missing CoopPlayers (up to 8) with the same allies and enemies as CoopPlayer1
+- Wing It - edits all ticked scripts so they work for every coop player, can be undone
+    > Only uses the retail script conditions and actions
+- Free stuff (transferred units, reinforcements) is never winged, you choose who gets it
+    > Reinforcement teams can also be copied for each player
+- Set Up Slots also adds scripts that give the units of an empty slot to CoopPlayer1 at the start
+    > Needs a game build that marks empty slots, does nothing on other builds
+
+== Open Map ==
+- Maps inside sub folders are now listed, like ChinaCoop\CHI01_Coop
+- Search also finds the folder name

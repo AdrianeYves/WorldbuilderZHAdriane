@@ -1,0 +1,1591 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// CoopScripts.cpp
+
+#include "StdAfx.h"
+#include "WorldBuilder.h"
+#include "WorldBuilderDoc.h"
+#include "CoopScripts.h"
+#include "GameLogic/PolygonTrigger.h"
+#include "GameLogic/Scripts.h"
+#include "ScriptDialog.h"
+#include "Common/WellKnownKeys.h"
+
+typedef std::vector<AsciiString> NameVec;
+
+static Bool contains(const NameVec& names, const AsciiString& name)
+{
+	for (size_t i = 0; i < names.size(); i++)
+	{
+		if (names[i] == name)
+			return true;
+	}
+	return false;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Names
+//-------------------------------------------------------------------------------------------------
+
+AsciiString CoopScripts::playerName(Int coopIndex)
+{
+	AsciiString name;
+	name.format("CoopPlayer%d", coopIndex);
+	return name;
+}
+
+static AsciiString defaultTeam(Int coopIndex)
+{
+	AsciiString name("team");
+	name.concat(CoopScripts::playerName(coopIndex));
+	return name;
+}
+
+// For things that need a name of their own per player.
+static AsciiString nameForPlayer(const AsciiString& name, Int coopIndex)
+{
+	AsciiString result(name);
+	result.concat("_");
+	result.concat(CoopScripts::playerName(coopIndex));
+	return result;
+}
+
+// Is this a name made by nameForPlayer()?
+static Bool isNameForPlayer(const AsciiString& name)
+{
+	for (Int i = 1; i <= CoopScripts::MAX_COOP_PLAYERS; i++)
+	{
+		const AsciiString suffix = nameForPlayer(AsciiString(""), i);
+		if (name.getLength() > suffix.getLength() &&
+				strcmp(name.str() + name.getLength() - suffix.getLength(), suffix.str()) == 0)
+			return true;
+	}
+	return false;
+}
+
+static Int coopIndexOfPlayer(const AsciiString& name)
+{
+	for (Int i = 1; i <= CoopScripts::MAX_COOP_PLAYERS; i++)
+	{
+		if (name == CoopScripts::playerName(i))
+			return i;
+	}
+	return 0;
+}
+
+static Int coopIndexOfDefaultTeam(const AsciiString& name)
+{
+	for (Int i = 1; i <= CoopScripts::MAX_COOP_PLAYERS; i++)
+	{
+		if (name == defaultTeam(i))
+			return i;
+	}
+	return 0;
+}
+
+// The coop player that owns a team made by the map maker, 0 for default teams and other owners.
+static Int coopOwnerOfTeam(SidesList& sides, const AsciiString& teamName)
+{
+	if (teamName.isEmpty() || coopIndexOfDefaultTeam(teamName))
+		return 0;
+	TeamsInfo *team = sides.findTeamInfo(teamName);
+	return team ? coopIndexOfPlayer(team->getDict()->getAsciiString(TheKey_teamOwner)) : 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Players
+//-------------------------------------------------------------------------------------------------
+
+Int CoopScripts::countPlayers(SidesList& sides)
+{
+	Int count = 0;
+	while (count < MAX_COOP_PLAYERS && sides.findSideInfo(playerName(count + 1)) != NULL)
+		count++;
+	return count;
+}
+
+static void getNames(Dict *d, NameKeyType key, NameVec& names)
+{
+	AsciiString list = d->getAsciiString(key);
+	AsciiString token;
+	names.clear();
+	while (list.nextToken(&token))
+		names.push_back(token);
+}
+
+// Adds a player to an allies or enemies list, unless one of the lists already has it.
+static Int addRelation(SidesInfo *side, NameKeyType key, const AsciiString& name, Bool apply)
+{
+	NameVec allies, enemies;
+	getNames(side->getDict(), TheKey_playerAllies, allies);
+	getNames(side->getDict(), TheKey_playerEnemies, enemies);
+	if (contains(allies, name) || contains(enemies, name))
+		return 0;
+	if (apply)
+	{
+		AsciiString list = side->getDict()->getAsciiString(key);
+		if (!list.isEmpty())
+			list.concat(" ");
+		list.concat(name);
+		side->getDict()->setAsciiString(key, list);
+	}
+	return 1;
+}
+
+Int CoopScripts::fixAlliances(SidesList& sides, Bool apply)
+{
+	const Int count = countPlayers(sides);
+	NameKeyType keys[2];
+	keys[0] = TheKey_playerAllies;
+	keys[1] = TheKey_playerEnemies;
+	Int added = 0;
+	Int i, j, k;
+	for (i = 2; i <= count; i++)
+	{
+		SidesInfo *side = sides.findSideInfo(playerName(i));
+		for (k = 0; k < 2; k++)
+		{
+			// regard others like the first coop player does.
+			NameVec names;
+			getNames(sides.findSideInfo(playerName(1))->getDict(), keys[k], names);
+			for (size_t n = 0; n < names.size(); n++)
+			{
+				if (!coopIndexOfPlayer(names[n]))
+					added += addRelation(side, keys[k], names[n], apply);
+			}
+
+			// be regarded like the first coop player.
+			for (j = 0; j < sides.getNumSides(); j++)
+			{
+				SidesInfo *other = sides.getSideInfo(j);
+				AsciiString otherName = other->getDict()->getAsciiString(TheKey_playerName);
+				if (otherName.isEmpty() || coopIndexOfPlayer(otherName))
+					continue;
+				getNames(other->getDict(), keys[k], names);
+				if (contains(names, playerName(1)))
+					added += addRelation(other, keys[k], playerName(i), apply);
+			}
+		}
+	}
+
+	for (i = 1; i <= count; i++)
+	{
+		for (j = 1; j <= count; j++)
+		{
+			if (i != j)
+				added += addRelation(sides.findSideInfo(playerName(i)), TheKey_playerAllies, playerName(j), apply);
+		}
+	}
+	return added;
+}
+
+Bool CoopScripts::setUpPlayers(SidesList& sides, Int count, AsciiString& error)
+{
+	static const Int colors[MAX_COOP_PLAYERS] =
+		{ 0xFF0000, 0x0080FF, 0x00C000, 0xFF8000, 0xFFFF00, 0xA040FF, 0x00FFFF, 0xFF80C0 };
+
+	SidesInfo *first = sides.findSideInfo(playerName(1));
+	if (first == NULL)
+	{
+		error = "The map has no player named CoopPlayer1.\n\n"
+			"Open the Player List, select the player of the mission and use Set Name to rename it to CoopPlayer1.";
+		return false;
+	}
+
+	Int i;
+	Int missing = 0;
+	for (i = 2; i <= count; i++)
+	{
+		if (sides.findSideInfo(playerName(i)) != NULL)
+			continue;
+		missing++;
+		if (sides.findTeamInfo(playerName(i)) != NULL || sides.findTeamInfo(defaultTeam(i)) != NULL)
+		{
+			error.format("There already is a team with the name of %s. Rename that team first.", playerName(i).str());
+			return false;
+		}
+	}
+
+	// Same limit as the player list, which keeps one free for the observer.
+	if (sides.getNumSides() + missing > MAX_PLAYER_COUNT - 1)
+	{
+		error.format("The map has %d players and only %d are possible, so there is no room for %d more.",
+			sides.getNumSides(), MAX_PLAYER_COUNT - 1, missing);
+		return false;
+	}
+
+	const Dict firstDict = *first->getDict();
+	for (i = 2; i <= count; i++)
+	{
+		if (sides.findSideInfo(playerName(i)) != NULL)
+			continue;
+
+		Dict d = firstDict;
+		UnicodeString displayName;
+		displayName.format(L"Coop Player %d", i);
+		d.setAsciiString(TheKey_playerName, playerName(i));
+		d.setUnicodeString(TheKey_playerDisplayName, displayName);
+		d.setBool(TheKey_playerIsHuman, true);
+		d.setInt(TheKey_playerColor, colors[i - 1]);
+		d.setAsciiString(TheKey_playerAllies, AsciiString(""));
+		d.setAsciiString(TheKey_playerEnemies, AsciiString(""));
+		sides.addSide(&d);
+
+		// a new side has no script list, but the script dialog relies on every side having one.
+		SidesInfo *side = sides.findSideInfo(playerName(i));
+		if (side->getScriptList() == NULL)
+			side->setScriptList(newInstance(ScriptList));
+	}
+
+	fixAlliances(sides, true);
+	sides.validateSides();	// adds the default teams
+	addEmptySlotScripts(sides, true);
+	return true;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Parameters
+//-------------------------------------------------------------------------------------------------
+
+static Bool sameParameter(Parameter *a, Parameter *b)
+{
+	if (a->getParameterType() != b->getParameterType())
+		return false;
+	if (a->getParameterType() == Parameter::COORD3D)
+	{
+		Coord3D posA, posB;
+		a->getCoord3D(&posA);
+		b->getCoord3D(&posB);
+		return posA.x == posB.x && posA.y == posB.y && posA.z == posB.z;
+	}
+	return a->getInt() == b->getInt() && a->getReal() == b->getReal() && a->getString() == b->getString();
+}
+
+// Conditions and actions have the same functions for their parameters, but no common base class.
+template <class T> Int refersTo(T *item, Int coopIndex)
+{
+	Int count = 0;
+	for (Int i = 0; i < item->getNumParameters(); i++)
+	{
+		Parameter *parm = item->getParameter(i);
+		if (parm == NULL)
+			continue;
+		if (parm->getParameterType() == Parameter::SIDE && parm->getString() == CoopScripts::playerName(coopIndex))
+			count++;
+		else if (parm->getParameterType() == Parameter::TEAM && parm->getString() == defaultTeam(coopIndex))
+			count++;
+	}
+	return count;
+}
+
+template <class T> Bool refersToOthers(T *item)
+{
+	for (Int i = 2; i <= CoopScripts::MAX_COOP_PLAYERS; i++)
+	{
+		if (refersTo(item, i) > 0)
+			return true;
+	}
+	return false;
+}
+
+template <class T> void replaceFirstPlayer(T *item, Int coopIndex)
+{
+	for (Int i = 0; i < item->getNumParameters(); i++)
+	{
+		Parameter *parm = item->getParameter(i);
+		if (parm == NULL)
+			continue;
+		if (parm->getParameterType() == Parameter::SIDE && parm->getString() == CoopScripts::playerName(1))
+			parm->friend_setString(CoopScripts::playerName(coopIndex));
+		else if (parm->getParameterType() == Parameter::TEAM && parm->getString() == defaultTeam(1))
+			parm->friend_setString(defaultTeam(coopIndex));
+	}
+}
+
+template <class T> Bool sameParameters(T *a, T *b)
+{
+	if (a->getNumParameters() != b->getNumParameters())
+		return false;
+	for (Int i = 0; i < a->getNumParameters(); i++)
+	{
+		Parameter *parmA = a->getParameter(i);
+		Parameter *parmB = b->getParameter(i);
+		if (parmA == NULL || parmB == NULL)
+		{
+			if (parmA != parmB)
+				return false;
+		}
+		else if (!sameParameter(parmA, parmB))
+			return false;
+	}
+	return true;
+}
+
+template <class T> void copyParameters(T *to, T *from)
+{
+	for (Int i = 0; i < from->getNumParameters() && i < to->getNumParameters(); i++)
+	{
+		if (to->getParameter(i) && from->getParameter(i))
+			*to->getParameter(i) = *from->getParameter(i);
+	}
+}
+
+// Reasons to look at a condition or action that does not name CoopPlayer1 itself.
+template <class T> Bool isIndirectReference(SidesList& sides, T *item, Bool ownedByCoop, AsciiString& reason)
+{
+	for (Int i = 0; i < item->getNumParameters(); i++)
+	{
+		Parameter *parm = item->getParameter(i);
+		if (parm == NULL)
+			continue;
+		if (parm->getParameterType() == Parameter::SIDE)
+		{
+			if (parm->getString() == LOCAL_PLAYER)
+			{
+				reason = "<Local Player> is a different player on each PC, which can cause a mismatch";
+				return true;
+			}
+			if (ownedByCoop && parm->getString() == THIS_PLAYER)
+			{
+				reason = "<This Player> only means the coop player that owns this script";
+				return true;
+			}
+		}
+		else if (parm->getParameterType() == Parameter::TEAM && !isNameForPlayer(parm->getString()))
+		{
+			const Int owner = coopOwnerOfTeam(sides, parm->getString());
+			if (owner)
+			{
+				reason.format("Team '%s' only belongs to %s", parm->getString().str(), CoopScripts::playerName(owner).str());
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Conditions
+//-------------------------------------------------------------------------------------------------
+
+enum ConditionRule
+{
+	ANY_PLAYER,		///< it is enough if one coop player fulfils it
+	ALL_PLAYERS,	///< "has nothing left" kind of conditions, must be true for every coop player
+	UNCLEAR
+};
+
+// Does comparing a number of things with this mean "has (almost) none of it"?
+static Bool comparesForNone(Condition *cond)
+{
+	Int comparison = -1;
+	Int value = 0;
+	for (Int i = 0; i < cond->getNumParameters(); i++)
+	{
+		Parameter *parm = cond->getParameter(i);
+		if (parm->getParameterType() == Parameter::COMPARISON)
+			comparison = parm->getInt();
+		else if (parm->getParameterType() == Parameter::INT)
+			value = parm->getInt();
+	}
+	return comparison == Parameter::LESS_THAN || comparison == Parameter::LESS_EQUAL ||
+		(comparison == Parameter::EQUAL && value == 0);
+}
+
+static ConditionRule getConditionRule(Condition *cond)
+{
+	switch (cond->getConditionType())
+	{
+		case Condition::PLAYER_ALL_DESTROYED:
+		case Condition::PLAYER_ALL_BUILDFACILITIES_DESTROYED:
+		case Condition::PLAYER_HAS_N_OR_FEWER_BUILDINGS:
+		case Condition::PLAYER_HAS_N_OR_FEWER_FACTION_BUILDINGS:
+		case Condition::SKIRMISH_PLAYER_IS_OUTSIDE_AREA:
+		case Condition::TEAM_DESTROYED:
+		case Condition::TEAM_OUTSIDE_AREA_ENTIRELY:
+			return ALL_PLAYERS;
+
+		case Condition::PLAYER_HAS_OBJECT_COMPARISON:
+		case Condition::PLAYER_HAS_COMPARISON_UNIT_TYPE_IN_TRIGGER_AREA:
+		case Condition::PLAYER_HAS_COMPARISON_UNIT_KIND_IN_TRIGGER_AREA:
+		case Condition::SKIRMISH_VALUE_IN_AREA:
+		case Condition::SKIRMISH_PLAYER_HAS_COMPARISON_GARRISONED:
+		case Condition::SKIRMISH_PLAYER_HAS_COMPARISON_CAPTURED_UNITS:
+			return comparesForNone(cond) ? ALL_PLAYERS : ANY_PLAYER;
+
+		// "Everyone has to be there" could wait for a coop player that is already dead.
+		case Condition::TEAM_INSIDE_AREA_ENTIRELY:
+		case Condition::TEAM_ENTERED_AREA_ENTIRELY:
+		case Condition::TEAM_EXITED_AREA_ENTIRELY:
+		case Condition::TEAM_ALL_HAS_OBJECT_STATUS:
+		case Condition::TEAM_STATE_IS:
+		case Condition::TEAM_STATE_IS_NOT:
+		case Condition::MISSION_ATTEMPTS:
+		case Condition::START_POSITION_IS:
+		case Condition::SKIRMISH_NAMED_AREA_EXIST:
+			return UNCLEAR;
+
+		default:
+			return ANY_PLAYER;
+	}
+}
+
+static Condition *copyCondition(Condition *cond)
+{
+	// not duplicate(), that one copies the rest of the list too.
+	Condition *copy = newInstance(Condition)(cond->getConditionType());
+	copyParameters(copy, cond);
+	return copy;
+}
+
+static Bool sameCondition(Condition *a, Condition *b)
+{
+	return a->getConditionType() == b->getConditionType() && sameParameters(a, b);
+}
+
+static Bool sameGroup(OrCondition *a, OrCondition *b)
+{
+	Condition *condA = a->getFirstAndCondition();
+	Condition *condB = b->getFirstAndCondition();
+	while (condA && condB && sameCondition(condA, condB))
+	{
+		condA = condA->getNext();
+		condB = condB->getNext();
+	}
+	return condA == NULL && condB == NULL;
+}
+
+// Returns a condition that makes it unclear how to extend this group, or NULL if there is none.
+static Condition *findUnclearCondition(OrCondition *group)
+{
+	Bool testsFirst = false;
+	Condition *testsOther = NULL;
+	for (Condition *cond = group->getFirstAndCondition(); cond; cond = cond->getNext())
+	{
+		const Bool first = refersTo(cond, 1) > 0;
+		const Bool others = refersToOthers(cond);
+		const ConditionRule rule = getConditionRule(cond);
+		if (first && (others || rule == UNCLEAR))
+			return cond;
+		if (rule == ANY_PLAYER)
+		{
+			if (first)
+				testsFirst = true;
+			if (others)
+				testsOther = cond;
+		}
+	}
+	// the map maker already combined several coop players here.
+	return testsFirst ? testsOther : NULL;
+}
+
+// The group as it has to be for another coop player. "All players" conditions are the same for everyone.
+static OrCondition *makeGroupForPlayer(OrCondition *group, Int coopIndex)
+{
+	OrCondition *newGroup = newInstance(OrCondition);
+	Condition *tail = NULL;
+	for (Condition *cond = group->getFirstAndCondition(); cond; cond = cond->getNext())
+	{
+		Condition *copy = copyCondition(cond);
+		if (getConditionRule(cond) == ANY_PLAYER)
+			replaceFirstPlayer(copy, coopIndex);
+		if (tail)
+			tail->setNextCondition(copy);
+		else
+			newGroup->setFirstAndCondition(copy);
+		tail = copy;
+	}
+	return newGroup;
+}
+
+// All players: put the same condition for the others into the same "and" list.
+static Int extendAllPlayers(OrCondition *group, Int numPlayers, Bool apply)
+{
+	Int added = 0;
+	for (Condition *cond = group->getFirstAndCondition(); cond; cond = cond->getNext())
+	{
+		if (getConditionRule(cond) != ALL_PLAYERS || refersTo(cond, 1) == 0)
+			continue;
+		Condition *after = cond;
+		for (Int i = 2; i <= numPlayers; i++)
+		{
+			Condition *copy = copyCondition(cond);
+			replaceFirstPlayer(copy, i);
+			Condition *existing = group->getFirstAndCondition();
+			while (existing && !sameCondition(existing, copy))
+				existing = existing->getNext();
+			if (existing == NULL)
+				added++;
+			if (existing == NULL && apply)
+			{
+				copy->setNextCondition(after->getNext());
+				after->setNextCondition(copy);
+				after = copy;
+			}
+			else
+				copy->deleteInstance();
+		}
+	}
+	return added;
+}
+
+// Any player: repeat the whole "and" list as another "or", so that one player has to fulfil all of it.
+static Int extendAnyPlayer(Script *script, OrCondition *group, Int numPlayers, Bool apply)
+{
+	Bool needed = false;
+	for (Condition *cond = group->getFirstAndCondition(); cond; cond = cond->getNext())
+	{
+		if (getConditionRule(cond) == ANY_PLAYER && refersTo(cond, 1) > 0)
+			needed = true;
+	}
+	if (!needed)
+		return 0;
+
+	Int added = 0;
+	OrCondition *after = group;
+	for (Int i = 2; i <= numPlayers; i++)
+	{
+		OrCondition *copy = makeGroupForPlayer(group, i);
+		OrCondition *existing = script->getOrCondition();
+		while (existing && !sameGroup(existing, copy))
+			existing = existing->getNextOrCondition();
+		if (existing == NULL)
+			added++;
+		if (existing == NULL && apply)
+		{
+			copy->setNextOrCondition(after->getNextOrCondition());
+			after->setNextOrCondition(copy);
+			after = copy;
+		}
+		else
+			copy->deleteInstance();
+	}
+	return added;
+}
+
+// Returns the number of conditions and condition groups that are (or would be) added.
+static Int extendConditions(Script *script, Int numPlayers, Bool apply)
+{
+	Int added = 0;
+	OrCondition *group;
+	for (group = script->getOrCondition(); group; group = group->getNextOrCondition())
+	{
+		if (findUnclearCondition(group) == NULL)
+			added += extendAllPlayers(group, numPlayers, apply);
+	}
+	for (group = script->getOrCondition(); group; group = group->getNextOrCondition())
+	{
+		if (findUnclearCondition(group) == NULL)
+			added += extendAnyPlayer(script, group, numPlayers, apply);
+	}
+	return added;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Actions
+//-------------------------------------------------------------------------------------------------
+
+enum ActionRule
+{
+	NOT_COOP,			///< has nothing to do with a coop player
+	COPY_IT,			///< repeat it for each coop player
+	GIVES_STUFF,
+	CHECK_IT
+};
+
+// The parameter that says who gets the units of this action, or -1 if it doesn't give any to a coop player.
+static Int getReceiverParameter(SidesList& sides, ScriptAction *action, Int *receiver)
+{
+	Int index = -1;
+	switch (action->getActionType())
+	{
+		case ScriptAction::CREATE_REINFORCEMENT_TEAM:
+		case ScriptAction::BUILD_TEAM:
+			index = 0;
+			break;
+		case ScriptAction::TEAM_TRANSFER_TO_PLAYER:
+		case ScriptAction::NAMED_TRANSFER_OWNERSHIP_PLAYER:
+		case ScriptAction::PLAYER_TRANSFER_OWNERSHIP_PLAYER:
+		case ScriptAction::CREATE_OBJECT:
+		case ScriptAction::CREATE_UNNAMED_ON_TEAM_AT_WAYPOINT:
+			index = 1;
+			break;
+		case ScriptAction::CREATE_NAMED_ON_TEAM_AT_WAYPOINT:
+		case ScriptAction::UNIT_SPAWN_NAMED_LOCATION_ORIENTATION:
+			index = 2;
+			break;
+		default:
+			return -1;
+	}
+
+	Parameter *parm = action->getParameter(index);
+	if (parm == NULL)
+		return -1;
+	if (parm->getParameterType() == Parameter::SIDE)
+		*receiver = coopIndexOfPlayer(parm->getString());
+	else
+	{
+		*receiver = coopIndexOfDefaultTeam(parm->getString());
+		if (*receiver == 0)
+			*receiver = coopOwnerOfTeam(sides, parm->getString());
+	}
+	if (*receiver == 0)
+		return -1;
+
+	// one coop player handing everything to another is not a present.
+	if (action->getActionType() == ScriptAction::PLAYER_TRANSFER_OWNERSHIP_PLAYER &&
+			coopIndexOfPlayer(action->getParameter(0)->getString()))
+		return -1;
+	return index;
+}
+
+// What is given away: the team or unit that changes its owner, or the team that units are created on.
+static AsciiString getGiftName(ScriptAction *action, Int receiverParameter)
+{
+	if (action->getParameter(receiverParameter)->getParameterType() == Parameter::SIDE)
+		return action->getParameter(0)->getString();
+	return action->getParameter(receiverParameter)->getString();
+}
+
+// Does it give everything of one coop player to another?
+static Bool isHandOver(ScriptAction *action)
+{
+	return action->getActionType() == ScriptAction::PLAYER_TRANSFER_OWNERSHIP_PLAYER &&
+		coopIndexOfPlayer(action->getParameter(0)->getString()) != 0 &&
+		coopIndexOfPlayer(action->getParameter(1)->getString()) != 0;
+}
+
+static ActionRule getActionRule(SidesList& sides, ScriptAction *action, const NameVec& reveals, Bool ownedByCoop, AsciiString& reason)
+{
+	Int receiver = 0;
+	if (getReceiverParameter(sides, action, &receiver) >= 0)
+		return GIVES_STUFF;
+
+	if (action->getActionType() == ScriptAction::MAP_UNDO_REVEAL_PERMANENTLY_AT_WAYPOINT)
+		return contains(reveals, action->getParameter(0)->getString()) ? COPY_IT : NOT_COOP;
+
+	// The script for an empty slot
+	if (isHandOver(action))
+		return NOT_COOP;
+
+	if (refersTo(action, 1) == 0)
+		return isIndirectReference(sides, action, ownedByCoop, reason) ? CHECK_IT : NOT_COOP;
+
+	if (refersTo(action, 1) > 1 || refersToOthers(action))
+	{
+		reason = "Is about more than one coop player";
+		return CHECK_IT;
+	}
+
+	switch (action->getActionType())
+	{
+		case ScriptAction::TEAM_ATTACK_TEAM:
+		case ScriptAction::NAMED_ATTACK_TEAM:
+			if (action->getParameter(0)->getString() == defaultTeam(1))
+				return COPY_IT;
+			reason = "A team can only attack one target, a copy would replace the first order";
+			return CHECK_IT;
+
+		case ScriptAction::TEAM_MERGE_INTO_TEAM:
+		case ScriptAction::PLAYER_CREATE_TEAM_FROM_CAPTURED_UNITS:
+		case ScriptAction::TEAM_COLLECT_NEARBY_FOR_TEAM:
+		case ScriptAction::RECRUIT_TEAM:
+			reason = "Moves units between teams";
+			return CHECK_IT;
+
+		case ScriptAction::TEAM_GARRISON_SPECIFIC_BUILDING:
+		case ScriptAction::TEAM_ENTER_NAMED:
+		case ScriptAction::PLAYER_REPAIR_NAMED_STRUCTURE:
+		case ScriptAction::OBJECT_FORCE_SELECT:
+			reason = "There is only one target for all coop players";
+			return CHECK_IT;
+
+		case ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER:
+		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM:
+		case ScriptAction::AI_PLAYER_BUILD_UPGRADE:
+		case ScriptAction::SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST:
+		case ScriptAction::SKIRMISH_WAIT_FOR_COMMANDBUTTON_AVAILABLE_ALL:
+		case ScriptAction::SKIRMISH_WAIT_FOR_COMMANDBUTTON_AVAILABLE_PARTIAL:
+			reason = "Is meant for computer players";
+			return CHECK_IT;
+
+		default:
+			return COPY_IT;
+	}
+}
+
+static ScriptAction *copyAction(ScriptAction *action)
+{
+	// not duplicate(), that one copies the rest of the list too.
+	ScriptAction *copy = newInstance(ScriptAction)(action->getActionType());
+	copyParameters(copy, action);
+	return copy;
+}
+
+static ScriptAction *makeActionForPlayer(ScriptAction *action, Int coopIndex)
+{
+	ScriptAction *copy = copyAction(action);
+	replaceFirstPlayer(copy, coopIndex);
+
+	// The game ignores a permanent reveal if there already is one with the same name.
+	for (Int i = 0; i < copy->getNumParameters(); i++)
+	{
+		Parameter *parm = copy->getParameter(i);
+		if (parm && parm->getParameterType() == Parameter::REVEALNAME)
+			parm->friend_setString(nameForPlayer(parm->getString(), coopIndex));
+	}
+	return copy;
+}
+
+// Adds the new action behind the given one, unless there already is one like it. Takes the new action.
+static Bool insertAction(ScriptAction *list, ScriptAction **after, ScriptAction *action, Bool apply)
+{
+	ScriptAction *existing = list;
+	while (existing && !(existing->getActionType() == action->getActionType() && sameParameters(existing, action)))
+		existing = existing->getNext();
+
+	if (existing == NULL && apply)
+	{
+		action->setNextAction((*after)->getNext());
+		(*after)->setNextAction(action);
+		*after = action;
+	}
+	else
+		action->deleteInstance();
+	return existing == NULL;
+}
+
+// Returns the number of actions that are (or would be) added.
+static Int extendActions(SidesList& sides, ScriptAction *list, const NameVec& reveals, Int numPlayers, Bool apply)
+{
+	Int added = 0;
+	AsciiString reason;
+	for (ScriptAction *action = list; action; action = action->getNext())
+	{
+		if (getActionRule(sides, action, reveals, false, reason) != COPY_IT)
+			continue;
+		ScriptAction *after = action;
+		for (Int i = 2; i <= numPlayers; i++)
+		{
+			if (insertAction(list, &after, makeActionForPlayer(action, i), apply))
+				added++;
+		}
+	}
+	return added;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Scripts
+//-------------------------------------------------------------------------------------------------
+
+static const char *const EMPTY_SLOT_FOLDER = "Coop Empty Slots";
+
+struct ScriptPlace
+{
+	Script *m_script;
+	Int m_side;
+	AsciiString m_location;
+};
+typedef std::vector<ScriptPlace> ScriptPlaceVec;
+
+static void addScripts(Script *script, Int side, const AsciiString& location, ScriptPlaceVec& places)
+{
+	for (; script; script = script->getNext())
+	{
+		ScriptPlace place;
+		place.m_script = script;
+		place.m_side = side;
+		place.m_location = location;
+		places.push_back(place);
+	}
+}
+
+static void getAllScripts(SidesList& sides, ScriptPlaceVec& places)
+{
+	for (Int i = 0; i < sides.getNumSides(); i++)
+	{
+		ScriptList *list = sides.getSideInfo(i)->getScriptList();
+		if (list == NULL)
+			continue;
+		AsciiString player = sides.getSideInfo(i)->getDict()->getAsciiString(TheKey_playerName);
+		if (player.isEmpty())
+			player = "(neutral)";
+		for (ScriptGroup *group = list->getScriptGroup(); group; group = group->getNext())
+		{
+			AsciiString location(player);
+			location.concat(" / ");
+			location.concat(group->getName());
+			addScripts(group->getScript(), i, location, places);
+		}
+		addScripts(list->getScript(), i, player, places);
+	}
+}
+
+// The names of the permanent map reveals made for CoopPlayer1, to find the actions that undo them.
+static void getReveals(SidesList& sides, NameVec& reveals)
+{
+	ScriptPlaceVec places;
+	getAllScripts(sides, places);
+	for (size_t n = 0; n < places.size(); n++)
+	{
+		for (Int k = 0; k < 2; k++)
+		{
+			ScriptAction *action = k == 0 ? places[n].m_script->getAction() : places[n].m_script->getFalseAction();
+			for (; action; action = action->getNext())
+			{
+				if (action->getActionType() == ScriptAction::MAP_REVEAL_PERMANENTLY_AT_WAYPOINT && refersTo(action, 1) > 0)
+					reveals.push_back(action->getParameter(3)->getString());
+			}
+		}
+	}
+}
+
+// "If nobody plays CoopPlayerN, then CoopPlayer1 gets everything". Runs once.
+static Script *makeEmptySlotScript(Int coopIndex)
+{
+	Condition *isEmpty = newInstance(Condition)(Condition::START_POSITION_IS);
+	isEmpty->getParameter(0)->friend_setString(CoopScripts::playerName(coopIndex));
+	isEmpty->getParameter(1)->friend_setInt(0);
+	OrCondition *group = newInstance(OrCondition);
+	group->setFirstAndCondition(isEmpty);
+
+	// The transfer includes the money, but every player only starts with the own amount.
+	ScriptAction *noMoney = newInstance(ScriptAction)(ScriptAction::PLAYER_SET_MONEY);
+	noMoney->getParameter(0)->friend_setString(CoopScripts::playerName(coopIndex));
+	noMoney->getParameter(1)->friend_setInt(0);
+	ScriptAction *transfer = newInstance(ScriptAction)(ScriptAction::PLAYER_TRANSFER_OWNERSHIP_PLAYER);
+	transfer->getParameter(0)->friend_setString(CoopScripts::playerName(coopIndex));
+	transfer->getParameter(1)->friend_setString(CoopScripts::playerName(1));
+	noMoney->setNextAction(transfer);
+
+	AsciiString name;
+	name.format("Empty slot: %s to %s", CoopScripts::playerName(coopIndex).str(), CoopScripts::playerName(1).str());
+	Script *script = newInstance(Script);
+	script->setName(name);
+	script->setComment("Start position 0 means that nobody plays this slot. Made by Coop Scripts / Set Up Slots.");
+	script->setOrCondition(group);
+	script->setAction(noMoney);
+	return script;
+}
+
+Int CoopScripts::addEmptySlotScripts(SidesList& sides, Bool apply)
+{
+	ScriptPlaceVec places;
+	getAllScripts(sides, places);
+	const Int numPlayers = countPlayers(sides);
+	Int added = 0;
+	for (Int i = 2; i <= numPlayers; i++)
+	{
+		Bool exists = false;
+		for (size_t n = 0; n < places.size() && !exists; n++)
+		{
+			for (ScriptAction *action = places[n].m_script->getAction(); action; action = action->getNext())
+			{
+				if (isHandOver(action) && action->getParameter(0)->getString() == playerName(i))
+					exists = true;
+			}
+		}
+		if (exists)
+			continue;
+		added++;
+		if (!apply)
+			continue;
+
+		SidesInfo *first = sides.findSideInfo(playerName(1));
+		if (first->getScriptList() == NULL)
+			first->setScriptList(newInstance(ScriptList));
+		ScriptList *list = first->getScriptList();
+		ScriptGroup *folder = list->getScriptGroup();
+		while (folder && folder->getName() != EMPTY_SLOT_FOLDER)
+			folder = folder->getNext();
+		if (folder == NULL)
+		{
+			folder = newInstance(ScriptGroup);
+			folder->setName(EMPTY_SLOT_FOLDER);
+			list->addGroup(folder, 0);
+		}
+		folder->addScript(makeEmptySlotScript(i), MAX_COOP_PLAYERS);
+	}
+	return added;
+}
+
+static void addLine(AsciiString& text, const AsciiString& line)
+{
+	text.concat("   ");
+	text.concat(line);
+	text.concat("\r\n");
+}
+
+static void addReason(AsciiString& text, const AsciiString& reason, const AsciiString& line)
+{
+	text.concat("- ");
+	text.concat(reason);
+	text.concat(":\r\n");
+	addLine(text, line);
+}
+
+static void addGift(SidesList& sides, ScriptAction *action, const CoopFinding& base, CoopFindingVec& gifts)
+{
+	Int receiver = 0;
+	const Int index = getReceiverParameter(sides, action, &receiver);
+	const AsciiString name = getGiftName(action, index);
+	size_t n = 0;
+	while (n < gifts.size() && !(gifts[n].m_subject == name && gifts[n].m_receiver == receiver))
+		n++;
+	if (n == gifts.size())
+	{
+		CoopFinding finding(base);
+		finding.m_kind = CoopFinding::FREE_STUFF;
+		finding.m_details = "";
+		finding.m_subject = name;
+		finding.m_receiver = receiver;
+		gifts.push_back(finding);
+	}
+	addLine(gifts[n].m_details, action->getUiText());
+	if (action->getActionType() == ScriptAction::CREATE_REINFORCEMENT_TEAM && coopOwnerOfTeam(sides, name))
+		gifts[n].m_canCopyTeam = true;
+}
+
+// A reinforcement team is finished once every coop player has an own copy of it.
+static Bool hasTeamForEach(SidesList& sides, const CoopFinding& gift, Int numPlayers)
+{
+	if (!gift.m_canCopyTeam || numPlayers < 2)
+		return false;
+	if (isNameForPlayer(gift.m_subject))
+		return true;
+	for (Int i = 1; i <= numPlayers; i++)
+	{
+		if (i != gift.m_receiver && sides.findTeamInfo(nameForPlayer(gift.m_subject, i)) == NULL)
+			return false;
+	}
+	return true;
+}
+
+static void findInScript(SidesList& sides, const ScriptPlace& place, const NameVec& reveals, Int numPlayers, CoopFindingVec& findings)
+{
+	const Bool ownedByCoop = coopIndexOfPlayer(sides.getSideInfo(place.m_side)->getDict()->getAsciiString(TheKey_playerName)) != 0;
+	Script *script = place.m_script;
+	AsciiString reason;
+
+	CoopFinding conditions;
+	conditions.m_kind = CoopFinding::CONDITIONS;
+	conditions.m_script = script;
+	conditions.m_location = place.m_location;
+	CoopFinding copies(conditions);
+	copies.m_kind = CoopFinding::COPY_ACTIONS;
+	CoopFinding check(conditions);
+	check.m_kind = CoopFinding::CHECK_SELF;
+	const CoopFinding base(conditions);
+	CoopFindingVec gifts;
+
+	for (OrCondition *group = script->getOrCondition(); group; group = group->getNextOrCondition())
+	{
+		Condition *unclear = findUnclearCondition(group);
+		if (unclear)
+			addReason(check.m_details, "Not clear how to extend this condition", unclear->getUiText());
+		for (Condition *cond = group->getFirstAndCondition(); cond; cond = cond->getNext())
+		{
+			if (refersTo(cond, 1) > 0)
+			{
+				if (unclear)
+					continue;
+				AsciiString line(getConditionRule(cond) == ALL_PLAYERS ? "[all players] " : "[any player] ");
+				line.concat(cond->getUiText());
+				addLine(conditions.m_details, line);
+			}
+			else if (isIndirectReference(sides, cond, ownedByCoop, reason))
+				addReason(check.m_details, reason, cond->getUiText());
+		}
+	}
+
+	for (Int k = 0; k < 2; k++)
+	{
+		ScriptAction *action = k == 0 ? script->getAction() : script->getFalseAction();
+		for (; action; action = action->getNext())
+		{
+			switch (getActionRule(sides, action, reveals, ownedByCoop, reason))
+			{
+				case COPY_IT:
+					addLine(copies.m_details, action->getUiText());
+					break;
+				case CHECK_IT:
+					addReason(check.m_details, reason, action->getUiText());
+					break;
+				case GIVES_STUFF:
+					addGift(sides, action, base, gifts);
+					break;
+				default:
+					break;
+			}
+		}
+	}
+
+	if (!conditions.m_details.isEmpty())
+	{
+		conditions.m_done = extendConditions(script, numPlayers, false) == 0;
+		findings.push_back(conditions);
+	}
+	if (!copies.m_details.isEmpty())
+	{
+		copies.m_done = extendActions(sides, script->getAction(), reveals, numPlayers, false) == 0 &&
+			extendActions(sides, script->getFalseAction(), reveals, numPlayers, false) == 0;
+		findings.push_back(copies);
+	}
+	for (size_t n = 0; n < gifts.size(); n++)
+	{
+		gifts[n].m_done = hasTeamForEach(sides, gifts[n], numPlayers);
+		findings.push_back(gifts[n]);
+	}
+	if (!check.m_details.isEmpty())
+		findings.push_back(check);
+}
+
+void CoopScripts::findScripts(SidesList& sides, CoopFindingVec& findings)
+{
+	findings.clear();
+	const Int numPlayers = countPlayers(sides);
+	if (numPlayers == 0)
+		return;
+
+	NameVec reveals;
+	getReveals(sides, reveals);
+	ScriptPlaceVec places;
+	getAllScripts(sides, places);
+	for (size_t n = 0; n < places.size(); n++)
+		findInScript(sides, places[n], reveals, numPlayers, findings);
+}
+
+void CoopScripts::wingIt(SidesList& sides, const CoopFinding& finding)
+{
+	const Int numPlayers = countPlayers(sides);
+	if (finding.m_kind == CoopFinding::CONDITIONS)
+		extendConditions(finding.m_script, numPlayers, true);
+	else if (finding.m_kind == CoopFinding::COPY_ACTIONS)
+	{
+		NameVec reveals;
+		getReveals(sides, reveals);
+		extendActions(sides, finding.m_script->getAction(), reveals, numPlayers, true);
+		extendActions(sides, finding.m_script->getFalseAction(), reveals, numPlayers, true);
+	}
+	finding.m_script->setDirty(true);
+}
+
+void CoopScripts::giveTo(SidesList& sides, const CoopFinding& finding, Int coopIndex)
+{
+	finding.m_script->setDirty(true);
+	for (Int k = 0; k < 2; k++)
+	{
+		ScriptAction *action = k == 0 ? finding.m_script->getAction() : finding.m_script->getFalseAction();
+		for (; action; action = action->getNext())
+		{
+			Int receiver = 0;
+			const Int index = getReceiverParameter(sides, action, &receiver);
+			if (index < 0 || receiver != finding.m_receiver || !(getGiftName(action, index) == finding.m_subject))
+				continue;
+
+			Parameter *parm = action->getParameter(index);
+			if (parm->getParameterType() == Parameter::SIDE)
+				parm->friend_setString(playerName(coopIndex));
+			else if (coopIndexOfDefaultTeam(parm->getString()))
+				parm->friend_setString(defaultTeam(coopIndex));
+			else
+			{
+				// the units belong to whoever owns their team.
+				sides.findTeamInfo(parm->getString())->getDict()->setAsciiString(TheKey_teamOwner, playerName(coopIndex));
+			}
+		}
+	}
+}
+
+// Replaces a team in the parameters of an action. Returns false if it doesn't use that team.
+static Bool replaceTeam(ScriptAction *action, const AsciiString& from, const AsciiString& to)
+{
+	Bool found = false;
+	for (Int i = 0; i < action->getNumParameters(); i++)
+	{
+		Parameter *parm = action->getParameter(i);
+		if (parm && parm->getParameterType() == Parameter::TEAM && parm->getString() == from)
+		{
+			parm->friend_setString(to);
+			found = true;
+		}
+	}
+	return found;
+}
+
+void CoopScripts::copyTeamForEach(SidesList& sides, const CoopFinding& finding)
+{
+	const Int numPlayers = countPlayers(sides);
+	const AsciiString teamName = finding.m_subject;
+	if (!finding.m_canCopyTeam || sides.findTeamInfo(teamName) == NULL)
+		return;
+
+	Int i;
+	const Dict teamDict = *sides.findTeamInfo(teamName)->getDict();
+	for (i = 1; i <= numPlayers; i++)
+	{
+		const AsciiString newName = nameForPlayer(teamName, i);
+		if (i == finding.m_receiver || sides.findTeamInfo(newName) != NULL)
+			continue;
+		Dict d = teamDict;
+		d.setAsciiString(TheKey_teamName, newName);
+		d.setAsciiString(TheKey_teamOwner, playerName(i));
+		sides.addTeam(&d);
+	}
+
+	// the new teams need the orders of the original one too.
+	for (Int k = 0; k < 2; k++)
+	{
+		ScriptAction *list = k == 0 ? finding.m_script->getAction() : finding.m_script->getFalseAction();
+		for (ScriptAction *action = list; action; action = action->getNext())
+		{
+			// unit names are unique, so those can't be created twice.
+			if (action->getActionType() == ScriptAction::CREATE_NAMED_ON_TEAM_AT_WAYPOINT ||
+					action->getActionType() == ScriptAction::UNIT_SPAWN_NAMED_LOCATION_ORIENTATION)
+				continue;
+			ScriptAction *after = action;
+			for (i = 1; i <= numPlayers; i++)
+			{
+				if (i == finding.m_receiver)
+					continue;
+				ScriptAction *copy = copyAction(action);
+				if (replaceTeam(copy, teamName, nameForPlayer(teamName, i)))
+					insertAction(list, &after, copy, true);
+				else
+					copy->deleteInstance();
+			}
+		}
+	}
+	finding.m_script->setDirty(true);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// CoopScriptsDialog dialog
+
+enum { COLUMN_TYPE, COLUMN_STATUS, COLUMN_SCRIPT, COLUMN_LOCATION };
+
+static const UINT UNTICKED_STATE = INDEXTOSTATEIMAGEMASK(1);
+static const UINT TICKED_STATE = INDEXTOSTATEIMAGEMASK(2);
+
+static Bool isTicked(CListCtrl *list, Int row)
+{
+	return list->GetItemState(row, LVIS_STATEIMAGEMASK) == TICKED_STATE;
+}
+
+CoopScriptsDialog::CoopScriptsDialog(SidesList& sides, CWnd* pParent /*=NULL*/) :
+	CDialog(CoopScriptsDialog::IDD, pParent),
+	m_sides(sides),
+	m_undo(NULL),
+	m_changed(false),
+	m_filling(false)
+{
+}
+
+CoopScriptsDialog::~CoopScriptsDialog()
+{
+	delete m_undo;
+}
+
+BEGIN_MESSAGE_MAP(CoopScriptsDialog, CDialog)
+	ON_BN_CLICKED(IDC_COOP_SETUP, OnSetUpSlots)
+	ON_BN_CLICKED(IDC_COOP_TICKALL, OnTickAll)
+	ON_BN_CLICKED(IDC_COOP_TICKNONE, OnTickNone)
+	ON_BN_CLICKED(IDC_COOP_WINGIT, OnWingIt)
+	ON_BN_CLICKED(IDC_COOP_UNDO, OnUndoWing)
+	ON_BN_CLICKED(IDC_COOP_EDIT, OnEditScript)
+	ON_BN_CLICKED(IDC_COOP_GIVE_APPLY, OnGiveApply)
+	ON_BN_CLICKED(IDC_COOP_HIDEDONE, OnHideDone)
+	ON_NOTIFY(LVN_ITEMCHANGED, IDC_COOP_LIST, OnItemChanged)
+	ON_NOTIFY(LVN_ITEMCHANGING, IDC_COOP_LIST, OnItemChanging)
+	ON_NOTIFY(NM_DBLCLK, IDC_COOP_LIST, OnDblclkList)
+END_MESSAGE_MAP()
+
+BOOL CoopScriptsDialog::OnInitDialog()
+{
+	CDialog::OnInitDialog();
+
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_LIST);
+	list->SendMessage(LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+	CRect rect;
+	list->GetClientRect(&rect);
+	const Int width = rect.Width() - ::GetSystemMetrics(SM_CXVSCROLL);
+	list->InsertColumn(COLUMN_TYPE, "What", LVCFMT_LEFT, width * 22 / 100);
+	list->InsertColumn(COLUMN_STATUS, "Status", LVCFMT_LEFT, width * 18 / 100);
+	list->InsertColumn(COLUMN_SCRIPT, "Script", LVCFMT_LEFT, width * 32 / 100);
+	list->InsertColumn(COLUMN_LOCATION, "Player / Folder", LVCFMT_LEFT, width * 28 / 100);
+
+	CComboBox *combo = (CComboBox*)GetDlgItem(IDC_COOP_COUNT);
+	for (Int i = 2; i <= CoopScripts::MAX_COOP_PLAYERS; i++)
+	{
+		CString text;
+		text.Format("%d", i);
+		combo->AddString(text);
+	}
+	const Int numPlayers = CoopScripts::countPlayers(m_sides);
+	combo->SetCurSel(numPlayers > 2 ? numPlayers - 2 : 0);
+
+	refresh(false);
+	return TRUE;
+}
+
+// Scan the scripts again and fill the list.
+void CoopScriptsDialog::refresh(Bool keepTicks)
+{
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_LIST);
+	Int row;
+
+	// Everything that can be winged is ticked, except what the user has unticked before.
+	CoopFindingVec unticked;
+	if (keepTicks)
+	{
+		for (row = 0; row < list->GetItemCount(); row++)
+		{
+			const CoopFinding& finding = m_findings[list->GetItemData(row)];
+			if (finding.canWing() && !isTicked(list, row))
+				unticked.push_back(finding);
+		}
+	}
+	const Int oldSelection = list->GetNextItem(-1, LVNI_SELECTED);
+	const Int oldTop = list->GetTopIndex();
+
+	CoopScripts::findScripts(m_sides, m_findings);
+
+	m_filling = true;
+	list->SetRedraw(FALSE);
+	list->DeleteAllItems();
+	static const char *const types[] = { "Conditions", "Copy for each player", "Free stuff", "Check yourself" };
+	const Bool hideDone = ((CButton*)GetDlgItem(IDC_COOP_HIDEDONE))->GetCheck() == 1;
+	Int counts[4] = { 0, 0, 0, 0 };
+	row = 0;
+
+	// Grouped by what there is to do.
+	for (Int kind = CoopFinding::CONDITIONS; kind <= CoopFinding::CHECK_SELF; kind++)
+	{
+		for (size_t n = 0; n < m_findings.size(); n++)
+		{
+			const CoopFinding& finding = m_findings[n];
+			if (finding.m_kind != kind)
+				continue;
+			if (!finding.m_done)
+				counts[kind]++;
+			else if (hideDone)
+				continue;
+
+			AsciiString status("To do");
+			if (finding.m_done)
+				status = "Done";
+			else if (finding.m_kind == CoopFinding::FREE_STUFF)
+				status.format("%s gets it", CoopScripts::playerName(finding.m_receiver).str());
+			else if (finding.m_kind == CoopFinding::CHECK_SELF)
+				status = "-";
+
+			Bool tick = finding.canWing();
+			for (size_t u = 0; u < unticked.size() && tick; u++)
+			{
+				if (unticked[u].m_script == finding.m_script && unticked[u].m_kind == finding.m_kind)
+					tick = false;
+			}
+
+			list->InsertItem(row, types[finding.m_kind]);
+			list->SetItemText(row, COLUMN_STATUS, status.str());
+			list->SetItemText(row, COLUMN_SCRIPT, finding.m_script->getName().str());
+			list->SetItemText(row, COLUMN_LOCATION, finding.m_location.str());
+			list->SetItemData(row, n);
+			list->SetItemState(row, tick ? TICKED_STATE : UNTICKED_STATE, LVIS_STATEIMAGEMASK);
+			row++;
+		}
+	}
+	if (row > 0)
+	{
+		// scroll to the end first, so that the old top row ends up at the top again.
+		const Int select = oldSelection < 0 ? 0 : (oldSelection < row ? oldSelection : row - 1);
+		list->EnsureVisible(row - 1, FALSE);
+		list->EnsureVisible(oldTop < row ? oldTop : row - 1, FALSE);
+		list->SetItemState(select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+		list->EnsureVisible(select, FALSE);
+	}
+	list->SetRedraw(TRUE);
+	list->Invalidate();
+	m_filling = false;
+
+	// Summary
+	const Int numPlayers = CoopScripts::countPlayers(m_sides);
+	CString text;
+	if (numPlayers == 0)
+		text = "The map has no CoopPlayer1. Rename the player of the mission in the Player List first.";
+	else if (numPlayers == 1)
+		text = "The map only has CoopPlayer1. Choose the number of players and press Set Up Slots first.";
+	else
+	{
+		text.Format("%d coop players. Open: %d conditions, %d copies, %d free stuff, %d to check yourself.",
+			numPlayers, counts[0], counts[1], counts[2], counts[3]);
+		if (CoopScripts::fixAlliances(m_sides, false) > 0)
+			text += "\nSome players don't treat every coop player like CoopPlayer1 yet. Set Up Slots fixes that.";
+		else if (CoopScripts::addEmptySlotScripts(m_sides, false) > 0)
+			text += "\nNobody gets the units of empty slots yet. Set Up Slots adds scripts that give them to CoopPlayer1.";
+	}
+	SetDlgItemText(IDC_COOP_SUMMARY, text);
+
+	CComboBox *combo = (CComboBox*)GetDlgItem(IDC_COOP_GIVE);
+	const Int oldChoice = combo->GetCurSel();
+	combo->ResetContent();
+	for (Int i = 1; i <= numPlayers; i++)
+		combo->AddString(CoopScripts::playerName(i).str());
+	combo->AddString("A copy for each player");
+	combo->SetCurSel(oldChoice >= 0 && oldChoice < combo->GetCount() ? oldChoice : 0);
+
+	updateButtons();
+}
+
+Int CoopScriptsDialog::getSelected()
+{
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_LIST);
+	const Int row = list->GetNextItem(-1, LVNI_SELECTED);
+	return row < 0 ? -1 : (Int)list->GetItemData(row);
+}
+
+void CoopScriptsDialog::updateButtons()
+{
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_LIST);
+	const Int selected = getSelected();
+	const Int numPlayers = CoopScripts::countPlayers(m_sides);
+
+	Bool gift = false;
+	for (Int row = list->GetNextItem(-1, LVNI_SELECTED); row >= 0; row = list->GetNextItem(row, LVNI_SELECTED))
+	{
+		if (m_findings[list->GetItemData(row)].m_kind == CoopFinding::FREE_STUFF)
+			gift = true;
+	}
+
+	AsciiString text;
+	if (selected >= 0)
+	{
+		const CoopFinding& finding = m_findings[selected];
+		switch (finding.m_kind)
+		{
+			case CoopFinding::CONDITIONS:
+				text = "Conditions that test CoopPlayer1. Wing It adds the other coop players.\r\n\r\n";
+				break;
+			case CoopFinding::COPY_ACTIONS:
+				text = "Actions for CoopPlayer1. Wing It repeats them for the other coop players.\r\n\r\n";
+				break;
+			case CoopFinding::FREE_STUFF:
+				text.format("Gives '%s' to %s. Choose who gets it below.\r\n%s\r\n", finding.m_subject.str(),
+					CoopScripts::playerName(finding.m_receiver).str(),
+					finding.m_canCopyTeam ? "Each player can get a copy of this reinforcement team.\r\n" : "");
+				break;
+			case CoopFinding::CHECK_SELF:
+				text = "Wing It does not touch these. Double click to edit the script.\r\n\r\n";
+				break;
+		}
+		text.concat(finding.m_details);
+	}
+	SetDlgItemText(IDC_COOP_DETAILS, text.str());
+
+	GetDlgItem(IDC_COOP_EDIT)->EnableWindow(selected >= 0);
+	GetDlgItem(IDC_COOP_GIVE)->EnableWindow(gift);
+	GetDlgItem(IDC_COOP_GIVE_APPLY)->EnableWindow(gift);
+	GetDlgItem(IDC_COOP_UNDO)->EnableWindow(m_undo != NULL);
+	GetDlgItem(IDC_COOP_WINGIT)->EnableWindow(numPlayers > 1);
+	GetDlgItem(IDC_COOP_SETUP)->EnableWindow(numPlayers > 0);
+}
+
+// Call after an edit with a copy of the sides from before. Takes the copy.
+void CoopScriptsDialog::setUndo(SidesList *before)
+{
+	delete m_undo;
+	m_undo = before;
+	m_changed = true;
+}
+
+void CoopScriptsDialog::OnSetUpSlots()
+{
+	const Int wanted = ((CComboBox*)GetDlgItem(IDC_COOP_COUNT))->GetCurSel() + 2;
+	const Int existing = CoopScripts::countPlayers(m_sides);
+	if (wanted <= existing && CoopScripts::fixAlliances(m_sides, false) == 0 &&
+			CoopScripts::addEmptySlotScripts(m_sides, false) == 0)
+	{
+		CString text;
+		text.Format("The map already has %d coop players, their alliances are fine and empty slots are handled.%s", existing,
+			wanted < existing ? "\n\nTo have fewer, remove them in the Player List." : "");
+		AfxMessageBox(text, MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+
+	SidesList *before = new SidesList;
+	*before = m_sides;
+	AsciiString error;
+	if (!CoopScripts::setUpPlayers(m_sides, wanted, error))
+	{
+		delete before;
+		AfxMessageBox(error.str(), MB_OK | MB_ICONWARNING);
+		return;
+	}
+	setUndo(before);
+	refresh(true);
+}
+
+void CoopScriptsDialog::setAllTicks(Bool tick)
+{
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_LIST);
+	for (Int row = 0; row < list->GetItemCount(); row++)
+	{
+		if (m_findings[list->GetItemData(row)].canWing())
+			list->SetItemState(row, tick ? TICKED_STATE : UNTICKED_STATE, LVIS_STATEIMAGEMASK);
+	}
+}
+
+void CoopScriptsDialog::OnTickAll()
+{
+	setAllTicks(true);
+}
+
+void CoopScriptsDialog::OnTickNone()
+{
+	setAllTicks(false);
+}
+
+void CoopScriptsDialog::OnWingIt()
+{
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_LIST);
+	CoopFindingVec ticked;
+	for (Int row = 0; row < list->GetItemCount(); row++)
+	{
+		const CoopFinding& finding = m_findings[list->GetItemData(row)];
+		if (finding.canWing() && isTicked(list, row))
+			ticked.push_back(finding);
+	}
+	if (ticked.empty())
+	{
+		AfxMessageBox("Nothing is ticked that still has to be edited.", MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+
+	SidesList *before = new SidesList;
+	*before = m_sides;
+	for (size_t n = 0; n < ticked.size(); n++)
+		CoopScripts::wingIt(m_sides, ticked[n]);
+	setUndo(before);
+	refresh(true);
+}
+
+void CoopScriptsDialog::OnUndoWing()
+{
+	if (m_undo == NULL)
+		return;
+	m_sides = *m_undo;
+	delete m_undo;
+	m_undo = NULL;
+	refresh(false);	// all scripts are new objects now
+}
+
+void CoopScriptsDialog::OnEditScript()
+{
+	const Int selected = getSelected();
+	if (selected < 0)
+		return;
+
+	SidesList *before = new SidesList;
+	*before = m_sides;
+	if (ScriptDialog::editScript(m_findings[selected].m_script))
+	{
+		setUndo(before);
+		refresh(true);
+	}
+	else
+		delete before;
+}
+
+void CoopScriptsDialog::OnGiveApply()
+{
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_LIST);
+	const Int receiver = ((CComboBox*)GetDlgItem(IDC_COOP_GIVE))->GetCurSel() + 1;
+	const Bool copyTeam = receiver > CoopScripts::countPlayers(m_sides);
+
+	CoopFindingVec gifts;
+	Int skipped = 0;
+	for (Int row = list->GetNextItem(-1, LVNI_SELECTED); row >= 0; row = list->GetNextItem(row, LVNI_SELECTED))
+	{
+		const CoopFinding& finding = m_findings[list->GetItemData(row)];
+		if (finding.m_kind != CoopFinding::FREE_STUFF || finding.m_done)
+			continue;
+		if (copyTeam && !finding.m_canCopyTeam)
+			skipped++;
+		else if (copyTeam || finding.m_receiver != receiver)
+			gifts.push_back(finding);
+	}
+
+	if (!gifts.empty())
+	{
+		SidesList *before = new SidesList;
+		*before = m_sides;
+		for (size_t n = 0; n < gifts.size(); n++)
+		{
+			if (copyTeam)
+				CoopScripts::copyTeamForEach(m_sides, gifts[n]);
+			else
+				CoopScripts::giveTo(m_sides, gifts[n], receiver);
+		}
+		setUndo(before);
+		refresh(true);
+	}
+	if (skipped > 0)
+		AfxMessageBox("Only reinforcement teams can be copied for each player. Other units exist only once, so one player has to get them.",
+			MB_OK | MB_ICONINFORMATION);
+}
+
+void CoopScriptsDialog::OnHideDone()
+{
+	refresh(true);
+}
+
+void CoopScriptsDialog::OnItemChanged(NMHDR* pNMHDR, LRESULT* pResult)
+{
+	NM_LISTVIEW *change = (NM_LISTVIEW*)pNMHDR;
+	if (!m_filling && (change->uChanged & LVIF_STATE) && ((change->uNewState ^ change->uOldState) & LVIS_SELECTED))
+		updateButtons();
+	*pResult = 0;
+}
+
+// Only what can be winged can be ticked.
+void CoopScriptsDialog::OnItemChanging(NMHDR* pNMHDR, LRESULT* pResult)
+{
+	NM_LISTVIEW *change = (NM_LISTVIEW*)pNMHDR;
+	*pResult = 0;
+	if (m_filling || !(change->uChanged & LVIF_STATE) || (change->uNewState & LVIS_STATEIMAGEMASK) != TICKED_STATE)
+		return;
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_LIST);
+	if (!m_findings[list->GetItemData(change->iItem)].canWing())
+		*pResult = 1;
+}
+
+void CoopScriptsDialog::OnDblclkList(NMHDR* /*pNMHDR*/, LRESULT* pResult)
+{
+	*pResult = 0;
+	OnEditScript();
+}
+
+// Enter in the list edits the script instead of closing the dialog.
+void CoopScriptsDialog::OnOK()
+{
+	if (GetFocus() == GetDlgItem(IDC_COOP_LIST))
+		OnEditScript();
+	else
+		CDialog::OnOK();
+}

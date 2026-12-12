@@ -59,6 +59,7 @@ public:
 protected:
 	TOpenMapInfo *m_pInfo;
 	void populateMapListbox( Bool systemMaps );
+	void findMapsInDirectory( const CString &mapsDir, const CString &subDir, Int depth ); ///< add the maps below mapsDir\subDir to m_fullMapList
 	void OnSearchMap();
 	void OnResetSearch();
 	Bool m_usingSystemDir;

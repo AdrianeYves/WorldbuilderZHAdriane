@@ -24,6 +24,7 @@
 #include "WorldBuilderDoc.h"
 #include "CUndoable.h"
 #include "ScriptDialog.h"
+#include "CoopScripts.h"
 #include "playerlistdlg.h"
 #include "GameLogic/ScriptEngine.h"
 #include "ScriptProperties.h"
@@ -234,6 +235,7 @@ BEGIN_MESSAGE_MAP(ScriptDialog, CDialog)
 	ON_BN_CLICKED(IDC_VERIFY, OnVerify)
 	ON_BN_CLICKED(IDC_VERIFYALL, OnVerifyAll)
 	ON_BN_CLICKED(IDC_PATCH_GC, OnPatchGC)
+	ON_BN_CLICKED(IDC_COOP_SCRIPTS, OnCoopScripts)
 	ON_BN_CLICKED(IDC_AUTO_VERIFY, OnAutoVerify)
 	ON_BN_CLICKED(IDC_COMPRESS, OnCompress)
 	ON_BN_CLICKED(IDC_NEWICONS, OnNewIcons)
@@ -2239,7 +2241,64 @@ void ScriptDialog::insertScript(Script *pNewScript)
 	updateIcons(TVI_ROOT);
 }
 
-void ScriptDialog::OnEditScript() 
+/*static*/ Bool ScriptDialog::editScript(Script *pScript)
+{
+	Script *pDup = pScript->duplicate();
+
+	CPropertySheet editDialog;
+	editDialog.Construct(pScript->getName().str());
+	ScriptProperties sp;
+	sp.setScript(pDup);
+	ScriptConditionsDlg sc;
+	sc.setScript(pDup);
+	ScriptActionsTrue st;
+	st.setScript(pDup);
+	ScriptActionsFalse sf;
+	sf.setScript(pDup);
+	editDialog.AddPage(&sp);
+	editDialog.AddPage(&sc);
+	editDialog.AddPage(&st);
+	editDialog.AddPage(&sf);
+
+	Bool edited = IDOK == editDialog.DoModal();
+	if (edited) {
+		pScript->updateFrom(pDup);
+		pScript->setDirty(true);
+	}
+	pDup->deleteInstance();
+	return edited;
+}
+
+void ScriptDialog::OnCoopScripts()
+{
+	CoopScriptsDialog coopDlg(m_sides, this);
+	coopDlg.DoModal();
+	if (coopDlg.isChanged()) {
+		reloadAllPlayers();
+	}
+}
+
+/// Fills the tree again, for changes that are not limited to the scripts of one player.
+void ScriptDialog::reloadAllPlayers(void)
+{
+	updateWarnings(true);
+
+	CTreeCtrl *pTree = (CTreeCtrl*)GetDlgItem(IDC_SCRIPT_TREE);
+	pTree->SetRedraw(FALSE);
+	pTree->SelectItem(NULL);
+	pTree->DeleteAllItems();
+	m_lastFoundItem = NULL;
+	m_dragItem = NULL;
+	m_curSelection = ListType();
+	for (Int i = 0; i < m_sides.getNumSides(); i++) {
+		addPlayer(i);
+	}
+	pTree->SetRedraw(TRUE);
+	pTree->SelectItem(pTree->GetChildItem(TVI_ROOT));
+	pTree->Invalidate();
+}
+
+void ScriptDialog::OnEditScript()
 {
 	Script *pScript = getCurScript();
 	ScriptGroup *pGroup = getCurGroup();
@@ -2263,37 +2322,17 @@ void ScriptDialog::OnEditScript()
 		return;
 	}
 
-	Script *pDup = pScript->duplicate();
-
-	CPropertySheet editDialog;
-	editDialog.Construct(pScript->getName().str());
-	ScriptProperties sp;
-	sp.setScript(pDup);
-	ScriptConditionsDlg sc;
-	sc.setScript(pDup);
-	ScriptActionsTrue st;
-	st.setScript(pDup);
-	ScriptActionsFalse sf;
-	sf.setScript(pDup);
-	editDialog.AddPage(&sp);
-	editDialog.AddPage(&sc);
-	editDialog.AddPage(&st);
-	editDialog.AddPage(&sf);
-
-	if (IDOK == editDialog.DoModal()) {
-		pScript->updateFrom(pDup);
+	if (editScript(pScript)) {
 		CTreeCtrl *pTree = (CTreeCtrl*)GetDlgItem(IDC_SCRIPT_TREE);
 		HTREEITEM item = findItem(m_curSelection);
 		if (item) {
 			pTree->SetItemText(item, formatScriptLabel(pScript, m_bCleanScriptName).str());
 			pTree->SelectItem(NULL);
-			pScript->setDirty(true);
 			updateWarnings();
 			pTree->SelectItem(item); // Updates the comment field & text field.
 		}
 	}
 	updateIcons(TVI_ROOT);
-	pDup->deleteInstance();
 }
 
 void ScriptDialog::applySmartCopyIncrement(Script* pScr)

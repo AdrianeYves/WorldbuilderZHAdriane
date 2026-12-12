@@ -100,6 +100,9 @@ public:
 	/// The editor works on its own copy of the sides; keep an open one in step with the player list.
 	static void onPlayerRenamed(const AsciiString& from, const AsciiString& to);
 
+	/// Opens the property sheet of a script. Returns false if cancelled.
+	static Bool editScript(Script *pScript);
+
 
 	/// To allow CSDTreeCtrl access to these member functions of ScriptDialog
 	Script *friend_getCurScript(void);
@@ -142,6 +145,7 @@ protected:
 
 protected:
 	HTREEITEM addPlayer(Int playerIndx);
+	void reloadAllPlayers(void);
 	void addScriptList(HTREEITEM hPlayer, Int playerIndex, ScriptList *pSL);
 	void doDropOn(HTREEITEM hDrop, HTREEITEM hTarget);
 	Script *getCurScript(void);
@@ -187,6 +191,7 @@ protected:
 	afx_msg void OnVerify();
 	afx_msg void OnVerifyAll();
 	afx_msg void OnPatchGC();
+	afx_msg void OnCoopScripts();
 	afx_msg void OnFindNext();
 	afx_msg void OnAutoVerify();
 	afx_msg void OnSmartCopy();

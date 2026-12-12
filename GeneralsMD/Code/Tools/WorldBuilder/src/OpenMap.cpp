@@ -181,15 +181,50 @@ void OpenMap::OnOK()
 	} else {
 		CString newName;
 		pList->GetText(sel, newName );
+		// newName can include sub folders; the map file is named after the last folder.
+		CString mapName = newName.Mid(newName.ReverseFind('\\') + 1);
 		if (m_usingSystemDir)
-			m_pInfo->filename = ".\\Maps\\" + newName + "\\" + newName + ".map";
+			m_pInfo->filename = ".\\Maps\\" + newName + "\\" + mapName + ".map";
 		else
 		{
 			m_pInfo->filename = TheGlobalData->getPath_UserData().str();
-			m_pInfo->filename = m_pInfo->filename + "Maps\\" + newName + "\\" + newName + ".map";
+			m_pInfo->filename = m_pInfo->filename + "Maps\\" + newName + "\\" + mapName + ".map";
 		}
 	}
 	CDialog::OnOK();
+}
+
+// Maps can also be stored in sub folders (e.g. Maps\ChinaCoop\CHI01_Coop\CHI01_Coop.map).
+// Those are listed with their folder: "ChinaCoop\CHI01_Coop".
+void OpenMap::findMapsInDirectory( const CString &mapsDir, const CString &subDir, Int depth )
+{
+	const Int MAX_DEPTH = 8;	// a folder link can point back to its own parent
+
+	WIN32_FIND_DATA findData;
+	HANDLE hFindFile = FindFirstFile(mapsDir + subDir + "*.*", &findData);
+	if (hFindFile == INVALID_HANDLE_VALUE)
+		return;
+
+	do {
+		if (strcmp(findData.cFileName, ".") == 0 || strcmp(findData.cFileName, "..") == 0)
+			continue;
+		if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+			continue;
+
+		CString name = subDir + findData.cFileName;
+		CString mapFile = mapsDir + name + "\\" + findData.cFileName + ".map";
+		if (mapFile.GetLength() >= _MAX_PATH)
+			continue;
+
+		DWORD attributes = ::GetFileAttributes(mapFile);
+		if (attributes != 0xFFFFFFFF && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+			m_fullMapList.Add(name);
+
+		if (depth < MAX_DEPTH)
+			findMapsInDirectory(mapsDir, name + "\\", depth + 1);
+	} while (FindNextFile(hFindFile, &findData));
+
+	FindClose(hFindFile);
 }
 
 void OpenMap::populateMapListbox( Bool systemMaps )
@@ -199,11 +234,7 @@ void OpenMap::populateMapListbox( Bool systemMaps )
 	::AfxGetApp()->WriteProfileInt(MAP_OPENSAVE_PANEL_SECTION, "UseSystemDir", m_usingSystemDir);
 #endif
 
-	HANDLE			hFindFile = 0;
-	WIN32_FIND_DATA			findData;
 	char				dirBuf[_MAX_PATH];
-	char				findBuf[_MAX_PATH];
-	char				fileBuf[_MAX_PATH];
 
 	if (systemMaps)
 		strcpy(dirBuf, "Maps\\");
@@ -222,47 +253,17 @@ void OpenMap::populateMapListbox( Bool systemMaps )
 	CListBox *pList = (CListBox *)this->GetDlgItem(IDC_OPEN_LIST);
 	if (pList == NULL) return;
 	pList->ResetContent();
-	strcpy(findBuf, dirBuf);
-	strcat(findBuf, "*.*");
 
-    m_fullMapList.RemoveAll(); // before filling list
-	Bool found = false;
+	m_fullMapList.RemoveAll(); // before filling list
+	findMapsInDirectory(dirBuf, "", 0);
+	for (int i = 0; i < m_fullMapList.GetSize(); ++i)
+		pList->AddString(m_fullMapList[i]);
 
-	hFindFile = FindFirstFile(findBuf, &findData); 
-	if (hFindFile != INVALID_HANDLE_VALUE) {
-		do {
-			if (strcmp(findData.cFileName, ".") == 0 || strcmp(findData.cFileName, "..") == 0)
-				continue;
-			if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
-				continue;
-			}
-
-			strcpy(fileBuf, dirBuf);
-			strcat(fileBuf, findData.cFileName);
-			strcat(fileBuf, "\\");
-			strcat(fileBuf, findData.cFileName);
-			strcat(fileBuf, ".map");
-			try {
-				CFileStatus status;
-				if (CFile::GetStatus(fileBuf, status)) {
-					if (!(status.m_attribute & CFile::directory)) {
-						pList->AddString(findData.cFileName);
-						m_fullMapList.Add(findData.cFileName);
-						found = true;
-					};
-				}
-			} catch(...) {}
-
-		} while (FindNextFile(hFindFile, &findData));
-
-		if (hFindFile) FindClose(hFindFile);
- 	}
-	if (found) {
+	Bool found = m_fullMapList.GetSize() > 0;
+	CWnd *pOk = GetDlgItem(IDOK);
+	if (pOk) pOk->EnableWindow(found);
+	if (found)
 		pList->SetCurSel(0);
-	} else {
-		CWnd *pOk = GetDlgItem(IDOK);
-		if (pOk) pOk->EnableWindow(false);
-	}
 }
 
 BOOL OpenMap::OnInitDialog() 
