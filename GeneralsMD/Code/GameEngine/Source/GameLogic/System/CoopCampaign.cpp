@@ -23,14 +23,13 @@
 #include "GameLogic/CoopCampaign.h"
 
 #include "Common/Dict.h"
+#include "GameClient/CoopMapInfo.h"
 #include "Common/WellKnownKeys.h"
 #include "GameLogic/SidesList.h"
 #include "GameNetwork/GameInfo.h"
 
 namespace CoopCampaign
 {
-
-static const char* const FIRST_COOP_SIDE_NAME = "CoopPlayer1";
 
 //-------------------------------------------------------------------------------------------------
 static Bool isControllingSlot(const GameSlot* slot)
@@ -41,13 +40,15 @@ static Bool isControllingSlot(const GameSlot* slot)
 //-------------------------------------------------------------------------------------------------
 static void makeSideName(Int coopIndex, AsciiString& sideName)
 {
-	sideName.format("CoopPlayer%d", coopIndex);
+	CoopMapInfo::makeSideName(coopIndex, sideName);
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool isActive()
 {
-	return TheSidesList && TheSidesList->findSideInfo(FIRST_COOP_SIDE_NAME) != nullptr;
+	AsciiString firstSideName;
+	makeSideName(1, firstSideName);
+	return TheSidesList && TheSidesList->findSideInfo(firstSideName) != nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------

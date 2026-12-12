@@ -1981,7 +1981,8 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	#endif
 
 	// place initial network buildings/units
-	if (TheGameInfo && !loadingSaveGame)
+	// (coop maps already contain their own starting units)
+	if (TheGameInfo && !loadingSaveGame && !CoopCampaign::isActive())
 	{
 		Int progressCount = LOAD_PROGRESS_LOOP_INITIAL_NETWORK_BUILDINGS;
 		for (int i=0; i<MAX_SLOTS; ++i)
@@ -2087,7 +2088,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// Note - We construct the multiplayer start spot name manually here, so change this if you
 	//        change TheKey_Player_1_Start etc.  mdc
 	AsciiString startingCamName = TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition);
-	if (TheGameInfo)
+	if (TheGameInfo && !CoopCampaign::isActive()) // coop maps keep the map's initial camera position
 	{
 		GameSlot *slot = TheGameInfo->getSlot(localSlot);
 		DEBUG_ASSERTCRASH(slot, ("Starting a LAN game without ourselves!"));
