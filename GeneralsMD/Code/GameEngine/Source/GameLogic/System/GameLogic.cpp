@@ -81,6 +81,7 @@
 #include "GameClient/GameWindowTransitions.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/CoopCampaign.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
@@ -1364,7 +1365,11 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	Int localSlot = 0;
 	Int progressCount = LOAD_PROGRESS_SIDE_POPULATION;
-	if (TheGameInfo)
+	if (TheGameInfo && CoopCampaign::applyLobbySlots(*TheGameInfo, localSlot))
+	{
+		// Coop map: lobby slots control the map's own CoopPlayerN sides, which keep their scripts and teams.
+	}
+	else if (TheGameInfo)
 	{
 
 		if (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay)
@@ -1557,7 +1562,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// update the loadscreen
 	updateLoadProgress(LOAD_PROGRESS_POST_SCRIPT_ENGINE_NEW_MAP);
 
-	if (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay)
+	if (!CoopCampaign::isActive() && (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay))
 	{
 		// if there are no other teams (happens for debugging) don't end the game immediately
 		Int numTeams = 0; // this can be higher than expected, but is accurate for determining 0, 1, 2+

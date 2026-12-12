@@ -54,6 +54,7 @@
 #include "Common/Team.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/Xfer.h"
+#include "GameLogic/CoopCampaign.h"
 #ifdef RTS_DEBUG
 #include "GameLogic/Object.h"
 #endif
@@ -549,7 +550,8 @@ void PlayerList::assignSlotIndices(const GameInfo& gameInfo)
 		if (!slot || !slot->isOccupied())
 			continue;
 
-		playerName.format("player%d", i);
+		if (!CoopCampaign::getSideNameForSlot(gameInfo, i, playerName))
+			playerName.format("player%d", i);
 
 		if (Player* player = findPlayerWithNameKey(TheNameKeyGenerator->nameToKey(playerName)))
 		{
