@@ -48,6 +48,7 @@
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/MapObject.h"
+#include "GameClient/CoopMapInfo.h"
 #include "GameClient/GameText.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/Gadget.h"
@@ -230,6 +231,8 @@ static Bool loadMap( AsciiString filename )
 
 	m_waypoints = NEW WaypointMap;
 
+	CoopMapInfo::reset();
+	file.registerParser( "SidesList", AsciiString::TheEmptyString, CoopMapInfo::parseSidesChunk );
 	file.registerParser( "HeightMapData", AsciiString::TheEmptyString, ParseSizeOnlyInChunk );
 	file.registerParser( "WorldInfo", AsciiString::TheEmptyString, ParseWorldDictDataChunk );
 	file.registerParser( "ObjectsList", AsciiString::TheEmptyString, ParseObjectsDataChunk );
@@ -643,6 +646,12 @@ Bool MapCache::addMap(
 	md.m_waypoints.update();
 	md.m_numPlayers = md.m_waypoints.m_numStartSpots;
 	md.m_isMultiplayer = (md.m_numPlayers >= 2);
+	if (CoopMapInfo::getNumCoopSides() >= 2)
+	{
+		// Coop map: one player slot per CoopPlayerN side, no Player_N_Start waypoints needed.
+		md.m_numPlayers = CoopMapInfo::getNumCoopSides();
+		md.m_isMultiplayer = TRUE;
+	}
 	md.m_timestamp.m_highTimeStamp = fileInfo.timestampHigh;
 	md.m_timestamp.m_lowTimeStamp = fileInfo.timestampLow;
 	md.m_supplyPositions = m_supplyPositions;

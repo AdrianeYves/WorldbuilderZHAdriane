@@ -151,6 +151,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/ClientRandomValue.h
     Include/GameClient/Color.h
     Include/GameClient/CommandXlat.h
+    Include/GameClient/CoopMapInfo.h
     Include/GameClient/ControlBar.h
     Include/GameClient/ControlBarResizer.h
     Include/GameClient/ControlBarScheme.h
@@ -709,6 +710,7 @@ set(GAMEENGINE_SRC
     Source/Common/WorkingDirectory.cpp
     Source/GameClient/ClientInstance.cpp
     Source/GameClient/Color.cpp
+    Source/GameClient/CoopMapInfo.cpp
     Source/GameClient/Credits.cpp
     Source/GameClient/Display.cpp
     Source/GameClient/DisplayString.cpp
