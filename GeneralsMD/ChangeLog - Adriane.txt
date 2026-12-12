@@ -511,3 +511,22 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 
 == Minimap (New) == 
 - New dialog screen similar ingame
+
+12/12/2026 -- The map is alive
+======================================================
+== View Menu (New) ==
+- Show Particles - live particle render for smoke, fire and other fx (requires restart)
+- Listen To Map - play the ambient sounds of the map while panning around
+    > Enabled, Permanent, All, None
+- Animate Models - plays looping and idle animations of the models
+
+== Object Rendering ==
+- Models now respect ShowSubObject / HideSubObject (useful for map.ini reskins)
+
+== System ==
+- Fixed the crash on Listen To Map mode
+- Opening or creating a map now pauses the ambient sounds first
+- Removed Show Object Selection Overlay and Text Rendering > Shadow from the menu
+
+== Texture Overlay ==
+- Tracing overlay now always uses trace_overlay instead of the map name

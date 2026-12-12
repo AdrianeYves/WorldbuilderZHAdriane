@@ -40,7 +40,10 @@
 #include "Common/GameType.h"
 #include "Common/GlobalData.h"
 #include "Common/ModelState.h"
+#include "Common/GameAudio.h"		// AudioHandle, for the Listen To Map handle map
 #include "dx8wrapper.h"
+
+#include <map>
 
 //#include "GameLogic/Module/BodyModule.h" -- Yikes... not necessary to include this! (KM)
 enum BodyDamageType; //Ahhhh much better!
@@ -62,6 +65,28 @@ struct ID3DXFont;
 
 /////////////////////////////////////////////////////////////////////////////
 // WbView3d view
+
+// View > Listen To Map: which of the map's ambient sounds to actually play. Mirrors the
+// original WorldBuilder's four-way radio group.
+enum
+{
+	WB_LISTEN_NONE = 0,			///< don't play any ambient sounds (default)
+	WB_LISTEN_ENABLED,			///< only sounds whose object has the ambient-sound "enabled" box ticked
+	WB_LISTEN_PERMANENT,		///< only permanent sounds (looping with no loop count -- they never stop on their own)
+	WB_LISTEN_ALL				///< every ambient sound on the map
+};
+
+/// Silences Listen To Map and keeps it from touching the map's objects for the enclosing scope. Use
+/// around anything that replaces the map or its object templates.
+class ScopedListenSuspend
+{
+public:
+	ScopedListenSuspend();
+	~ScopedListenSuspend();
+	static Bool isActive() { return s_depth > 0; }
+private:
+	static Int s_depth;
+};
 
 class WbView3d : public WbView, public DX8_CleanupHook
 {
@@ -106,6 +131,10 @@ protected:
 	afx_msg void OnShowWindow(BOOL bShow, UINT nStatus);
 	afx_msg void OnViewShowwireframe();
 	afx_msg void OnUpdateViewShowwireframe(CCmdUI* pCmdUI);
+	afx_msg void OnViewShowParticles();
+	afx_msg void OnUpdateViewShowParticles(CCmdUI* pCmdUI);
+	afx_msg void OnViewAnimateModels();
+	afx_msg void OnUpdateViewAnimateModels(CCmdUI* pCmdUI);
 	afx_msg void OnViewShowfullwireframe();
 	afx_msg void OnUpdateViewShowfullwireframe(CCmdUI* pCmdUI);
 	afx_msg void OnViewShowselectionoverlay();
@@ -142,6 +171,14 @@ protected:
 	afx_msg void OnUpdateViewPartialmapsize128x128(CCmdUI* pCmdUI);
 	afx_msg void OnViewShowModels();
 	afx_msg void OnUpdateViewShowModels(CCmdUI* pCmdUI);
+	afx_msg void OnViewListenEnabled();
+	afx_msg void OnUpdateViewListenEnabled(CCmdUI* pCmdUI);
+	afx_msg void OnViewListenPermanent();
+	afx_msg void OnUpdateViewListenPermanent(CCmdUI* pCmdUI);
+	afx_msg void OnViewListenAll();
+	afx_msg void OnUpdateViewListenAll(CCmdUI* pCmdUI);
+	afx_msg void OnViewListenNone();
+	afx_msg void OnUpdateViewListenNone(CCmdUI* pCmdUI);
 	afx_msg void OnViewBoundingBoxes();
 	afx_msg void OnUpdateViewBoundingBoxes(CCmdUI* pCmdUI);
 	afx_msg void OnViewSightRanges();
@@ -276,8 +313,12 @@ private:
 	Bool										m_showLayersList;	///< Flag whether the layers list is visible or not.
 	Bool										m_showMapBoundaries;	///< Flag whether to show all the map boundaries or not
 	Bool										m_showWaveLines;	///< Flag whether to draw wave start->end overlay lines
+	Bool                                        m_showShoreLines;
 	Bool										m_showAmbientSounds;	///< Flag whether to show all the ambient sounds or not
-  Bool										m_showSoundCircles;	///< Flag whether to show the minimum and maximum radii of the ambient sounds attached to the selected object
+	Int											m_listenMode;			///< View > Listen To Map: which ambient sounds to play (WB_LISTEN_*)
+	UnsignedInt								    m_lastListenSweepTime;	///< GetTickCount of the last re-submit sweep (see startListenSounds)
+	std::map<MapObject *, AudioHandle>		    m_listenHandles;		///< the live audio handle per sounding object
+    Bool										m_showSoundCircles;	///< Flag whether to show the minimum and maximum radii of the ambient sounds attached to the selected object
 	Bool										m_showBoundingBoxes;
 	Bool										m_showSightRanges;
 	Bool										m_showWeaponRanges;
@@ -287,6 +328,9 @@ private:
 	Bool										m_showTracingOverlay; ///< Flag whether to show the tracing overlay or not
 	Bool										m_showBaseRadius; ///< Flag whether to show the base radius or not
 	Bool										m_showSubDraw; ///< Flag whether to show the sub models
+	Bool 										m_showParticles;
+	Bool                                        m_animateModels;
+	Int											m_animatedModelCount;
 
 	Bool m_showBuildZoneFeedback;
 	Int m_lod;
@@ -399,7 +443,15 @@ public:
 
 	DrawObject *getDrawObject(void) {return m_drawObject;};
 
-	AsciiString getModelNameAndScale(MapObject *pMapObj, Real *scale, BodyDamageType curDamageState);
+	AsciiString getModelNameAndScale(MapObject *pMapObj, Real *scale, BodyDamageType curDamageState, ModelConditionFlags *stateOut = NULL);
+	/// Apply the draw module's Show/HideSubObject list to a newly created render object, as the
+	/// game's W3DModelDraw does -- including hiding whatever is parented to a hidden bone.
+	void applySubObjectVisibility(RenderObjClass *renderObj, const ThingTemplate *tt,
+		const ModelConditionFlags &state);
+	/// As above, with the condition state already resolved (the placed-object path walks every
+	/// draw module, so it resolves one per module).
+	void applySubObjectHideList(RenderObjClass *renderObj, const struct ModelConditionInfo *info);
+
 
 	virtual Int getPickPixels(void) {return m_pickPixels;}
 	virtual Bool viewToDocCoordZ(CPoint curPt, Coord3D *newPt, Real Z); 
@@ -424,6 +476,8 @@ public:
 	Bool getShowWaveLines(void) { return m_showWaveLines; }
 	void setShowWaveLines(Bool show);
 
+	void setShowShoreLines(Bool show);
+
 	// void setShowBuildZoneFeedBack(Bool toggle) {m_showBuildZoneFeedback = toggle;}
 	Bool getShowBuildZoneFeedBack(void) { return ::AfxGetApp()->GetProfileInt(OBJECT_OPTION_PANEL, "PreviewBuildZone", 1);}
 	Bool getUseWaterHeight(void) { return ::AfxGetApp()->GetProfileInt(OBJECT_OPTION_PANEL, "UseWaterHeight", 0);}
@@ -431,9 +485,27 @@ public:
 
 	void setObjTracking(MapObject *pMapObj, Coord3D pos, Real angle, Bool show);
 	void setViewLayersList(Bool showLayersList) { m_showLayersList = showLayersList; }
+	
+	void setShowParticles(Bool showParticles) {m_showParticles = showParticles;}
+	Bool getShowParticles(void) { return m_showParticles;}
 
 	Bool getShowMapBoundaryFeedback(void) const { return m_showMapBoundaries; }
 	Bool getShowAmbientSoundsFeedback(void) const { return m_showAmbientSounds; }
+
+	/// View > Listen To Map. Stopping and (re)starting the map's ambient sounds; call
+	/// restartListenSounds() whenever the set of ambient sounds may have changed (map opened,
+	/// objects added/removed/edited) so the playing set stays in sync with the map.
+	void restartListenSounds(void);
+	void stopListenSounds(void);
+	/// Drop a going-away object's tracked sound, so the handle map cannot outlive its key.
+	void forgetListenSound(MapObject *pMapObj);
+private:
+	void startListenSounds(void);
+	/// The object's ambient sound (own dict override, else its template's). Empty == none.
+	AsciiString getAmbientSoundName(MapObject *pMapObj) const;
+	/// outSoundName (optional) receives the sound to play when this returns true.
+	Bool shouldListenToObject(MapObject *pMapObj, AsciiString *outSoundName = NULL) const;
+public:
 
 	Bool getShowGridFeedback(void) const { return m_showRulerGrid; }
 	Bool getShowTracingOverlay(void) const { return m_showTracingOverlay; }

@@ -276,6 +276,7 @@ BEGIN
         MENUITEM "Show Models \tAlt+5",         ID_VIEW_SHOWMODELS
         MENUITEM "Show Sub Models",             ID_VIEW_SHOWSUBDRAW
         MENUITEM "Show Bounding Boxes\tAlt+6",  ID_VIEW_BOUNDINGBOXES
+        MENUITEM "Animate Models",              ID_VIEW_ANIMATEMODELS
         MENUITEM "Show Sight Ranges\tAlt+7",    ID_VIEW_SIGHTRANGES
         MENUITEM "Show Weapon Ranges\tAlt+8",   ID_VIEW_WEAPONRANGES
         MENUITEM "Show Garrisoned",             ID_VIEW_GARRISONED
@@ -292,16 +293,24 @@ BEGIN
         MENUITEM "Show Letterbox",              ID_SHOW_LETTERBOX
         MENUITEM "Show Sound Flags",            ID_VIEW_SHOWAMBIENTSOUNDS
         MENUITEM "Show Sound Circles",          ID_VIEW_SHOW_SOUND_CIRCLES
+        POPUP "Listen To Map"
+        BEGIN
+            MENUITEM "Play Enabled Ambient Sounds", ID_VIEW_LISTEN_ENABLED
+            MENUITEM "Play Permanent Ambient Sounds", ID_VIEW_LISTEN_PERMANENT
+            MENUITEM "Play All Ambient Sounds",     ID_VIEW_LISTEN_ALL
+            MENUITEM "Don't Play Ambient Sounds",   ID_VIEW_LISTEN_NONE
+        END
         MENUITEM SEPARATOR
         MENUITEM "Highlight Test Art",          ID_HIGHLIGHT_TESTART
         MENUITEM SEPARATOR
         MENUITEM "Show Impassable Areas\tCtrl+I", 
                                                 ID_VIEW_SHOWIMPASSABLEAREAS
         MENUITEM SEPARATOR
+        MENUITEM "Show Particles (Requires Restart)", ID_VIEW_SHOWPARTICLES
         MENUITEM "Show Wireframe 3D View\tCtrl+W", ID_VIEW_SHOWWIREFRAME
         MENUITEM "Show Full Wireframe",         ID_VIEW_SHOWFULLWIREFRAME
-        MENUITEM "Show Object Selection Overlay", 
-                                                ID_VIEW_SHOWSELECTIONOVERLAY
+        // MENUITEM "Show Object Selection Overlay", 
+        //                                         ID_VIEW_SHOWSELECTIONOVERLAY
         MENUITEM "Show From Top Down View\tCtrl+F", ID_VIEW_SHOWTOPDOWNVIEW
         MENUITEM "Show 3-Way Blends in White",  ID_VIEW_SHOWEXTRABLENDS
         MENUITEM "Show Clouds\tCtrl+U",         ID_VIEW_SHOWCLOUDS
@@ -374,10 +383,10 @@ BEGIN
 
         END
     END
-    POPUP "Text Rendering"
-    BEGIN
-        MENUITEM "Shadow",                      ID_TEXT_SHADOW
-    END
+    // POPUP "Text Rendering"
+    // BEGIN
+    //     MENUITEM "Shadow",                      ID_TEXT_SHADOW
+    // END
     POPUP "&Window"
     BEGIN
         MENUITEM "640x480",                     ID_WINDOW_PREVIEW640X480

@@ -906,6 +906,12 @@
 #define ID_VIEW_SHOWFULLWIREFRAME       33391
 #define ID_VIEW_SHOWSELECTIONOVERLAY    33392
 #define ID_MINIMAP_RES_1024             33393
+#define ID_VIEW_SHOWPARTICLES           33394
+#define ID_VIEW_ANIMATEMODELS           33395
+#define ID_VIEW_LISTEN_ENABLED          33396
+#define ID_VIEW_LISTEN_PERMANENT        33397
+#define ID_VIEW_LISTEN_ALL              33398
+#define ID_VIEW_LISTEN_NONE             33399
 #define IDS_NEW                         61446
 #define IDS_RESIZE                      61447
 #define IDS_REMOVING_INUSE_TEAM         61448

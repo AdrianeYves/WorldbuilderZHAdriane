@@ -1419,40 +1419,6 @@ void WorldHeightMapEdit::autoBlendOut(Int xIndex, Int yIndex, Int globalEdgeClas
 						}
 					}
 
-					// --- Check for 2-step bridging (fills single gaps before blending) ---
-					// if (!shouldFill) {
-					// 	// check corner-to-side or side-to-corner 2-step bridges
-					// 	static const int pairs[8][2][2] = {
-					// 		{{-1,-1},{1,0}},  // TL + right
-					// 		{{-1,-1},{0,1}},  // TL + down
-					// 		{{1,-1},{-1,0}},  // TR + left
-					// 		{{1,-1},{0,1}},   // TR + down
-					// 		{{1,1},{-1,0}},   // BR + left
-					// 		{{1,1},{0,-1}},   // BR + up
-					// 		{{-1,1},{1,0}},   // BL + right
-					// 		{{-1,1},{0,-1}}   // BL + up
-					// 	};
-
-					// 	for (int p = 0; p < 8 && !shouldFill; ++p) {
-					// 		int ax = i + pairs[p][0][0];
-					// 		int ay = j + pairs[p][0][1];
-					// 		int bx = i + pairs[p][1][0];
-					// 		int by = j + pairs[p][1][1];
-
-					// 		if (ax >= 0 && ax < m_width && ay >= 0 && ay < m_height &&
-					// 			bx >= 0 && bx < m_width && by >= 0 && by < m_height)
-					// 		{
-					// 			if (getTextureClass(ax, ay, true) == curTileClass &&
-					// 				getTextureClass(bx, by, true) == curTileClass)
-					// 			{
-					// 				shouldFill = true;
-					// 			}
-					// 		}
-					// 	}
-					// }
-			
-					
-
 					if (shouldFill) {
 						m_tileNdxes[curNdx] = getTileNdxForClass(i, j, curTileClass);
 						m_blendTileNdxes[curNdx] = 0; // no blend.
@@ -2005,96 +1971,6 @@ Bool WorldHeightMapEdit::optimizeTiles(void)
 		Int texClass  = m_cliffInfo[i].tileIndex;
 		m_cliffInfo[i].tileIndex = getTileNdxForClass(x,y,texClass);
 	}
-
-	// // --- Auto-blend pass using provided autoBlendOut(), corrected to call on dominant neighbor ---
-	// // Runs after we rebuilt blends so we can correct missed edges.
-	// // Only call autoBlendOut for candidate tiles (no blends currently, and neighbor test suggests it might be swallowed).
-	// {
-	// 	Int dx, dy;
-	// 	for (dy = 0; dy < m_height; ++dy) {
-	// 		for (dx = 0; dx < m_width; ++dx) {
-	// 			Int ndx = dy * m_width + dx;
-
-	// 			// Skip tiles that already have some blend info
-	// 			if (m_blendTileNdxes[ndx] != 0 || m_extraBlendTileNdxes[ndx] != 0)
-	// 				continue;
-
-	// 			// Quick neighbor test using existing helper
-	// 			Int sides = 0;
-	// 			Int total = 0;
-	// 			Int curClass = getTextureClass(dx, dy, true);
-	// 			if (curClass < 0) continue;
-
-	// 			getTexClassNeighbors(dx, dy, curClass, &sides, &total);
-
-	// 			if (!(sides > 2 || total > 5))
-	// 				continue; // not a candidate
-
-	// 			// Build neighbor-class counts and remember a seed coordinate for each class
-	// 			Int numClasses = m_numTextureClasses > 0 ? m_numTextureClasses : 64; // fallback
-	// 			Int *counts = new Int[numClasses];
-	// 			Int *seedX = new Int[numClasses];
-	// 			Int *seedY = new Int[numClasses];
-	// 			if (!counts || !seedX || !seedY) {
-	// 				// out of memory (unlikely) - clean up and bail out of this tile
-	// 				if (counts) delete[] counts;
-	// 				if (seedX) delete[] seedX;
-	// 				if (seedY) delete[] seedY;
-	// 				continue;
-	// 			}
-	// 			for (Int ci = 0; ci < numClasses; ++ci) {
-	// 				counts[ci] = 0;
-	// 				seedX[ci] = -1;
-	// 				seedY[ci] = -1;
-	// 			}
-
-	// 			// 8-direction neighbors
-	// 			static const int ndx8[8] = { -1, 1, 0, 0, -1, -1, 1, 1 };
-	// 			static const int ndy8[8] = { 0, 0, -1, 1, -1, 1, -1, 1 };
-	// 			for (Int k = 0; k < 8; ++k) {
-	// 				Int nx = dx + ndx8[k];
-	// 				Int ny = dy + ndy8[k];
-	// 				if (nx < 0 || ny < 0 || nx >= m_width || ny >= m_height) continue;
-	// 				Int nClass = getTextureClass(nx, ny, true);
-	// 				if (nClass < 0 || nClass == curClass) continue;
-	// 				if (nClass >= numClasses) {
-	// 					// if this happens, ignore (shouldn't normally)
-	// 					continue;
-	// 				}
-	// 				++counts[nClass];
-	// 				// store a seed coordinate for this class (last seen is fine)
-	// 				seedX[nClass] = nx;
-	// 				seedY[nClass] = ny;
-	// 			}
-
-	// 			// choose the most frequent neighbor class
-	// 			Int bestClass = -1;
-	// 			Int bestCount = 0;
-	// 			for (Int b = 0; b < numClasses; ++b) {
-	// 				if (counts[b] > bestCount) {
-	// 					bestCount = counts[b];
-	// 					bestClass = b;
-	// 				}
-	// 			}
-
-	// 			if (bestClass >= 0 && bestCount > 0) {
-	// 				Int sx = seedX[bestClass];
-	// 				Int sy = seedY[bestClass];
-	// 				if (sx >= 0 && sy >= 0) {
-	// 					DEBUG_LOG((
-	// 						"optimizeTiles: autoBlendOut candidate at (%d,%d) baseClass=%d dominantNeighborClass=%d count=%d -> seed(%d,%d)\n",
-	// 						dx, dy, curClass, bestClass, bestCount, sx, sy));
-	// 					// call on the neighbor seed so we expand the dominant neighbor class into the tile
-	// 					autoBlendOut(sx, sy, -1);
-	// 				}
-	// 			}
-
-	// 			delete[] counts;
-	// 			delete[] seedX;
-	// 			delete[] seedY;
-	// 		}
-	// 	}
-	// }
 
 	delete[] tileClassSnapshot;
 
@@ -3717,16 +3593,6 @@ void WorldHeightMapEdit::changeBoundary(Int ndx, ICoord2D *border)
 
 	m_boundaries[ndx] = (*border);
 }
-
-// void WorldHeightMapEdit::removeBoundary(Int ndx, ICoord2D *border)
-// {
-// 	if (!border || ndx < 0 || ndx >= m_boundaries.size()) {
-// 		DEBUG_CRASH(("Invalid border change request. jkmcd"));
-// 		return;
-// 	}
-
-// 	m_boundaries[ndx] = (*border);
-// }
 
 void WorldHeightMapEdit::removeLastBoundary(void)
 {

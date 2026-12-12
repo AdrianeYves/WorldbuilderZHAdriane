@@ -129,6 +129,7 @@ public:
 	//   resolveTracingOverlayPath -> the existing .png/.dds file, or empty string
 	static AsciiString getTracingOverlayBaseName(void);
 	static AsciiString resolveTracingOverlayPath(void);
+	static AsciiString getTracingOverlayFallbackBaseName(void);
 	// Recommended overlay texture size for the active map. PNG can be any size, so
 	// it gets the exact map cell extents (outPngW/outPngH); DDS wants power-of-two,
 	// so it gets those extents rounded up (outDdsW/outDdsH). Returns false if no

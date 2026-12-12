@@ -45,6 +45,7 @@
 #include "Common/CDManager.h"
 #include "Common/Debug.h"
 #include "Common/StackDump.h"
+#include "Common/CriticalSection.h"
 #include "Common/GameMemory.h"
 #include "Common/Science.h"
 #include "Common/ThingFactory.h"
@@ -78,7 +79,7 @@
 
 #include "W3DDevice/Common/W3DModuleFactory.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
-#include "MilesAudioDevice/MilesAudioManager.h"
+#include "WBAudioManager.h"
 
 #include <io.h>
 #include "Win32Device/GameClient/Win32Mouse.h"
@@ -174,6 +175,14 @@ FileClass * WB_W3DFileSystem::Get_File( char const *filename )
 
 /////////////////////////////////////////////////////////////////////////////
 // The one and only CWorldBuilderApp object
+
+// Without these the engine's memory pools and strings are silently not thread safe (see
+// CriticalSection.h). WB needs them because Miles runs its sound callbacks, which allocate, on its
+// own thread. Declared before theApp so that they outlive it.
+static CriticalSection theUnicodeStringLock;
+static CriticalSection theDmaLock;
+static CriticalSection theMemoryPoolLock;
+static CriticalSection theDebugLogLock;
 
 static CWorldBuilderApp theApp;
 HWND ApplicationHWnd = NULL;
@@ -306,6 +315,11 @@ BOOL CWorldBuilderApp::InitInstance()
 	// initialization
   _set_se_translator( DumpExceptionInfo ); // Hook that allows stack trace.
 
+	TheUnicodeStringCriticalSection = &theUnicodeStringLock;
+	TheDmaCriticalSection = &theDmaLock;
+	TheMemoryPoolCriticalSection = &theMemoryPoolLock;
+	TheDebugLogCriticalSection = &theDebugLogLock;
+
 	// start the log
 	DEBUG_INIT(DEBUG_FLAGS_DEFAULT);
 
@@ -425,7 +439,7 @@ BOOL CWorldBuilderApp::InitInstance()
 
 	// need this before TheAudio in case we're running off of CD - TheAudio can try to open Music.big on the CD...
 	initSubsystem(TheCDManager, CreateCDManager(), NULL);
-	initSubsystem(TheAudio, (AudioManager*)new MilesAudioManager());
+	initSubsystem(TheAudio, (AudioManager*)new WBAudioManager());
 	if (!TheAudio->isMusicAlreadyLoaded())
 		return FALSE;
 

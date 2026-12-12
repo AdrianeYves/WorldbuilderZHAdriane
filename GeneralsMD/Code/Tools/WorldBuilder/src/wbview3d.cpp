@@ -38,6 +38,7 @@
 #include "part_ldr.h"
 #include "rendobj.h"
 #include "hanim.h"
+#include "htree.h"
 #include "dx8wrapper.h"
 #include "dx8indexbuffer.h"
 #include "dx8vertexbuffer.h"
@@ -75,6 +76,8 @@
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "WBHeightMap.h"
+#include "WBAudioManager.h"
+#include "WBParticleRuntime.h"
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/Common/W3DConvert.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
@@ -99,6 +102,11 @@
 #include "GameLogic/SidesList.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameClient/View.h"
+#include "Common/GameAudio.h"			// View > Listen To Map: TheAudio / addAudioEvent / update
+#include "Common/AudioEventRTS.h"
+#include "Common/AudioEventInfo.h"
+#include "Common/AudioAffect.h"
+#include "Common/AudioHandleSpecialValues.h"	// AHSV_NoSound
 #include "GlobalLightOptions.h"
 #include "LayersList.h"
 #include "MinimapDialog.h"
@@ -171,6 +179,7 @@ static void WWAssert_Callback(const char * message)
 }
 
 
+
 // The W3DShadowManager accesses TheTacticalView, so we have to create
 // a stub class & object in Worldbuilder for it to access.
 class PlaceholderView : public View
@@ -178,11 +187,20 @@ class PlaceholderView : public View
 protected:
 	Int m_width, m_height;																			///< Dimensions of the view
 	Int m_originX, m_originY;																		///< Location of top/left view corner
+	Coord3D m_lookAtPos;																				///< where the camera is looking (audio microphone target)
+	Coord3D m_eyePos;																						///< the camera itself (audio listener)
+	Real m_viewAngle;																						///< camera heading, for audio orientation
 
 protected:
 	virtual View *prependViewToList( View *list ) {return NULL;};		///< Prepend this view to the given list, return the new list
 	virtual View *getNextView( void ) { return NULL; }				///< Return next view in the set
 public:
+
+	PlaceholderView() : m_width(0), m_height(0), m_originX(0), m_originY(0), m_viewAngle(0.0f)
+	{
+		m_lookAtPos.zero();
+		m_eyePos.zero();
+	}
 
 	virtual void init( void ){};
 
@@ -245,11 +263,24 @@ public:
 	virtual void pitchCamera( Real finalPitch, Int milliseconds, Real easeIn, Real easeOut ) {};
 															
 	virtual void setAngle( Real angle ){};																///< Rotate the view around the up axis to the given angle
-	virtual Real getAngle( void ) { return 0; }
 	virtual void setPitch( Real angle ){};																	///< Rotate the view around the horizontal axis to the given angle
 	virtual Real getPitch( void ) { return 0; }							///< Return current camera pitch
-	virtual void setAngleAndPitchToDefault( void ){};													///< Set the view angle back to default 
-	virtual void getPosition(Coord3D *pos)	{ ;}											///< Return camera position
+	virtual void setAngleAndPitchToDefault( void ){};													///< Set the view angle back to default
+
+	// View > Listen To Map drives the audio microphone off these three: AudioManager::update
+	// reads the look-at point, the view angle and the real camera position to place the
+	// listener. setupCamera() pushes the live values in via setAudioCamera() each frame; before
+	// that happens they read as the zeroes this stub always returned, which is what the shadow
+	// manager (the original and only other caller) has always seen.
+	virtual void getPosition(Coord3D *pos)	{ *pos = m_lookAtPos; }						///< Return camera position
+	virtual Real getAngle( void ) { return m_viewAngle; }
+
+	void setAudioCamera( const Coord3D *lookAt, const Coord3D *eye, Real angle )
+	{
+		m_lookAtPos = *lookAt;
+		m_eyePos = *eye;
+		m_viewAngle = angle;
+	}
 
 	virtual Real getHeightAboveGround() { return 1; }
 	virtual void setHeightAboveGround(Real z) { }
@@ -297,7 +328,7 @@ public:
 	virtual void forceCameraConstraintRecalc(void) { }
 	virtual void rotateCameraTowardPosition(const Coord3D *pLoc, Int milliseconds, Real easeIn, Real easeOut, Bool reverseRotation) {};	///< Rotate camera to face an object, and hold on it
 
-	virtual const Coord3D& get3DCameraPosition() const { static Coord3D dummy; return dummy; }							///< Returns the actual camera position
+	virtual const Coord3D& get3DCameraPosition() const { return m_eyePos; }						///< Returns the actual camera position
 
 	virtual void setGuardBandBias( const Coord2D *gb ) {};
 
@@ -426,7 +457,8 @@ void WbView3d::setObjTracking(MapObject *pMapObj,  Coord3D pos, Real angle, Bool
 	m_showObjToolTrackingObj = show;
 	if (!show) return;
 	Real scale;
-	AsciiString modelName = getModelNameAndScale(pMapObj, &scale, BODY_PRISTINE);
+	ModelConditionFlags trackState;
+	AsciiString modelName = getModelNameAndScale(pMapObj, &scale, BODY_PRISTINE, &trackState);
 
 	// Adriane [Deathscythe] The worldbuilder's scale change is very off for infantry -- adjust properly
 	if (scale > 2.0 && pMapObj->getThingTemplate()->isKindOf(KINDOF_INFANTRY)) {
@@ -437,6 +469,8 @@ void WbView3d::setObjTracking(MapObject *pMapObj,  Coord3D pos, Real angle, Bool
 		m_objectToolTrackingModelName = modelName;
 		REF_PTR_RELEASE(m_objectToolTrackingObj);
 		m_objectToolTrackingObj = m_assetManager->Create_Render_Obj( modelName.str(), scale, 0);
+		// The placement ghost should look like what will actually be placed.
+		applySubObjectVisibility(m_objectToolTrackingObj, pMapObj->getThingTemplate(), trackState);
 	}
 	if (m_objectToolTrackingObj == NULL) {
 		return;
@@ -583,6 +617,7 @@ void WbView3d::setObjTracking(MapObject *pMapObj,  Coord3D pos, Real angle, Bool
 	m_objectToolTrackingObj->Set_Transform( renderObjPos );
 }
 
+
 // ----------------------------------------------------------------------------
 // WbView3d
 // ----------------------------------------------------------------------------
@@ -615,6 +650,8 @@ WbView3d::WbView3d() :
 	m_time(0),
 	m_updateCount(0),
 	m_needToLoadRoads(0),
+	m_listenMode(WB_LISTEN_NONE),
+	m_lastListenSweepTime(0),
 	m_timer(NULL),
 	m_drawObject(NULL),
 	m_layer(NULL),
@@ -627,11 +664,15 @@ WbView3d::WbView3d() :
 	m_showSelectionOverlay(false),
 	m_projection(false),
 	m_showShadows(false),
+	m_animateModels(false),
+	m_animatedModelCount(0),
 	m_firstPaint(true),
 	m_groundLevel(10),
 	m_curTrackingZ(10),
 	m_ww3dInited(false),
 	m_showLayersList(false),
+	m_showParticles(false),
+	m_showShoreLines(false),
 	m_showMapBoundaries(false),
 	m_showBoundingBoxes(false),
 	m_showSightRanges(false),
@@ -664,6 +705,7 @@ WbView3d::WbView3d() :
 		m_lightFeedbackMesh[i]=NULL;
 	}
 
+	m_showParticles = (::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowParticles", 0) != 0);
 	m_showWireframe = (::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowWireframe", 0) != 0);
 	m_showFullWireframe = (::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowFullWireframe", 0) != 0);
 	m_showSelectionOverlay = (::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowSelectionOverlay", 0) != 0);
@@ -831,7 +873,6 @@ void WbView3d::ReAcquireResources(void)
 	if (TheWaterTracksRenderSystem) {
 		TheWaterTracksRenderSystem->ReAcquireResources();
 	}
-
 }
 
 // ----------------------------------------------------------------------------
@@ -997,6 +1038,24 @@ void WbView3d::setupCamera()
 	m_actualHeightAboveGround = m_cameraOffset.z * zoom - groundLevel;
 	m_cameraSource = sourcePos;
 	m_cameraTarget = targetPos;
+
+	// Feed the audio listener (View > Listen To Map). AudioManager::update reads these off
+	// TheTacticalView to place the microphone; without them it would sit at the origin and every
+	// sound would pan as if the camera never moved. Both are shifted into the same
+	// BORDER-RELATIVE world that MapObject::getLocation() (and therefore the positions we hand
+	// to addAudioEvent) uses -- sourcePos/targetPos are in absolute cell-index world, so mixing
+	// the two would offset every sound by the map's border.
+	{
+		Coord3D audioLookAt;
+		Coord3D audioEye;
+		audioLookAt.x = targetPos.X - m_cameraBorderWorld;
+		audioLookAt.y = targetPos.Y - m_cameraBorderWorld;
+		audioLookAt.z = targetPos.Z;
+		audioEye.x = sourcePos.X - m_cameraBorderWorld;
+		audioEye.y = sourcePos.Y - m_cameraBorderWorld;
+		audioEye.z = sourcePos.Z;
+		bogusTacticalView.setAudioCamera(&audioLookAt, &audioEye, angle);
+	}
 	/*
 	DEBUG_LOG(("Camera: pos=(%g,%g) height=%g pitch=%g FXPitch=%g yaw=%g groundLevel=%g\n",
 		targetPos.X, targetPos.Y,
@@ -1084,7 +1143,11 @@ void WbView3d::init3dScene()
 void WbView3d::resetRenderObjects()
 {
 	if (!m_scene) return;
-	if (TheW3DShadowManager) {	
+	// Live particle emitters aren't in m_scene, so the scene-iterator teardown below won't touch
+	// them -- destroy them explicitly (invalObjectInView(NULL) recreates them right after).
+	WBParticleRuntime::destroyAllEmitters();
+	m_animatedModelCount = 0;
+	if (TheW3DShadowManager) {
 		TheW3DShadowManager->removeAllShadows();
 	}
 	
@@ -1364,13 +1427,15 @@ void WbView3d::updateFenceListObjects(MapObject *pObject)
 		REF_PTR_SET( renderObj, pMapObj->getRenderObj() );
 		if (!renderObj) {
 			Real scale = 1.0; 
-			AsciiString modelName = getModelNameAndScale(pMapObj, &scale, BODY_PRISTINE);
+			ModelConditionFlags subState;
+			AsciiString modelName = getModelNameAndScale(pMapObj, &scale, BODY_PRISTINE, &subState);
 			// set render object, or create if we need to
 			if( renderObj == NULL && modelName.isEmpty() == FALSE && 
 					strncmp( modelName.str(), "No ", 3 ) ) 
 			{
 
 				renderObj = m_assetManager->Create_Render_Obj( modelName.str(), scale, 0);
+				applySubObjectVisibility(renderObj, pMapObj->getThingTemplate(), subState);
 
 			}  // end if
 		}
@@ -1409,6 +1474,94 @@ void WbView3d::removeFenceListObjects(MapObject *pObject)
 	}
 
 	Invalidate(false);
+}
+
+// Apply the draw module's ShowSubObject / HideSubObject list to a freshly created render object.
+//
+// The game does this in W3DModelDraw::doHideShowSubObjs when it builds a drawable; WorldBuilder
+// only ever called Create_Render_Obj, so a model whose condition state hides part of itself drew
+// the hidden geometry. Objects that share a model and differ only by what they hide -- which is
+// how a map.ini commonly reskins one -- all looked identical, and identical to the base model.
+//
+// Mirrors the game in BOTH steps: hide the named sub-object, then hide everything parented to its
+// bone. That second step is why hiding a turret takes its barrel with it.
+void WbView3d::applySubObjectVisibility(RenderObjClass *renderObj, const ThingTemplate *tt,
+	const ModelConditionFlags &state)
+{
+	if (renderObj == NULL || tt == NULL)
+	{
+		return;
+	}
+	const ModuleInfo &mi = tt->getDrawModuleInfo();
+	if (mi.getCount() == 0)
+	{
+		return;
+	}
+	const ModuleData *mdd = mi.getNthData(0);
+	const W3DModelDrawModuleData *md = mdd ? mdd->getAsW3DModelDrawModuleData() : NULL;
+	if (md == NULL)
+	{
+		return;
+	}
+	const ModelConditionInfo *info = md->findBestInfo(state);
+	if (info == NULL || info->m_hideShowVec.empty())
+	{
+		return;
+	}
+	applySubObjectHideList(renderObj, info);
+}
+
+// The applier itself, given the already-resolved condition state. Separate so the placed-object
+// path -- which walks every draw module and so resolves its own info per module -- shares it.
+void WbView3d::applySubObjectHideList(RenderObjClass *renderObj, const ModelConditionInfo *info)
+{
+	if (renderObj == NULL || info == NULL)
+	{
+		return;
+	}
+	const HTreeClass *htree = renderObj->Get_HTree();
+	const Int numSubObjects = renderObj->Get_Num_Sub_Objects();
+	for (std::vector<ModelConditionInfo::HideShowSubObjInfo>::const_iterator it =
+			info->m_hideShowVec.begin(); it != info->m_hideShowVec.end(); ++it)
+	{
+		Int objIndex = 0;
+		RenderObjClass *subObj = renderObj->Get_Sub_Object_By_Name(it->subObjName.str(), &objIndex);
+		if (subObj == NULL)
+		{
+			continue;
+		}
+		subObj->Set_Hidden(it->hide);
+		if (htree != NULL)
+		{
+			// Everything hanging off this sub-object's bone goes with it (== the game's
+			// doHideShowBoneSubObjs): hiding a chassis must hide what is mounted on it.
+			const Int boneIdx = renderObj->Get_Sub_Object_Bone_Index(0, objIndex);
+			for (Int i = 0; i < numSubObjects; i++)
+			{
+				Int parentBoneIndex = renderObj->Get_Sub_Object_Bone_Index(0, i);
+				Bool isChild = false;
+				while (parentBoneIndex != 0)
+				{
+					parentBoneIndex = htree->Get_Parent_Index(parentBoneIndex);
+					if (parentBoneIndex == boneIdx)
+					{
+						isChild = true;
+						break;
+					}
+				}
+				if (isChild)
+				{
+					RenderObjClass *childObject = renderObj->Get_Sub_Object(i);
+					if (childObject != NULL)
+					{
+						childObject->Set_Hidden(it->hide);
+						childObject->Release_Ref();
+					}
+				}
+			}
+		}
+		subObj->Release_Ref();
+	}
 }
 
 /**
@@ -1543,6 +1696,12 @@ void WbView3d::invalBuildListItemInView(BuildListInfo *pBuildToInval)
 				{
 
 					renderObj = m_assetManager->Create_Render_Obj( modelName.str(), scale, playerColor);
+					{
+						// == the game's W3DModelDraw: apply this state's Show/HideSubObject list.
+						ModelConditionFlags subState;
+						subState.clear();
+						applySubObjectVisibility(renderObj, tTemplate, subState);
+					}
 					if( m_showShadows  && tTemplate->getShadowType() != SHADOW_NONE)
 					{
 						//add correct type of shadow
@@ -1591,7 +1750,8 @@ void WbView3d::invalBuildListItemInView(BuildListInfo *pBuildToInval)
 }
 
 
-AsciiString WbView3d::getModelNameAndScale(MapObject *pMapObj, Real *scale, BodyDamageType curDamageState)
+AsciiString WbView3d::getModelNameAndScale(MapObject *pMapObj, Real *scale,
+	BodyDamageType curDamageState, ModelConditionFlags *stateOut)
 {
 	ModelConditionFlags state;
 	switch (curDamageState) 
@@ -1678,7 +1838,7 @@ AsciiString WbView3d::getModelNameAndScale(MapObject *pMapObj, Real *scale, Body
 	{
 		modelName = "No Model Name"; // must be this while GDF exists (it's the default)
 		const ThingTemplate *tTemplate;
-		
+
 		tTemplate = pMapObj->getThingTemplate();
 		if( tTemplate && !(pMapObj->getFlags() & FLAG_DONT_RENDER))
 		{
@@ -1689,6 +1849,10 @@ AsciiString WbView3d::getModelNameAndScale(MapObject *pMapObj, Real *scale, Body
 
 		}  // end if
 	}  // end else
+	if (stateOut != NULL)
+	{
+		*stateOut = state;		// so the caller can apply this state's sub-object visibility
+	}
 	return modelName;
 }
 
@@ -1976,6 +2140,10 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 								RenderObjClass* subRenderObj = m_assetManager->Create_Render_Obj(modelName.str(), scale, playerColor);
 								if (subRenderObj) {
 
+									const ModelConditionInfo *ci = md->findBestInfo(state);
+									if (ci != NULL && !ci->m_hideShowVec.empty()) {
+										applySubObjectHideList(subRenderObj, ci);
+									}
 									// DumpSubObjects(subRenderObj, modelName.str()); // <-- dump list once
 
 									const ModelConditionInfo* info = md->findBestInfo(state);
@@ -1997,6 +2165,58 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 												// 		cleanName.str(), modelName.str()));
 												// DumpSubObjects(subRenderObj, modelName.str()); // <-- dump list once
 											// }
+										}
+									}
+
+									// "Animate Models" (View menu): play the model's animation for states declared
+									// AnimationMode = LOOP, and also preview Idle animations (declared with
+									// AnimationMode = ONCE/ONCE_BACKWARDS, per W3DModelDrawModuleData::parseConditionState's
+									// enforced rule). In the real game, idle states cycle through m_animations by playing
+									// one to completion then randomly picking a new one (W3DModelDraw::doDrawModule() /
+									// adjustAnimation()) -- WB has no per-frame "animation just completed" driver to
+									// replicate that cycling, so instead we pick ONE weighted-random entry up front and
+									// loop it for the life of the preview. IdleAnimation's optional repeat-count argument
+									// (e.g. "UIRGrd_STN 0 35") works by pushing the same entry into m_animations that many
+									// times, so a plain uniform pick over the vector already reproduces the intended
+									// weighting -- no separate probability table needed.
+									// Only LOOP and Idle-flagged ONCE/ONCE_BACKWARDS are handled on purpose -- MANUAL and
+									// non-idle ONCE/pingpong are driven by game logic that does not exist in WB, so they
+									// are left on their static pose.
+									// WW3D::Sync() is already called every redraw(), so W3D advances the animation itself
+									// once it is set here.
+									Bool isIdleOnceState = !info->m_animations.empty() && info->m_animations.front().isIdleAnim() &&
+										(info->m_mode == RenderObjClass::ANIM_MODE_ONCE || info->m_mode == RenderObjClass::ANIM_MODE_ONCE_BACKWARDS);
+
+									if (m_animateModels && info != NULL && !info->m_animations.empty() &&
+										(info->m_mode == RenderObjClass::ANIM_MODE_LOOP || isIdleOnceState))
+									{
+										// Resolve the anim through WB's OWN asset manager. The obvious call,
+										// W3DAnimationInfo::getAnimHandle(), goes through the static
+										// W3DDisplay::m_assetManager, which WB never sets (it is normally
+										// NULL) -- see the same trap documented in WBParticleRuntime. Look
+										// the animation up by name here instead so no global is involved.
+										Int animIndex = 0;
+										if (isIdleOnceState && info->m_animations.size() > 1)
+										{
+											// Uniform pick over the (possibly repeat-duplicated) vector == weighted pick
+											// over the distinct clips, matching the engine's own selection in adjustAnimation().
+											animIndex = rand() % info->m_animations.size();
+										}
+
+										HAnimClass* anim = m_assetManager->Get_HAnim(
+											info->m_animations[animIndex].getName().str());
+										if (anim)
+										{
+											RenderObjClass::AnimMode previewMode = isIdleOnceState
+												? ((info->m_mode == RenderObjClass::ANIM_MODE_ONCE_BACKWARDS)
+													? RenderObjClass::ANIM_MODE_LOOP_BACKWARDS
+													: RenderObjClass::ANIM_MODE_LOOP)
+												: RenderObjClass::ANIM_MODE_LOOP;
+
+											subRenderObj->Set_Animation(anim, 0.0f, previewMode);
+											// Get_HAnim returns an addrefed handle; Set_Animation adds its own.
+											anim->Release_Ref();
+											++m_animatedModelCount;
 										}
 									}
 
@@ -2086,11 +2306,36 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 
 			m_scene->Add_Render_Object(renderObj);
 
+			// Live particle preview: place this object's emitters now that its render obj is
+			// positioned, so attached emitters can read their bone world-transforms from it. This
+			// moves existing emitters in place when it can (so a drag-move doesn't reset them each
+			// tick -- the "re-rendering" flicker) and rebuilds otherwise; the caller doesn't decide.
+			// Self-guards (no-op unless "Render Particles" is on), like the destroy hooks.
+			Real emitterScale = 1.0f;
+			ModelConditionFlags emitterState;
+			getModelNameAndScale(pMapObj, &emitterScale, curDamageState, &emitterState);
+			WBParticleRuntime::placeEmittersForObject(pMapObj, renderObj, loc.x, loc.y, loc.z,
+				&emitterState);
+
 			REF_PTR_RELEASE(renderObj); // belongs to m_scene now.
 		} else if (renderObj) {
 			m_scene->Remove_Render_Object(renderObj);
+		} else if (!(pMapObj->getFlags() & FLAG_DONT_RENDER)) {
+			// No render object, but the object may still be PURE PARTICLES: a map.ini commonly
+			// defines an FX marker as "Model = None" plus a ParticleSysBone, which is a real,
+			// visible thing in the game and drew nothing here -- the emitter placement used to sit
+			// inside the has-a-model branch above. There is no bone to read, so the runtime falls
+			// back to the object origin, which is where such an emitter belongs anyway.
+			WBParticleRuntime::placeEmittersForObject(pMapObj, NULL, loc.x, loc.y, loc.z, NULL);
 		}
 		if (found) break;
+	}
+	if (!found && pMapObjIn) {
+		// The object is gone from the list (deleted/moved) -- drop any live emitters it had.
+		WBParticleRuntime::destroyEmittersForObject(pMapObjIn);
+		// Same for its Listen To Map sound: the handle map is keyed by MapObject*, so an entry
+		// for a deleted object would outlive the object it names.
+		forgetListenSound(pMapObjIn);
 	}
 	if (!found && pMapObjIn) {
 		if (pMapObjIn->getFlags() & (FLAG_ROAD_FLAGS|FLAG_BRIDGE_FLAGS)) {
@@ -2832,6 +3077,11 @@ void WbView3d::redraw(void)
 		m_buildRedMultiplier = 0;
 	}
 
+	// Advance + tick the particle preview and queue its render, mirroring the game's
+	// "update then render" order (W3DDisplay). Must run before render()'s WW3D flush, where
+	// the queued particles actually draw. No-op unless "Render Particles" is on.
+	WBParticleRuntime::tick();
+
 	// updateVisibleMapObjects();
 	render();
 	m_time = ::GetTickCount();
@@ -3040,6 +3290,10 @@ BEGIN_MESSAGE_MAP(WbView3d, WbView)
 	ON_WM_TIMER()
 	ON_WM_DESTROY()
 	ON_WM_SHOWWINDOW()
+	ON_COMMAND(ID_VIEW_ANIMATEMODELS, OnViewAnimateModels)
+	ON_UPDATE_COMMAND_UI(ID_VIEW_ANIMATEMODELS, OnUpdateViewAnimateModels)
+	ON_COMMAND(ID_VIEW_SHOWPARTICLES, OnViewShowParticles)
+	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOWPARTICLES, OnUpdateViewShowParticles)
 	ON_COMMAND(ID_VIEW_SHOWWIREFRAME, OnViewShowwireframe)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOWWIREFRAME, OnUpdateViewShowwireframe)
 	ON_COMMAND(ID_VIEW_SHOWFULLWIREFRAME, OnViewShowfullwireframe)
@@ -3126,6 +3380,14 @@ BEGIN_MESSAGE_MAP(WbView3d, WbView)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOWBASERADIUS, OnUpdateViewShowBaseRadius)
 	ON_COMMAND(ID_VIEW_SHOWAMBIENTSOUNDS, OnViewShowAmbientSounds)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOWAMBIENTSOUNDS, OnUpdateViewShowAmbientSounds)
+	ON_COMMAND(ID_VIEW_LISTEN_ENABLED, OnViewListenEnabled)
+	ON_UPDATE_COMMAND_UI(ID_VIEW_LISTEN_ENABLED, OnUpdateViewListenEnabled)
+	ON_COMMAND(ID_VIEW_LISTEN_PERMANENT, OnViewListenPermanent)
+	ON_UPDATE_COMMAND_UI(ID_VIEW_LISTEN_PERMANENT, OnUpdateViewListenPermanent)
+	ON_COMMAND(ID_VIEW_LISTEN_ALL, OnViewListenAll)
+	ON_UPDATE_COMMAND_UI(ID_VIEW_LISTEN_ALL, OnUpdateViewListenAll)
+	ON_COMMAND(ID_VIEW_LISTEN_NONE, OnViewListenNone)
+	ON_UPDATE_COMMAND_UI(ID_VIEW_LISTEN_NONE, OnUpdateViewListenNone)
 	ON_COMMAND(ID_VIEW_SHOW_SOUND_CIRCLES, OnViewShowSoundCircles)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOW_SOUND_CIRCLES, OnUpdateViewShowSoundCircles)
 
@@ -3302,6 +3564,16 @@ int WbView3d::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	m_timer = SetTimer(0, UPDATE_TIME, NULL);
 
 	initWW3D();	
+
+	// Live particle preview: a startup-only opt-in (read once here, after the asset/particle
+	// subsystems exist). It is NOT toggled at runtime -- standing the particle runtime up/down
+	// live proved fragile, so this reads a plain profile flag and takes effect only on the next
+	// launch. Default OFF. Set [MainFrame] RenderParticles=1 in WorldBuilder.ini to enable.
+	if (m_showParticles)
+	{
+		WBParticleRuntime::setEnabled(true);
+	}
+
 	TheWritableGlobalData->m_useCloudMap = AfxGetApp()->GetProfileInt("GameOptions", "cloudMap", 0);
 	AfxGetApp()->WriteProfileInt("GameOptions", "cloudMap", TheGlobalData->m_useCloudMap);	// Just in case it wasn't already there
  	m_partialMapSize = AfxGetApp()->GetProfileInt("GameOptions", "partialMapSize", 97);
@@ -3310,8 +3582,16 @@ int WbView3d::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	m_showMapBoundaries = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowMapBoundaries", 0);
 	m_showWaveLines = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowWaveLines", 1);	// default ON
 	m_showAmbientSounds = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowAmbientSounds", 0);
+	// View > Listen To Map. Default OFF: playing a map's ambient sounds is opt-in, and it is the
+	// only thing that makes WB pump the audio engine at all (see OnTimer).
+	m_listenMode = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ListenToMap", WB_LISTEN_NONE);
+	if (m_listenMode < WB_LISTEN_NONE || m_listenMode > WB_LISTEN_ALL)
+	{
+		m_listenMode = WB_LISTEN_NONE;
+	}
 	m_showBaseRadius = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowBaseRadius", 1);
 	m_showSubDraw = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowSubDraw", 1);
+	m_animateModels = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "AnimateModels", 0);
 	m_showSoundCircles = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowSoundCircles", 0);
 	m_showRulerGrid = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowRulerGrid", 1);
 	m_showTracingOverlay = AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowTracingOverlay", 0);
@@ -4300,16 +4580,28 @@ Real WbView3d::getCurrentZoom(void)
 // ----------------------------------------------------------------------------
 void WbView3d::OnTimer(UINT nIDEvent)
 {
-	if (getLastDrawTime()+UPDATE_TIME<::GetTickCount()) 
+	// if (getLastDrawTime()+UPDATE_TIME<::GetTickCount()) 
+	// {
+	// 	Invalidate(false);
+	// }
+	// An assert dialog raised by the audio code pumps messages and would land back in here while
+	// the request list is being walked, hence the guard.
+	static Bool inListenTick = false;
+	if (m_listenMode != WB_LISTEN_NONE && TheAudio != NULL && !inListenTick && !ScopedListenSuspend::isActive())
 	{
-		Invalidate(false);
+		inListenTick = true;
+		TheAudio->update();		// first, so the sweep culls against the current camera position
+		startListenSounds();
+		inListenTick = false;
 	}
+	Invalidate(false);
 }
 
 // ----------------------------------------------------------------------------
 void WbView3d::OnDestroy() 
 {
 	killTheTimer();
+	stopListenSounds();
 	WbView::OnDestroy();	
 }
 
@@ -4334,6 +4626,27 @@ void WbView3d::scrollInView(Real xScroll, Real yScroll, Bool end)
 	if (end)
 		WbDoc()->syncViewCenters(m_centerPt.X, m_centerPt.Y);
 	CMainFrame::GetMainFrame()->handleCameraChange();
+}
+
+void WbView3d::OnViewShowParticles() 
+{
+	m_showParticles = !m_showParticles;
+	::AfxGetApp()->WriteProfileInt(MAIN_FRAME_SECTION, "ShowParticles", m_showParticles?1:0);
+
+	// WBParticleRuntime::setEnabled(m_showParticles);
+
+	// // setEnabled() only stands up/tears down the runtime plumbing -- it does NOT retroactively
+	// // spawn emitters for objects already placed on the map (emitters are only (re)created when
+	// // invalObjectInView() visits an object). Force a full pass so turning this on mid-session
+	// // actually shows particles on everything already placed, and turning it off actually clears
+	// // them from the scene.
+	// resetRenderObjects();
+	// invalObjectInView(NULL);
+}
+
+void WbView3d::OnUpdateViewShowParticles(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetCheck(m_showParticles?1:0);
 }
 
 void WbView3d::OnViewShowwireframe() 
@@ -4888,6 +5201,36 @@ void WbView3d::OnUpdateViewShowWaveLines(CCmdUI* pCmdUI)
 	pCmdUI->SetCheck(m_showWaveLines ? 1 : 0);
 }
 
+void WbView3d::OnViewAnimateModels()
+{
+	m_animateModels = !m_animateModels;
+	::AfxGetApp()->WriteProfileInt(MAIN_FRAME_SECTION, "AnimateModels", m_animateModels?1:0);
+	// The animation is applied when the render object is built, so rebuild the scene for the
+	// toggle to affect objects that are already placed (not just newly-added ones).
+	resetRenderObjects();
+	invalObjectInView(NULL);
+}
+
+void WbView3d::OnUpdateViewAnimateModels(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetCheck(m_animateModels?1:0);
+}
+
+
+void WbView3d::setShowShoreLines(Bool show)
+{
+	m_showShoreLines = show;
+	::AfxGetApp()->WriteProfileInt(MAIN_FRAME_SECTION, "ShowShoreLines", m_showShoreLines ? 1 : 0);
+	DrawObject::setShowShoreline(m_showShoreLines);
+	Invalidate(false);
+}
+
+// void WbView3d::OnUpdateViewShowWaveLines(CCmdUI* pCmdUI)
+// {
+// 	pCmdUI->SetCheck(m_showWaveLines ? 1 : 0);
+// }
+
+
 void WbView3d::OnViewShowRulerGrid()
 {
 	m_showRulerGrid = !m_showRulerGrid;
@@ -4999,6 +5342,247 @@ void WbView3d::OnViewShowAmbientSounds()
 void WbView3d::OnUpdateViewShowAmbientSounds(CCmdUI* pCmdUI)
 {
 	pCmdUI->SetCheck(m_showAmbientSounds ? 1 : 0);
+}
+
+// ----------------------------------------------------------------------------
+// View > Listen To Map
+//
+// Hands the map's ambient sounds to TheAudio as positional 3D events, so panning the camera
+// around the map sounds like the game does. WB inits TheAudio but never pumps it (see the
+// update call in OnTimer, which only runs while a listen mode is active), and the microphone
+// follows PlaceholderView, whose camera accessors are fed from setupCamera().
+//
+// Sounds are read straight off each MapObject's dict rather than going through Drawable/Object
+// like the game does -- WB has no Drawable for a map object, so Object::updateObjValuesFromMapObject
+// (the game's equivalent of this) is not reachable here.
+// ----------------------------------------------------------------------------
+// The object's ambient sound: its own dict override if it has one, else the sound its
+// ThingTemplate declares (what most props on a map actually use). Empty == no ambient sound.
+AsciiString WbView3d::getAmbientSoundName(MapObject *pMapObj) const
+{
+	Bool exists = false;
+	AsciiString soundName = pMapObj->getProperties()->getAsciiString(TheKey_objectSoundAmbient, &exists);
+	if (exists && !soundName.isEmpty())
+	{
+		return soundName;
+	}
+	const ThingTemplate *tt = pMapObj->getThingTemplate();
+	if (tt == NULL)
+	{
+		return AsciiString::TheEmptyString;
+	}
+	const AudioEventRTS *tmplSound = tt->getSoundAmbient();
+	if (tmplSound == NULL)
+	{
+		return AsciiString::TheEmptyString;
+	}
+	return tmplSound->getEventName();
+}
+
+// Fills outSoundName with the sound to play when it returns true, so the caller does not have to
+// resolve it a second time.
+Bool WbView3d::shouldListenToObject(MapObject *pMapObj, AsciiString *outSoundName) const
+{
+	if (pMapObj == NULL || m_listenMode == WB_LISTEN_NONE)
+	{
+		return false;
+	}
+	// Roads, bridges, waypoints and scorches never carry an ambient sound.
+	if (pMapObj->getFlags() & (FLAG_ROAD_FLAGS|FLAG_BRIDGE_FLAGS))
+	{
+		return false;
+	}
+
+	AsciiString soundName = getAmbientSoundName(pMapObj);
+	if (soundName.isEmpty())
+	{
+		return false;
+	}
+
+	const AudioEventInfo *info = TheAudio->findAudioEventInfo(soundName);
+	if (info == NULL)
+	{
+		return false;
+	}
+	if (outSoundName != NULL)
+	{
+		*outSoundName = soundName;
+	}
+
+	switch (m_listenMode)
+	{
+		case WB_LISTEN_ALL:
+			return true;
+
+		case WB_LISTEN_PERMANENT:
+			// "Permanent" == loops forever with no loop count, i.e. it never stops on its own.
+			return info->isPermanentSound();
+
+		case WB_LISTEN_ENABLED:
+		{
+			// The per-object "enabled" checkbox in Object Properties. Absent means the object
+			// never had its ambient sound customized, which the game treats as enabled.
+			Bool enabledExists = false;
+			Bool enabled = pMapObj->getProperties()->getBool(TheKey_objectSoundAmbientEnabled, &enabledExists);
+			return !enabledExists || enabled;
+		}
+	}
+	return false;
+}
+
+// How often the sweep below re-checks the map. Sounds are submitted once and the engine drops
+// any that are out of earshot AT THAT MOMENT (SoundManager::canPlayNow culls on distance), so
+// without a periodic re-check a sound you panned away from never comes back when you pan to it
+// again. The game has no such problem because a Drawable re-starts its own ambient sound; WB has
+// no Drawable, so this sweep plays that role.
+#define LISTEN_SWEEP_INTERVAL_MS 1000
+
+void WbView3d::startListenSounds(void)
+{
+	if (m_listenMode == WB_LISTEN_NONE || TheAudio == NULL)
+	{
+		return;
+	}
+	
+	// Rate-limited: this walks every map object, and re-checking at frame rate would be wasteful
+	// (and pointless -- the listener cannot move far in 16ms). A zero timestamp means no sweep
+	// has run yet (fresh view, or stopListenSounds reset it), so the first one runs immediately.
+	const UnsignedInt now = ::GetTickCount();
+	if (m_lastListenSweepTime != 0 && (now - m_lastListenSweepTime) < LISTEN_SWEEP_INTERVAL_MS)
+	{
+		return;
+	}
+	m_lastListenSweepTime = now;
+
+	for (MapObject *pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext())
+	{
+		AsciiString soundName;
+		if (!shouldListenToObject(pMapObj, &soundName))
+		{
+			continue;
+		}
+
+		// Already audible? Leave it alone -- addAudioEvent does NOT dedupe, so re-submitting a
+		// playing sound would stack a second voice on it every sweep. Anything else (it walked
+		// out of earshot, or a one-shot finished) drops its stale handle and starts again;
+		// erase by key is a no-op when there is nothing to forget.
+		std::map<MapObject *, AudioHandle>::iterator known = m_listenHandles.find(pMapObj);
+		if (known != m_listenHandles.end() && TheAudio->isCurrentlyPlaying(known->second))
+		{
+			continue;
+		}
+		m_listenHandles.erase(pMapObj);
+
+		AudioEventRTS event(soundName);
+		event.setPosition(pMapObj->getLocation());
+		AudioHandle h = TheAudio->addAudioEvent(&event);
+		if (h != AHSV_NoSound)
+		{
+			m_listenHandles[pMapObj] = h;
+		}
+	}
+}
+
+// An object is going away (deleted, or moved out of the list): forget its sound so the handle
+// map never holds a pointer to a dead MapObject. Its voice is left to finish on its own -- the
+// engine owns it, and ambient sounds are short or looping-and-distance-culled.
+void WbView3d::forgetListenSound(MapObject *pMapObj)
+{
+	if (!m_listenHandles.empty())
+	{
+		m_listenHandles.erase(pMapObj);
+	}
+}
+
+void WbView3d::stopListenSounds(void)
+{
+	if (TheAudio != NULL)
+	{
+		// Nothing else in WB plays through TheAudio, so this only affects our own sounds.
+		TheWBAudio()->stopEverything();
+	}
+	// The handles are dead now; keeping them would make the next sweep think everything is still
+	// playing and start nothing. Also drops pointers to objects a map reload is about to free.
+	m_listenHandles.clear();
+	m_lastListenSweepTime = 0;
+}
+
+void WbView3d::restartListenSounds(void)
+{
+	stopListenSounds();	// also clears the sweep timer, so the next OnTimer starts the new set
+}
+
+Int ScopedListenSuspend::s_depth = 0;
+
+ScopedListenSuspend::ScopedListenSuspend()
+{
+	++s_depth;
+	WbView3d *pView = CWorldBuilderDoc::GetActive3DView();
+	if (pView != NULL)
+	{
+		pView->stopListenSounds();
+	}
+	else if (TheAudio != NULL)
+	{
+		TheWBAudio()->stopEverything();
+	}
+}
+
+ScopedListenSuspend::~ScopedListenSuspend()
+{
+	--s_depth;
+}
+
+// The four modes are a radio group: picking one replaces the current mode rather than toggling.
+static void wbSetListenMode(WbView3d *pView, Int *pMode, Int newMode)
+{
+	if (*pMode == newMode)
+	{
+		return;
+	}
+	*pMode = newMode;
+	::AfxGetApp()->WriteProfileInt(MAIN_FRAME_SECTION, "ListenToMap", newMode);
+	pView->restartListenSounds();
+}
+
+void WbView3d::OnViewListenEnabled()
+{
+	wbSetListenMode(this, &m_listenMode, WB_LISTEN_ENABLED);
+}
+
+void WbView3d::OnUpdateViewListenEnabled(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetRadio(m_listenMode == WB_LISTEN_ENABLED ? 1 : 0);
+}
+
+void WbView3d::OnViewListenPermanent()
+{
+	wbSetListenMode(this, &m_listenMode, WB_LISTEN_PERMANENT);
+}
+
+void WbView3d::OnUpdateViewListenPermanent(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetRadio(m_listenMode == WB_LISTEN_PERMANENT ? 1 : 0);
+}
+
+void WbView3d::OnViewListenAll()
+{
+	wbSetListenMode(this, &m_listenMode, WB_LISTEN_ALL);
+}
+
+void WbView3d::OnUpdateViewListenAll(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetRadio(m_listenMode == WB_LISTEN_ALL ? 1 : 0);
+}
+
+void WbView3d::OnViewListenNone()
+{
+	wbSetListenMode(this, &m_listenMode, WB_LISTEN_NONE);
+}
+
+void WbView3d::OnUpdateViewListenNone(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetRadio(m_listenMode == WB_LISTEN_NONE ? 1 : 0);
 }
 
 void WbView3d::OnViewShowBaseRadius() {

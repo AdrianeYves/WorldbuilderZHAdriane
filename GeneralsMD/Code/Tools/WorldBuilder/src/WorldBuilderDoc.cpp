@@ -67,6 +67,7 @@
 #include "TerrainMaterial.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "wbview3d.h"
+#include "WBParticleRuntime.h"
 #include "wbview.h"
 #include "WHeightMapEdit.h"
 #include "WorldBuilderDoc.h"
@@ -123,6 +124,8 @@ static void unloadMapIniOverrides(void)
 {
 	if (!g_mapiniloaded)
 		return;
+
+	WBParticleRuntime::clearTemplateCache();	// keyed on the condition states freed below
 
 	if (TheThingFactory)       TheThingFactory->reset();        // Object
 	if (TheWeaponStore)        TheWeaponStore->reset();         // Weapon
@@ -1990,6 +1993,7 @@ void CWorldBuilderDoc::Create3DView()
 
 BOOL CWorldBuilderDoc::OnNewDocument()
 {
+	ScopedListenSuspend suspendListening;	// the old map's objects are about to go away
 #ifdef ONLY_ONE_AT_A_TIME
 	if (gAlreadyOpen) {
 		::AfxMessageBox(IDS_ONLY_ONE_FILE);
@@ -2201,6 +2205,9 @@ void CWorldBuilderDoc::LoadEditTime(const CString& mapPath)
 
 BOOL CWorldBuilderDoc::OnOpenDocument(LPCTSTR lpszPathName)
 {
+	// The templates the old map's objects point at are freed just below, and the prompts after that
+	// keep the view's timer running, so the ambient sound sweep must not look at them.
+	ScopedListenSuspend suspendListening;
 
 	if (g_mapiniloaded)
 		unloadMapIniOverrides();
@@ -2259,6 +2266,7 @@ BOOL CWorldBuilderDoc::OnOpenDocument(LPCTSTR lpszPathName)
 			INI ini;
 			// ini.loadObjectsOnly(iniPath, NULL);
 			ini.loadWB(iniPath, INI_LOAD_CREATE_OVERRIDES, NULL);
+			WBParticleRuntime::clearTemplateCache();
 
 				ObjectOptions::reprocessObjectList();
 

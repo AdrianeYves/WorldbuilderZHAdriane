@@ -321,11 +321,10 @@ void WaveEditorOptions::OnShowShoreline()
 {
 	CButton *pChk = (CButton*)GetDlgItem(IDC_WAVE_SHOW_SHORELINE);
 	Bool show = (pChk && pChk->GetCheck() == BST_CHECKED);
-	DrawObject::setShowShoreline(show);
-
+	
 	WbView3d *p3View = CWorldBuilderDoc::GetActive3DView();
 	if (p3View)
-		p3View->Invalidate();
+		p3View->setShowShoreLines(show);
 }
 
 /// When the panel is hidden (e.g. right-click closes the options dialog), drop the

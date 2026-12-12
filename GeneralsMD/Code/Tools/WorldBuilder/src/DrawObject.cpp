@@ -177,13 +177,13 @@ AsciiString DrawObject::getTracingOverlayBaseName(void)
 	CString mapPath = pDoc ? pDoc->getMapPath() : CString("");
 
 	// Pull just the filename out of the full path, then drop the extension.
-	char fname[_MAX_FNAME] = "";
-	if (!mapPath.IsEmpty()) {
-		_splitpath((const char *)mapPath, NULL, NULL, fname, NULL);
-	}
-	if (fname[0] != '\0') {
-		mapName = fname;
-	}
+	// char fname[_MAX_FNAME] = "";
+	// if (!mapPath.IsEmpty()) {
+	// 	_splitpath((const char *)mapPath, NULL, NULL, fname, NULL);
+	// }
+	// if (fname[0] != '\0') {
+	// 	mapName = fname;
+	// }
 
 	AsciiString base = "data\\editor\\";
 	base.concat(mapName);
