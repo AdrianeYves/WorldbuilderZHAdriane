@@ -899,12 +899,13 @@ void ParticleSystemInfo::tintAllColors( Color tintColor )
 	RGBColor rgb;
 	rgb.setFromInt(tintColor);
 
+	// TheSuperHackers @bugfix RGBColor is already normalized to 0..1. Dividing it by 255 again turned every tint black.
 	//This tints all but the first colorKey!!!
 	for (int key = 1; key < MAX_KEYFRAMES; ++key )
 	{
-		m_colorKey[ key ].color.red   *= (Real)(rgb.red  ) / 255.0f;
-		m_colorKey[ key ].color.green *= (Real)(rgb.green) / 255.0f;
-		m_colorKey[ key ].color.blue  *= (Real)(rgb.blue ) / 255.0f;
+		m_colorKey[ key ].color.red   *= rgb.red;
+		m_colorKey[ key ].color.green *= rgb.green;
+		m_colorKey[ key ].color.blue  *= rgb.blue;
 	}
 
 }
