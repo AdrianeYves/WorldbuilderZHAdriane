@@ -5238,6 +5238,33 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 1;
 	curTemplate->m_uiStrings[0] = "Show Weather = ";
 
+	curTemplate = &m_actionTemplates[ScriptAction::COOP_CALL_VOTE];
+	curTemplate->m_internalName = "COOP_CALL_VOTE";
+	curTemplate->m_uiName = "Coop_/Call a vote to set a flag.";
+	curTemplate->m_helpText = "Shows a Yes/No dialog to all human players. The flag is only set if everyone votes yes. "
+		"The text can be typed directly or be a label of the string files. A time of 0 seconds means no time limit.";
+	curTemplate->m_numParameters = 4;
+	curTemplate->m_parameters[0] = Parameter::FLAG;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_parameters[2] = Parameter::TEXT_STRING;
+	curTemplate->m_parameters[3] = Parameter::INT;
+	curTemplate->m_numUiStrings = 5;
+	curTemplate->m_uiStrings[0] = "Call a vote to set ";
+	curTemplate->m_uiStrings[1] = " to ";
+	curTemplate->m_uiStrings[2] = ", asking '";
+	curTemplate->m_uiStrings[3] = "' for ";
+	curTemplate->m_uiStrings[4] = " seconds.";
+
+	curTemplate = &m_conditionTemplates[Condition::COOP_VOTE_FINISHED];
+	curTemplate->m_internalName = "COOP_VOTE_FINISHED";
+	curTemplate->m_uiName = "Coop_/ Vote on a flag is finished.";
+	curTemplate->m_helpText = "True after the vote has ended, whatever the result. Check the flag itself to get the result.";
+	curTemplate->m_numParameters = 1;
+	curTemplate->m_parameters[0] = Parameter::FLAG;
+	curTemplate->m_numUiStrings = 2;
+	curTemplate->m_uiStrings[0] = "The vote on ";
+	curTemplate->m_uiStrings[1] = " is finished.";
+
 	Int i;
 	for (i=0; i<Condition::NUM_ITEMS; i++) {
 		AsciiString str;
