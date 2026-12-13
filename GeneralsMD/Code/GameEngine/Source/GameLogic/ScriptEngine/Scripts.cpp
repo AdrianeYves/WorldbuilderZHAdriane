@@ -2510,6 +2510,14 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 				pScriptAction->m_parms[2] = newInstance(Parameter)(Parameter::BOOLEAN, 1);
 			}
 			break;
+		case COOP_CALL_VOTE:
+			// The first version had no options to pause the game, block the input and hide the background.
+			while (pScriptAction->m_numParms >= 4 && pScriptAction->m_numParms < 7)
+			{
+				pScriptAction->m_parms[pScriptAction->m_numParms] = newInstance(Parameter)(Parameter::BOOLEAN, 0);
+				pScriptAction->m_numParms++;
+			}
+			break;
 		case SKIRMISH_BUILD_BASE_DEFENSE_FRONT:
 			if (pScriptAction->m_numParms == 1)
 			{
