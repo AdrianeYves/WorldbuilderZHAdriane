@@ -25,12 +25,25 @@
 //   Maps\ChinaCoop\CHI02_Coop\CHI02_Coop.map
 //
 // The only difference is that the Map field is relative to the folder of the campaigncoop.ini.
+//
+// Settings for a single map go into a "coopmap.ini" in the folder of the map. Everything that it does
+// not set is taken from the campaigncoop.ini. It also works for maps that belong to no campaign:
+//
+//   CoopMap
+//     ScaleEnemies = Yes
+//     EnemyUnitsPerExtraPlayer = 50
+//     EnemyMoneyPerExtraPlayer = 50
+//     EnemyBuildSpeedPerExtraPlayer = 25
+//     OnHostLeave = Defeat
+//   End
 
 #pragma once
 
 #include "Common/AsciiString.h"
 #include "GameClient/CampaignManager.h"
 #include "GameNetwork/CoopOptions.h"
+
+class INI;
 
 namespace CoopCampaignFile
 {
@@ -58,8 +71,12 @@ Bool loadMission(const AsciiString& mapName, CampaignManager& campaignManager);
 /// map is the last mission or is not part of a coop campaign.
 AsciiString getNextMap(const AsciiString& mapName);
 
-/// Sets the options that the coop campaign of the map defines. Changes nothing if it has no campaign.
-/// The file is only read again after another map was asked for, so this is cheap to call often.
+/// Sets the options that the coop campaign of the map and the file of the map itself define. Changes
+/// nothing if there is neither.
+/// The files are only read again after another map was asked for, so this is cheap to call often.
 void loadOptions(const AsciiString& mapName, CoopOptions& options);
+
+/// Reads the block "CoopMap" of a coopmap.ini.
+void parseMapDefinition(INI* ini);
 
 }

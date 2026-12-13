@@ -48,6 +48,9 @@
 
 #include "GameClient/Anim2D.h"
 #include "GameClient/Color.h"
+#if RTS_ZEROHOUR
+#include "GameClient/CoopCampaignFile.h"
+#endif
 #include "GameClient/FXList.h"
 #include "GameClient/GameText.h"
 #include "GameClient/Image.h"
@@ -104,6 +107,9 @@ static const BlockParse theTypeTable[] =
 	{ "CommandSet",                     INI::parseCommandSetDefinition },
 	{ "ControlBarResizer",              INI::parseControlBarResizerDefinition },
 	{ "ControlBarScheme",               INI::parseControlBarSchemeDefinition },
+#if RTS_ZEROHOUR
+	{ "CoopMap",                        CoopCampaignFile::parseMapDefinition },
+#endif
 	{ "CrateData",                      INI::parseCrateTemplateDefinition },
 	{ "Credits",                        INI::parseCredits },
 	{ "DamageFX",                       INI::parseDamageFXDefinition },

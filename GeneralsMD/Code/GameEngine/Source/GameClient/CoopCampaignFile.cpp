@@ -30,6 +30,20 @@ namespace CoopCampaignFile
 {
 
 static const char* const CAMPAIGN_FILE_NAME = "campaigncoop.ini";
+static const char* const MAP_FILE_NAME = "coopmap.ini";
+
+// The settings that a map can override.
+static const FieldParse s_mapFieldParseTable[] =
+{
+	{ "ScaleEnemies",										INI::parseBool,				nullptr, offsetof(Campaign, m_scaleEnemies) },
+	{ "EnemyUnitsPerExtraPlayer",				INI::parseInt,				nullptr, offsetof(Campaign, m_enemyUnitsPerExtraPlayer) },
+	{ "EnemyMoneyPerExtraPlayer",				INI::parseInt,				nullptr, offsetof(Campaign, m_enemyMoneyPerExtraPlayer) },
+	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,				nullptr, offsetof(Campaign, m_enemyBuildSpeedPerExtraPlayer) },
+	{ "OnHostLeave",									INI::parseIndexList,	CoopOptions::OnHostLeaveNames, offsetof(Campaign, m_onHostLeave) },
+	{ nullptr,													nullptr,							nullptr, 0 }
+};
+
+static Campaign* s_mapSettings = nullptr;	///< receives the settings while a coopmap.ini is read
 
 //-------------------------------------------------------------------------------------------------
 static AsciiString getCampaignDir(const AsciiString& mapName)
@@ -86,21 +100,60 @@ static Int clampPercent(Int percent)
 }
 
 //-------------------------------------------------------------------------------------------------
+void parseMapDefinition(INI* ini)
+{
+	// The block is skipped if it is in any other file.
+	if (s_mapSettings)
+	{
+		ini->initFromINI(s_mapSettings, s_mapFieldParseTable);
+		return;
+	}
+	Campaign* unused = newInstance(Campaign);
+	ini->initFromINI(unused, s_mapFieldParseTable);
+	deleteInstance(unused);
+}
+
+//-------------------------------------------------------------------------------------------------
+// Replaces the settings of the campaign that the map sets itself. Returns FALSE if it has no file.
+static Bool loadMapSettings(const AsciiString& mapName, Campaign& settings)
+{
+	AsciiString fileName;
+	fileName.format("%s\\%s", GetBasePathFromPath(mapName).str(), MAP_FILE_NAME);
+	if (mapName.isEmpty() || !TheFileSystem->doesFileExist(fileName.str()))
+		return FALSE;
+
+	s_mapSettings = &settings;
+	try
+	{
+		INI ini;
+		ini.load(fileName, INI_LOAD_OVERWRITE, nullptr);
+	}
+	catch (...)
+	{
+		DEBUG_CRASH(("CoopCampaignFile::loadMapSettings - Unable to read '%s'", fileName.str()));
+	}
+	s_mapSettings = nullptr;
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
 void loadOptions(const AsciiString& mapName, CoopOptions& options)
 {
 	static std::string s_mapName;
-	static Bool s_hasCampaign = FALSE;
+	static Bool s_hasSettings = FALSE;
 	static CoopOptions s_options;
 
 	if (s_mapName != mapName.str())
 	{
 		s_mapName = mapName.str();
 		CampaignManager campaignManager;
-		s_hasCampaign = loadMission(mapName, campaignManager);
+		const Bool hasCampaign = loadMission(mapName, campaignManager);
+		Campaign* campaign = hasCampaign ? campaignManager.getCurrentCampaign() : newInstance(Campaign);
+		const Bool hasMapSettings = loadMapSettings(mapName, *campaign);
+		s_hasSettings = hasCampaign || hasMapSettings;
 		s_options = CoopOptions();
-		if (s_hasCampaign)
+		if (s_hasSettings)
 		{
-			const Campaign* campaign = campaignManager.getCurrentCampaign();
 			s_options.isCashLocked = campaign->m_disableMoneySelector;
 			s_options.isDebugMode = campaign->m_isDebugMode;
 			s_options.onHostLeave = (CoopOptions::OnHostLeave)campaign->m_onHostLeave;
@@ -111,9 +164,11 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options)
 				s_options.enemyBuildSpeedPercent = clampPercent(campaign->m_enemyBuildSpeedPerExtraPlayer);
 			}
 		}
+		if (!hasCampaign)
+			deleteInstance(campaign);
 	}
 
-	if (!s_hasCampaign)
+	if (!s_hasSettings)
 		return;
 
 	// The difficulty is selected in the lobby.
