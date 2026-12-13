@@ -141,6 +141,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/CoopDebugPanel.h
     Include/GameClient/CoopIntro.h
     Include/GameClient/CoopNextMission.h
+    Include/GameClient/CoopVoteDialog.h
 #    Include/GameClient/ChallengeGenerals.h
 #    Include/GameClient/ClientInstance.h
 #    Include/GameClient/ClientRandomValue.h
@@ -246,6 +247,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/CoopCampaign.h
     Include/GameLogic/CoopDebug.h
     Include/GameLogic/CoopEnemyScaling.h
+    Include/GameLogic/CoopVote.h
 #    Include/GameLogic/CrateSystem.h
 #    Include/GameLogic/Damage.h
     Include/GameLogic/ExperienceTracker.h
@@ -816,6 +818,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/CoopDebugPanel.cpp
     Source/GameClient/CoopIntro.cpp
     Source/GameClient/CoopNextMission.cpp
+    Source/GameClient/CoopVoteDialog.cpp
     Source/GameClient/System/CampaignManager.cpp
 #    "Source/GameClient/System/Debug Displayers/AudioDebugDisplay.cpp"
 #    Source/GameClient/System/DebugDisplay.cpp
@@ -1087,6 +1090,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/CoopCampaign.cpp
     Source/GameLogic/System/CoopDebug.cpp
     Source/GameLogic/System/CoopEnemyScaling.cpp
+    Source/GameLogic/System/CoopVote.cpp
 #    Source/GameLogic/System/Damage.cpp
     Source/GameLogic/System/GameLogic.cpp
 #    Source/GameLogic/System/GameLogicDispatch.cpp

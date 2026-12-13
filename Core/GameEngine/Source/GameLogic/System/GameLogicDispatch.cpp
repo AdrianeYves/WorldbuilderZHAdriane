@@ -67,6 +67,7 @@
 #include "GameLogic/VictoryConditions.h"
 #if RTS_ZEROHOUR
 #include "GameLogic/CoopDebug.h"
+#include "GameLogic/CoopVote.h"
 #endif
 #include "GameLogic/Weapon.h"
 
@@ -502,6 +503,11 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		case GameMessage::MSG_COOP_DEBUG_CHEAT:
 		{
 			CoopDebug::onCheatMessage(msgPlayer, msg);
+			break;
+		}
+		case GameMessage::MSG_COOP_VOTE:
+		{
+			CoopVote::onVoteMessage(msgPlayer, msg);
 			break;
 		}
 #endif

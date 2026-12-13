@@ -50,6 +50,7 @@
 #include "GameClient/CampaignManager.h"
 
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/CoopVote.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/ObjectTypes.h"
 #include "GameLogic/PartitionManager.h"
@@ -5300,6 +5301,7 @@ void ScriptEngine::reset()
 	if (TheScriptConditions) {
 		TheScriptConditions->reset();
 	}
+	CoopVote::reset();
 	m_numCounters = 1;
 	m_numAttackInfo = 1;
 	m_numFlags = 1;
@@ -5553,6 +5555,8 @@ void ScriptEngine::update()
 	} else {
 		particleEditorUpdate();
 	}
+
+	CoopVote::update();
 
 	if (m_closeWindowTimer>0) {
 		m_closeWindowTimer--;

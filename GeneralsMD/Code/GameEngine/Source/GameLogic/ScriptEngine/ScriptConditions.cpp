@@ -46,6 +46,7 @@
 #include "GameClient/View.h"
 
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/CoopVote.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -2994,6 +2995,8 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 
 		case Condition::START_POSITION_IS:
 			return evaluateSkirmishStartPosition(pCondition->getParameter(0), pCondition->getParameter(1));
+		case Condition::COOP_VOTE_FINISHED:
+			return CoopVote::isFinished(pCondition->getParameter(0)->getString());
 
 		case Condition::PLAYER_LOST_OBJECT_TYPE:
 			return evaluatePlayerLostObjectType(pCondition->getParameter(0), pCondition->getParameter(1));

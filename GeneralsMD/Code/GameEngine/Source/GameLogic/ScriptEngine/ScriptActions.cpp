@@ -67,6 +67,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/CoopEnemyScaling.h"
+#include "GameLogic/CoopVote.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/CaveContain.h"
@@ -7166,6 +7167,10 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			return;
 		case ScriptAction::SHOW_WEATHER:
 			doWeather(pAction->getParameter(0)->getInt());
+			return;
+		case ScriptAction::COOP_CALL_VOTE:
+			CoopVote::start(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt() != 0,
+				pAction->getParameter(2)->getString(), pAction->getParameter(3)->getInt());
 			return;
 		case ScriptAction::CAMERA_MOTION_BLUR:
 			doCameraMotionBlur(pAction->getParameter(0)->getInt(), pAction->getParameter(1)->getInt());
