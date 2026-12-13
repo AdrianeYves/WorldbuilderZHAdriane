@@ -5584,6 +5584,10 @@ void ScriptEngine::update()
 		return;
 	}
 
+	if (CoopVote::isPausingGame()) {
+		return; // scripts and their timers wait for the vote
+	}
+
 	if (m_fade!=FADE_NONE) {
 		updateFades();
 	}

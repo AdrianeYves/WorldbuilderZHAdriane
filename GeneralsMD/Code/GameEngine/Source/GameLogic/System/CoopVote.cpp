@@ -45,6 +45,7 @@ struct Vote
 	Bool flagValue;
 	AsciiString question;
 	Int seconds;
+	Options options;
 	UnsignedInt endFrame;								///< only valid while the vote is running, 0 is no limit
 	Bool hasVotedYes[MAX_PLAYER_COUNT];
 	Bool isRejected;
@@ -94,7 +95,7 @@ static void countVotes(const Vote& vote, Int& numYes, Int& numVoters)
 }
 
 //-------------------------------------------------------------------------------------------------
-void start(const AsciiString& flagName, Bool flagValue, const AsciiString& question, Int seconds)
+void start(const AsciiString& flagName, Bool flagValue, const AsciiString& question, Int seconds, const Options& options)
 {
 	for (std::list<Vote>::const_iterator it = s_votes.begin(); it != s_votes.end(); ++it)
 	{
@@ -112,6 +113,7 @@ void start(const AsciiString& flagName, Bool flagValue, const AsciiString& quest
 	vote.flagValue = flagValue;
 	vote.question = question;
 	vote.seconds = max(0, seconds);
+	vote.options = options;
 	vote.endFrame = 0;
 	vote.isRejected = FALSE;
 	for (Int i = 0; i < MAX_PLAYER_COUNT; ++i)
@@ -123,6 +125,12 @@ void start(const AsciiString& flagName, Bool flagValue, const AsciiString& quest
 Bool isFinished(const AsciiString& flagName)
 {
 	return std::find(s_finishedFlags.begin(), s_finishedFlags.end(), flagName) != s_finishedFlags.end();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool isPausingGame()
+{
+	return s_isRunning && s_votes.front().options.isPausingGame;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -164,7 +172,7 @@ static void updateDialog()
 	const Bool isPlayback = TheRecorder && TheRecorder->isPlaybackMode();
 	const Player* localPlayer = ThePlayerList->getLocalPlayer();
 	const Int localIndex = localPlayer->getPlayerIndex();
-	if (!s_isRunning || isPlayback || !isVoter(ThePlayerList->getNthPlayer(localIndex)) || s_votes.front().hasVotedYes[localIndex])
+	if (!s_isRunning || isPlayback || !isVoter(ThePlayerList->getNthPlayer(localIndex)))
 	{
 		CoopVoteDialog::close();
 		return;
@@ -178,7 +186,8 @@ static void updateDialog()
 	Int secondsLeft = 0;
 	if (vote.endFrame != 0)
 		secondsLeft = (Int)(vote.endFrame - TheGameLogic->getFrame() + LOGICFRAMES_PER_SECOND - 1) / LOGICFRAMES_PER_SECOND;
-	CoopVoteDialog::show(vote.id, vote.question, numYes, numVoters, secondsLeft);
+	CoopVoteDialog::show(vote.id, vote.question, numYes, numVoters, secondsLeft,
+		vote.options.isBlockingInput, vote.options.isHidingBackground);
 }
 
 //-------------------------------------------------------------------------------------------------

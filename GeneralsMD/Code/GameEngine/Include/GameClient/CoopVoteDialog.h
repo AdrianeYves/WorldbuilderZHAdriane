@@ -17,7 +17,8 @@
 */
 
 // CoopVoteDialog.h
-// Message box with the buttons Yes and No for the votes of CoopVote. The game continues behind it.
+// Message box with the buttons Yes and No for the votes of CoopVote. The game continues behind it,
+// unless the vote pauses it.
 
 #pragma once
 
@@ -26,9 +27,11 @@
 namespace CoopVoteDialog
 {
 
-/// Opens the dialog or updates the open one. Does nothing after the player has answered this vote.
+/// Opens the dialog or updates the open one. It closes after the player has answered this vote. If it
+/// blocks the input or hides the background, it stays without buttons until everybody has answered.
 /// The question is either a label of the string files or the text itself.
-void show(Int voteID, const AsciiString& question, Int numYes, Int numVoters, Int secondsLeft);
+void show(Int voteID, const AsciiString& question, Int numYes, Int numVoters, Int secondsLeft,
+	Bool isBlockingInput, Bool isHidingBackground);
 
 void close();
 

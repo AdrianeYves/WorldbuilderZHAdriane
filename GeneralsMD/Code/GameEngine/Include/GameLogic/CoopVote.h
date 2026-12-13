@@ -19,7 +19,8 @@
 // CoopVote.h
 // Lets map scripts ask all human players a question. If everybody agrees, a script flag is set.
 //
-//   Action COOP_CALL_VOTE:          flag, value, question, time limit in seconds (0 is no limit)
+//   Action COOP_CALL_VOTE:          flag, value, question, time limit in seconds (0 is no limit),
+//                                   pause the game, block other input, hide the background
 //   Condition COOP_VOTE_FINISHED:   true after the vote on the flag has ended, whatever the result
 //
 // The flag keeps its value if a player votes no or if the time runs out.
@@ -34,6 +35,13 @@ class Player;
 namespace CoopVote
 {
 
+struct Options
+{
+	Bool isPausingGame;				///< units and scripts wait until the vote has ended
+	Bool isBlockingInput;			///< only the dialog can be used
+	Bool isHidingBackground;	///< the screen behind the dialog is black, also blocks the input
+};
+
 /// Forgets all votes. Must be called when the script engine is reset.
 void reset();
 
@@ -42,10 +50,14 @@ void update();
 
 /// Calls a vote. If another one is running, it begins after that. Does nothing if there already is a
 /// vote on the same flag.
-void start(const AsciiString& flagName, Bool flagValue, const AsciiString& question, Int seconds);
+void start(const AsciiString& flagName, Bool flagValue, const AsciiString& question, Int seconds, const Options& options);
 
 /// TRUE if there was a vote on the flag and it has ended.
 Bool isFinished(const AsciiString& flagName);
+
+/// TRUE while a vote runs that pauses the game. The logic frames must go on, because the votes are
+/// network messages that arrive with them.
+Bool isPausingGame();
 
 /// Sends the vote of the local player to all players.
 void sendVote(Int voteID, Bool isYes);

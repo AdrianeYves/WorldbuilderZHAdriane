@@ -7169,9 +7169,15 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doWeather(pAction->getParameter(0)->getInt());
 			return;
 		case ScriptAction::COOP_CALL_VOTE:
+		{
+			CoopVote::Options options;
+			options.isPausingGame = pAction->getParameter(4)->getInt() != 0;
+			options.isBlockingInput = pAction->getParameter(5)->getInt() != 0;
+			options.isHidingBackground = pAction->getParameter(6)->getInt() != 0;
 			CoopVote::start(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt() != 0,
-				pAction->getParameter(2)->getString(), pAction->getParameter(3)->getInt());
+				pAction->getParameter(2)->getString(), pAction->getParameter(3)->getInt(), options);
 			return;
+		}
 		case ScriptAction::CAMERA_MOTION_BLUR:
 			doCameraMotionBlur(pAction->getParameter(0)->getInt(), pAction->getParameter(1)->getInt());
 			return;

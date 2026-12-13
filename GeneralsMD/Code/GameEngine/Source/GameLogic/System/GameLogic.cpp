@@ -83,6 +83,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/CoopCampaign.h"
 #include "GameLogic/CoopDebug.h"
+#include "GameLogic/CoopVote.h"
 #include "GameClient/CoopIntro.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CaveSystem.h"
@@ -3835,6 +3836,16 @@ void GameLogic::update()
 	}
 
 	CoopDebug::update();
+
+	if (CoopVote::isPausingGame())
+	{
+		// Only the commands and the frame number go on. Everything below is the world, which waits for the vote.
+		processDestroyList();
+		TheCommandList->reset();
+		m_frame++;
+		m_hasUpdated = TRUE;
+		return;
+	}
 
 #ifdef ALLOW_NONSLEEPY_UPDATES
 	{
