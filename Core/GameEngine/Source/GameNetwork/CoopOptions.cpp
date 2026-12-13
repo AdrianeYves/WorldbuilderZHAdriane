@@ -22,6 +22,8 @@
 
 #include "GameNetwork/CoopOptions.h"
 
+#include "GameNetwork/NetworkDefs.h"
+
 const char* const CoopOptions::OnHostLeaveNames[] = { "Defeat", "Continue", nullptr };
 static_assert(ARRAY_SIZE(CoopOptions::OnHostLeaveNames) == CoopOptions::ON_HOST_LEAVE_COUNT + 1, "Incorrect array size");
 
@@ -35,6 +37,7 @@ CoopOptions::CoopOptions()
 	, isDebugMode(FALSE)
 	, onHostLeave(ON_HOST_LEAVE_DEFEAT)
 	, isMoneyShared(FALSE)
+	, removeIfEmptyMask(0)
 {
 }
 
@@ -50,12 +53,18 @@ AsciiString CoopOptions::toString() const
 	AsciiString text;
 	text.format("%d,%d,%d,%d,%d", (Int)difficulty, isCashLocked ? 1 : 0,
 		enemyUnitsPercent, enemyMoneyPercent, enemyBuildSpeedPercent);
-	if (isDebugMode || onHostLeave != ON_HOST_LEAVE_DEFEAT || isMoneyShared)
-		text.concat(isDebugMode ? ",1" : ",0");
-	if (onHostLeave != ON_HOST_LEAVE_DEFEAT || isMoneyShared)
-		text.concat(onHostLeave != ON_HOST_LEAVE_DEFEAT ? ",1" : ",0");
-	if (isMoneyShared)
-		text.concat(",1");
+
+	// Zeros at the end are left out from here on.
+	const Int optionalValues[] = { isDebugMode ? 1 : 0, (Int)onHostLeave, isMoneyShared ? 1 : 0, removeIfEmptyMask };
+	Int count = ARRAY_SIZE(optionalValues);
+	while (count > 0 && optionalValues[count - 1] == 0)
+		--count;
+	for (Int i = 0; i < count; ++i)
+	{
+		AsciiString value;
+		value.format(",%d", optionalValues[i]);
+		text.concat(value);
+	}
 	return text;
 }
 
@@ -73,14 +82,17 @@ Bool CoopOptions::fromString(const char* text)
 	Int unitsPercent = 0;
 	Int moneyPercent = 0;
 	Int buildSpeedPercent = 0;
-	Int debugMode = 0;	// Zeros at the end are left out from here on
+	Int debugMode = 0;	// Optional from here on
 	Int hostLeave = 0;
 	Int moneyShared = 0;
-	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared) < 5)
+	Int newRemoveIfEmptyMask = 0;
+	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared, &newRemoveIfEmptyMask) < 5)
 		return FALSE;
 	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
 		return FALSE;
 	if (!isValidPercent(unitsPercent) || !isValidPercent(moneyPercent) || !isValidPercent(buildSpeedPercent))
+		return FALSE;
+	if (newRemoveIfEmptyMask < 0 || newRemoveIfEmptyMask >= (1 << MAX_SLOTS))
 		return FALSE;
 
 	difficulty = (GameDifficulty)newDifficulty;
@@ -91,5 +103,6 @@ Bool CoopOptions::fromString(const char* text)
 	isDebugMode = debugMode != 0;
 	onHostLeave = hostLeave != 0 ? ON_HOST_LEAVE_CONTINUE : ON_HOST_LEAVE_DEFEAT;
 	isMoneyShared = moneyShared != 0;
+	removeIfEmptyMask = newRemoveIfEmptyMask;
 	return TRUE;
 }

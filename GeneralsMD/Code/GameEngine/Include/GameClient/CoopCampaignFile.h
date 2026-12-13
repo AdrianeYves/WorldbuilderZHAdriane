@@ -36,6 +36,7 @@
 //     EnemyBuildSpeedPerExtraPlayer = 25
 //     OnHostLeave = Defeat
 //     ShareMoney = No
+//     RemoveCoopPlayer2IfEmpty = No    (also for 3 to 8. CoopPlayer1 is the host and never empty)
 //   End
 
 #pragma once
@@ -79,5 +80,9 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options);
 
 /// Reads the block "CoopMap" of a coopmap.ini.
 void parseMapDefinition(INI* ini);
+
+/// Field parser for a setting that each player has. Sets or clears the bit of the player in an Int. The
+/// user data is the number of the player, counted from 1. Accepts True and False as well as Yes and No.
+void parsePlayerFlag(INI* ini, void* instance, void* store, const void* userData);
 
 }

@@ -53,6 +53,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/CampaignManager.h"
+#include "GameClient/CoopCampaignFile.h"
 #include "GameNetwork/CoopOptions.h"
 
 #include "Common/INI.h"
@@ -86,6 +87,13 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "DebugMode",						INI::parseBool,						nullptr, offsetof( Campaign, m_isDebugMode ) },
 	{ "OnHostLeave",				INI::parseIndexList,			CoopOptions::OnHostLeaveNames, offsetof( Campaign, m_onHostLeave ) },
 	{ "ShareMoney",						INI::parseBool,						nullptr, offsetof( Campaign, m_shareMoney ) },
+	{ "RemoveCoopPlayer2IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)2, offsetof( Campaign, m_removeIfEmptyMask ) },
+	{ "RemoveCoopPlayer3IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)3, offsetof( Campaign, m_removeIfEmptyMask ) },
+	{ "RemoveCoopPlayer4IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)4, offsetof( Campaign, m_removeIfEmptyMask ) },
+	{ "RemoveCoopPlayer5IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)5, offsetof( Campaign, m_removeIfEmptyMask ) },
+	{ "RemoveCoopPlayer6IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)6, offsetof( Campaign, m_removeIfEmptyMask ) },
+	{ "RemoveCoopPlayer7IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)7, offsetof( Campaign, m_removeIfEmptyMask ) },
+	{ "RemoveCoopPlayer8IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)8, offsetof( Campaign, m_removeIfEmptyMask ) },
 
 	{ nullptr,										nullptr,													nullptr, 0 }
 
@@ -131,7 +139,8 @@ Campaign::Campaign():
 	m_enemyBuildSpeedPerExtraPlayer(25),
 	m_isDebugMode(FALSE),
 	m_onHostLeave(CoopOptions::ON_HOST_LEAVE_DEFEAT),
-	m_shareMoney(FALSE)
+	m_shareMoney(FALSE),
+	m_removeIfEmptyMask(0)
 {
 	m_missions.clear();
 	m_firstMission.clear();

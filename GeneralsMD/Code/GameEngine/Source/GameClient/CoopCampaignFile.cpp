@@ -41,6 +41,13 @@ static const FieldParse s_mapFieldParseTable[] =
 	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,				nullptr, offsetof(Campaign, m_enemyBuildSpeedPerExtraPlayer) },
 	{ "OnHostLeave",									INI::parseIndexList,	CoopOptions::OnHostLeaveNames, offsetof(Campaign, m_onHostLeave) },
 	{ "ShareMoney",											INI::parseBool,				nullptr, offsetof(Campaign, m_shareMoney) },
+	{ "RemoveCoopPlayer2IfEmpty",			parsePlayerFlag,	(void*)2, offsetof(Campaign, m_removeIfEmptyMask) },
+	{ "RemoveCoopPlayer3IfEmpty",			parsePlayerFlag,	(void*)3, offsetof(Campaign, m_removeIfEmptyMask) },
+	{ "RemoveCoopPlayer4IfEmpty",			parsePlayerFlag,	(void*)4, offsetof(Campaign, m_removeIfEmptyMask) },
+	{ "RemoveCoopPlayer5IfEmpty",			parsePlayerFlag,	(void*)5, offsetof(Campaign, m_removeIfEmptyMask) },
+	{ "RemoveCoopPlayer6IfEmpty",			parsePlayerFlag,	(void*)6, offsetof(Campaign, m_removeIfEmptyMask) },
+	{ "RemoveCoopPlayer7IfEmpty",			parsePlayerFlag,	(void*)7, offsetof(Campaign, m_removeIfEmptyMask) },
+	{ "RemoveCoopPlayer8IfEmpty",			parsePlayerFlag,	(void*)8, offsetof(Campaign, m_removeIfEmptyMask) },
 	{ nullptr,													nullptr,							nullptr, 0 }
 };
 
@@ -98,6 +105,19 @@ AsciiString getNextMap(const AsciiString& mapName)
 static Int clampPercent(Int percent)
 {
 	return clamp(0, percent, (Int)CoopOptions::MAX_PERCENT);
+}
+
+//-------------------------------------------------------------------------------------------------
+void parsePlayerFlag(INI* ini, void* /*instance*/, void* store, const void* userData)
+{
+	const char* token = ini->getNextToken();
+	const Int playerBit = 1 << ((Int)(intptr_t)userData - 1);
+	Int& mask = *(Int*)store;
+
+	if (stricmp(token, "true") == 0 || (stricmp(token, "false") != 0 && INI::scanBool(token)))
+		mask |= playerBit;
+	else
+		mask &= ~playerBit;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -159,6 +179,7 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options)
 			s_options.isDebugMode = campaign->m_isDebugMode;
 			s_options.onHostLeave = (CoopOptions::OnHostLeave)campaign->m_onHostLeave;
 			s_options.isMoneyShared = campaign->m_shareMoney;
+			s_options.removeIfEmptyMask = campaign->m_removeIfEmptyMask;
 			if (campaign->m_scaleEnemies)
 			{
 				s_options.enemyUnitsPercent = clampPercent(campaign->m_enemyUnitsPerExtraPlayer);

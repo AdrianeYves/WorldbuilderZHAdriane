@@ -56,6 +56,10 @@ void applyOptions(GameInfo& gameInfo);
 /// called after the players are created.
 void shareMoney(const GameInfo& gameInfo);
 
+/// FALSE if the objects that the map places for this player must not be created, because it is a
+/// CoopPlayerN side that nobody plays and the options of the game say that it gets nothing then.
+Bool shouldCreateMapObjects(Player* owner);
+
 /// Must be called when a player quits, surrenders or loses the connection. Their units, buildings and
 /// money always go to CoopPlayer1, who is the host. If the host leaves, everybody loses the mission,
 /// unless the options of the game say that the others continue. The next player then gets everything.

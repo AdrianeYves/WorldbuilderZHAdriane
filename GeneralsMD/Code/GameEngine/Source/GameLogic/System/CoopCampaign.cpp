@@ -186,6 +186,24 @@ void shareMoney(const GameInfo& gameInfo)
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool shouldCreateMapObjects(Player* owner)
+{
+	if (!TheGameInfo || !owner || !isActive())
+		return TRUE;
+
+	const Int mask = TheGameInfo->getCoopOptions().removeIfEmptyMask;
+	if (mask == 0 || owner->getMpStartIndex() >= 0)	// See markEmptySides.
+		return TRUE;
+
+	for (Int coopIndex = 1; coopIndex <= MAX_SLOTS; ++coopIndex)
+	{
+		if ((mask & (1 << (coopIndex - 1))) != 0 && owner == findCoopPlayer(coopIndex))
+			return FALSE;
+	}
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
 // The first player that can still give orders. This is the host, unless it is the host who leaves.
 static Player* findHeir(const Player& leavingPlayer)
 {
