@@ -24,11 +24,18 @@
 
 #include "Common/Dict.h"
 #include "Common/GlobalData.h"
+#include "Common/NameKeyGenerator.h"
+#include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "GameClient/CoopMapInfo.h"
+#include "GameClient/CoopPopup.h"
+#include "GameClient/GameText.h"
 #include "Common/WellKnownKeys.h"
 #include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopEnemyScaling.h"
+#include "GameLogic/CoopVote.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/Scripts.h"
 #include "GameLogic/SidesList.h"
 #include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/GameInfo.h"
@@ -140,6 +147,84 @@ void applyOptions(GameInfo& gameInfo)
 
 	CoopEnemyScaling::applyToMap(gameInfo);
 	CoopDebug::reset();
+}
+
+//-------------------------------------------------------------------------------------------------
+static Player* findCoopPlayer(Int coopIndex)
+{
+	AsciiString sideName;
+	makeSideName(coopIndex, sideName);
+	return ThePlayerList->findPlayerWithNameKey(NAMEKEY(sideName));
+}
+
+//-------------------------------------------------------------------------------------------------
+// The first player that can still give orders. This is the host, unless it is the host who leaves.
+static Player* findHeir(const Player& leavingPlayer)
+{
+	for (Int coopIndex = 1; coopIndex <= MAX_SLOTS; ++coopIndex)
+	{
+		Player* player = findCoopPlayer(coopIndex);
+		if (!player)
+			break;
+		if (player != &leavingPlayer && player->getPlayerType() == PLAYER_HUMAN
+			&& player->isPlayerActive() && player->getMpStartIndex() >= 0)
+			return player;
+	}
+	return nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+static void failMission()
+{
+	CoopVote::reset();	// A vote could pause the game or cover the defeat window.
+	ScriptAction* action = newInstance(ScriptAction)(ScriptAction::DEFEAT);
+	TheScriptEngine->friend_executeAction(action, nullptr);
+	deleteInstance(action);
+
+	// The regular time is too short to read why.
+	TheScriptEngine->setEndGameTimer(CoopPopup::DURATION_FRAMES);
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool onPlayerLeft(Player& player)
+{
+	if (!TheGameInfo || !isActive() || !KEYNAME(player.getPlayerNameKey()).startsWith("CoopPlayer"))
+		return FALSE;
+
+	// Players who surrender can quit later, which has no further effect.
+	if (!player.isPlayerActive())
+		return TRUE;
+
+	const Bool isHost = &player == findCoopPlayer(1);
+	const Bool isMissionFailed = isHost && TheGameInfo->getCoopOptions().onHostLeave == CoopOptions::ON_HOST_LEAVE_DEFEAT;
+	Player* heir = findHeir(player);
+	if (heir)
+		heir->transferAssetsFromThat(&player);
+	player.killPlayer();	// also destroys what does not transfer, such as beacons
+
+	// The players can leave without harm while the victory or defeat is already shown.
+	if (TheScriptEngine->isGameEnding())
+		return TRUE;
+
+	if (isMissionFailed)
+		failMission();
+
+	UnicodeString text = player.getPlayerDisplayName();
+	if (isMissionFailed)
+	{
+		text.concat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:CoopHostLeft", L" has left.\nThe mission has failed."));
+	}
+	else if (heir)
+	{
+		text.concat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:CoopPlayerLeft", L" has left.\nTheir forces now belong to "));
+		text.concat(heir->getPlayerDisplayName());
+	}
+	else
+	{
+		text.concat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:CoopLastPlayerLeft", L" has left."));
+	}
+	CoopPopup::show(text);
+	return TRUE;
 }
 
 }

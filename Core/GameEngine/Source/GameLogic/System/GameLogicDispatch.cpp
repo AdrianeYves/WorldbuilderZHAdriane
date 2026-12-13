@@ -66,6 +66,7 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/VictoryConditions.h"
 #if RTS_ZEROHOUR
+#include "GameLogic/CoopCampaign.h"
 #include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopVote.h"
 #endif
@@ -2290,6 +2291,11 @@ bool GameLogic::onSetBeaconText(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 bool GameLogic::onSelfDestruct(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
+
+#if RTS_ZEROHOUR
+	if (CoopCampaign::onPlayerLeft(*msgPlayer))
+		return true;
+#endif
 
 	if (msg->getArgument(0)->boolean)
 	{

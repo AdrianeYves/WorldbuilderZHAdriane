@@ -28,6 +28,7 @@
 #include "Common/AsciiString.h"
 
 class GameInfo;
+class Player;
 
 namespace CoopCampaign
 {
@@ -50,5 +51,11 @@ void markEmptySides(const GameInfo& gameInfo);
 
 /// Applies the coop options of the game to the loaded map. Must be called before the players are created.
 void applyOptions(GameInfo& gameInfo);
+
+/// Must be called when a player quits, surrenders or loses the connection. Their units, buildings and
+/// money always go to CoopPlayer1, who is the host. If the host leaves, everybody loses the mission,
+/// unless the options of the game say that the others continue. The next player then gets everything.
+/// Returns FALSE (and does nothing) if the player has no coop side, so the regular rules apply.
+Bool onPlayerLeft(Player& player);
 
 }

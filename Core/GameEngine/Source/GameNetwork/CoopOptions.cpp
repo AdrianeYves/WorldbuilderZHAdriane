@@ -22,6 +22,9 @@
 
 #include "GameNetwork/CoopOptions.h"
 
+const char* const CoopOptions::OnHostLeaveNames[] = { "Defeat", "Continue", nullptr };
+static_assert(ARRAY_SIZE(CoopOptions::OnHostLeaveNames) == CoopOptions::ON_HOST_LEAVE_COUNT + 1, "Incorrect array size");
+
 //-------------------------------------------------------------------------------------------------
 CoopOptions::CoopOptions()
 	: difficulty(DIFFICULTY_NORMAL)
@@ -30,6 +33,7 @@ CoopOptions::CoopOptions()
 	, enemyMoneyPercent(0)
 	, enemyBuildSpeedPercent(0)
 	, isDebugMode(FALSE)
+	, onHostLeave(ON_HOST_LEAVE_DEFEAT)
 {
 }
 
@@ -45,7 +49,9 @@ AsciiString CoopOptions::toString() const
 	AsciiString text;
 	text.format("%d,%d,%d,%d,%d", (Int)difficulty, isCashLocked ? 1 : 0,
 		enemyUnitsPercent, enemyMoneyPercent, enemyBuildSpeedPercent);
-	if (isDebugMode)
+	if (isDebugMode || onHostLeave != ON_HOST_LEAVE_DEFEAT)
+		text.concat(isDebugMode ? ",1" : ",0");
+	if (onHostLeave != ON_HOST_LEAVE_DEFEAT)
 		text.concat(",1");
 	return text;
 }
@@ -64,8 +70,9 @@ Bool CoopOptions::fromString(const char* text)
 	Int unitsPercent = 0;
 	Int moneyPercent = 0;
 	Int buildSpeedPercent = 0;
-	Int debugMode = 0;	// Is only there if it is on
-	if (sscanf(text, "%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode) < 5)
+	Int debugMode = 0;	// The last two are only there if they are not 0
+	Int hostLeave = 0;
+	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave) < 5)
 		return FALSE;
 	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
 		return FALSE;
@@ -78,5 +85,6 @@ Bool CoopOptions::fromString(const char* text)
 	enemyMoneyPercent = moneyPercent;
 	enemyBuildSpeedPercent = buildSpeedPercent;
 	isDebugMode = debugMode != 0;
+	onHostLeave = hostLeave != 0 ? ON_HOST_LEAVE_CONTINUE : ON_HOST_LEAVE_DEFEAT;
 	return TRUE;
 }

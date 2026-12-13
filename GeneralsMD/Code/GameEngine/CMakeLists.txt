@@ -141,6 +141,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/CoopDebugPanel.h
     Include/GameClient/CoopIntro.h
     Include/GameClient/CoopNextMission.h
+    Include/GameClient/CoopPopup.h
     Include/GameClient/CoopVoteDialog.h
 #    Include/GameClient/ChallengeGenerals.h
 #    Include/GameClient/ClientInstance.h
@@ -818,6 +819,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/CoopDebugPanel.cpp
     Source/GameClient/CoopIntro.cpp
     Source/GameClient/CoopNextMission.cpp
+    Source/GameClient/CoopPopup.cpp
     Source/GameClient/CoopVoteDialog.cpp
     Source/GameClient/System/CampaignManager.cpp
 #    "Source/GameClient/System/Debug Displayers/AudioDebugDisplay.cpp"

@@ -64,6 +64,7 @@
 #include "Common/GameSpyMiscPreferences.h"
 
 #include "GameClient/ControlBar.h"
+#include "GameClient/CoopPopup.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameText.h"
@@ -3836,6 +3837,7 @@ void GameLogic::update()
 	}
 
 	CoopDebug::update();
+	CoopPopup::update();
 
 	if (CoopVote::isPausingGame())
 	{

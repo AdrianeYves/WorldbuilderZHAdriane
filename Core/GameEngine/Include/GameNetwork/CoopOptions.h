@@ -49,4 +49,15 @@ struct CoopOptions
 	Int enemyBuildSpeedPercent;		///< faster production and construction
 
 	Bool isDebugMode;		///< The players get the debug panel with cheats
+
+	enum OnHostLeave
+	{
+		ON_HOST_LEAVE_DEFEAT,			///< Everybody loses the mission
+		ON_HOST_LEAVE_CONTINUE,		///< The others play on. The map must be made for it
+
+		ON_HOST_LEAVE_COUNT
+	};
+	static const char* const OnHostLeaveNames[];	///< Names for INI files
+
+	OnHostLeave onHostLeave;
 };

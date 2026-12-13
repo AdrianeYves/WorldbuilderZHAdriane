@@ -53,6 +53,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/CampaignManager.h"
+#include "GameNetwork/CoopOptions.h"
 
 #include "Common/INI.h"
 #include "Common/Xfer.h"
@@ -83,6 +84,7 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "EnemyMoneyPerExtraPlayer",				INI::parseInt,	nullptr, offsetof( Campaign, m_enemyMoneyPerExtraPlayer ) },
 	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,	nullptr, offsetof( Campaign, m_enemyBuildSpeedPerExtraPlayer ) },
 	{ "DebugMode",						INI::parseBool,						nullptr, offsetof( Campaign, m_isDebugMode ) },
+	{ "OnHostLeave",				INI::parseIndexList,			CoopOptions::OnHostLeaveNames, offsetof( Campaign, m_onHostLeave ) },
 
 	{ nullptr,										nullptr,													nullptr, 0 }
 
@@ -126,7 +128,8 @@ Campaign::Campaign():
 	m_enemyUnitsPerExtraPlayer(50),
 	m_enemyMoneyPerExtraPlayer(50),
 	m_enemyBuildSpeedPerExtraPlayer(25),
-	m_isDebugMode(FALSE)
+	m_isDebugMode(FALSE),
+	m_onHostLeave(CoopOptions::ON_HOST_LEAVE_DEFEAT)
 {
 	m_missions.clear();
 	m_firstMission.clear();

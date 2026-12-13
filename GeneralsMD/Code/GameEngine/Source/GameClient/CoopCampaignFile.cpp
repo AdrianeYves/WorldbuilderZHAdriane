@@ -103,6 +103,7 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options)
 			const Campaign* campaign = campaignManager.getCurrentCampaign();
 			s_options.isCashLocked = campaign->m_disableMoneySelector;
 			s_options.isDebugMode = campaign->m_isDebugMode;
+			s_options.onHostLeave = (CoopOptions::OnHostLeave)campaign->m_onHostLeave;
 			if (campaign->m_scaleEnemies)
 			{
 				s_options.enemyUnitsPercent = clampPercent(campaign->m_enemyUnitsPerExtraPlayer);

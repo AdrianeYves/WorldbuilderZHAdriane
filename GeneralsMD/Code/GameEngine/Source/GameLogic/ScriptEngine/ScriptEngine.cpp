@@ -48,6 +48,7 @@
 #include "GameClient/Shell.h"
 #include "GameClient/View.h"
 #include "GameClient/CampaignManager.h"
+#include "GameClient/CoopPopup.h"
 
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/CoopVote.h"
@@ -5309,6 +5310,7 @@ void ScriptEngine::reset()
 		TheScriptConditions->reset();
 	}
 	CoopVote::reset();
+	CoopPopup::close();
 	m_numCounters = 1;
 	m_numAttackInfo = 1;
 	m_numFlags = 1;
