@@ -116,6 +116,7 @@ public:
 	Int m_enemyBuildSpeedPerExtraPlayer;	///< in percent, only used if m_scaleEnemies is set
 	Bool m_isDebugMode;									///< coop campaigns: the players get the debug panel with cheats
 	Int m_onHostLeave;								///< coop campaigns: CoopOptions::OnHostLeave
+	Bool m_shareMoney;									///< coop campaigns: the players spend from one pool of money
 };
 
 class CampaignManager : public Snapshot

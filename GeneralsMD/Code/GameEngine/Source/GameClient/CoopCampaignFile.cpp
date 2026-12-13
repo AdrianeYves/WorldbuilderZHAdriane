@@ -40,6 +40,7 @@ static const FieldParse s_mapFieldParseTable[] =
 	{ "EnemyMoneyPerExtraPlayer",				INI::parseInt,				nullptr, offsetof(Campaign, m_enemyMoneyPerExtraPlayer) },
 	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,				nullptr, offsetof(Campaign, m_enemyBuildSpeedPerExtraPlayer) },
 	{ "OnHostLeave",									INI::parseIndexList,	CoopOptions::OnHostLeaveNames, offsetof(Campaign, m_onHostLeave) },
+	{ "ShareMoney",											INI::parseBool,				nullptr, offsetof(Campaign, m_shareMoney) },
 	{ nullptr,													nullptr,							nullptr, 0 }
 };
 
@@ -157,6 +158,7 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options)
 			s_options.isCashLocked = campaign->m_disableMoneySelector;
 			s_options.isDebugMode = campaign->m_isDebugMode;
 			s_options.onHostLeave = (CoopOptions::OnHostLeave)campaign->m_onHostLeave;
+			s_options.isMoneyShared = campaign->m_shareMoney;
 			if (campaign->m_scaleEnemies)
 			{
 				s_options.enemyUnitsPercent = clampPercent(campaign->m_enemyUnitsPerExtraPlayer);

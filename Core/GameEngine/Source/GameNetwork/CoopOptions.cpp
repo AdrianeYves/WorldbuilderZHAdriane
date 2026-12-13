@@ -34,6 +34,7 @@ CoopOptions::CoopOptions()
 	, enemyBuildSpeedPercent(0)
 	, isDebugMode(FALSE)
 	, onHostLeave(ON_HOST_LEAVE_DEFEAT)
+	, isMoneyShared(FALSE)
 {
 }
 
@@ -49,9 +50,11 @@ AsciiString CoopOptions::toString() const
 	AsciiString text;
 	text.format("%d,%d,%d,%d,%d", (Int)difficulty, isCashLocked ? 1 : 0,
 		enemyUnitsPercent, enemyMoneyPercent, enemyBuildSpeedPercent);
-	if (isDebugMode || onHostLeave != ON_HOST_LEAVE_DEFEAT)
+	if (isDebugMode || onHostLeave != ON_HOST_LEAVE_DEFEAT || isMoneyShared)
 		text.concat(isDebugMode ? ",1" : ",0");
-	if (onHostLeave != ON_HOST_LEAVE_DEFEAT)
+	if (onHostLeave != ON_HOST_LEAVE_DEFEAT || isMoneyShared)
+		text.concat(onHostLeave != ON_HOST_LEAVE_DEFEAT ? ",1" : ",0");
+	if (isMoneyShared)
 		text.concat(",1");
 	return text;
 }
@@ -70,9 +73,10 @@ Bool CoopOptions::fromString(const char* text)
 	Int unitsPercent = 0;
 	Int moneyPercent = 0;
 	Int buildSpeedPercent = 0;
-	Int debugMode = 0;	// The last two are only there if they are not 0
+	Int debugMode = 0;	// Zeros at the end are left out from here on
 	Int hostLeave = 0;
-	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave) < 5)
+	Int moneyShared = 0;
+	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared) < 5)
 		return FALSE;
 	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
 		return FALSE;
@@ -86,5 +90,6 @@ Bool CoopOptions::fromString(const char* text)
 	enemyBuildSpeedPercent = buildSpeedPercent;
 	isDebugMode = debugMode != 0;
 	onHostLeave = hostLeave != 0 ? ON_HOST_LEAVE_CONTINUE : ON_HOST_LEAVE_DEFEAT;
+	isMoneyShared = moneyShared != 0;
 	return TRUE;
 }

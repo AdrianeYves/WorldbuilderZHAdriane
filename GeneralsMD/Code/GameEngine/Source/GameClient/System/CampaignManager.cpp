@@ -85,6 +85,7 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,	nullptr, offsetof( Campaign, m_enemyBuildSpeedPerExtraPlayer ) },
 	{ "DebugMode",						INI::parseBool,						nullptr, offsetof( Campaign, m_isDebugMode ) },
 	{ "OnHostLeave",				INI::parseIndexList,			CoopOptions::OnHostLeaveNames, offsetof( Campaign, m_onHostLeave ) },
+	{ "ShareMoney",						INI::parseBool,						nullptr, offsetof( Campaign, m_shareMoney ) },
 
 	{ nullptr,										nullptr,													nullptr, 0 }
 
@@ -129,7 +130,8 @@ Campaign::Campaign():
 	m_enemyMoneyPerExtraPlayer(50),
 	m_enemyBuildSpeedPerExtraPlayer(25),
 	m_isDebugMode(FALSE),
-	m_onHostLeave(CoopOptions::ON_HOST_LEAVE_DEFEAT)
+	m_onHostLeave(CoopOptions::ON_HOST_LEAVE_DEFEAT),
+	m_shareMoney(FALSE)
 {
 	m_missions.clear();
 	m_firstMission.clear();

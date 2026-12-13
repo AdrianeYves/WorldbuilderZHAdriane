@@ -158,6 +158,34 @@ static Player* findCoopPlayer(Int coopIndex)
 }
 
 //-------------------------------------------------------------------------------------------------
+static Bool isHumanInGame(Player& player)
+{
+	return player.getPlayerType() == PLAYER_HUMAN && player.isPlayerActive() && player.getMpStartIndex() >= 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+void shareMoney(const GameInfo& gameInfo)
+{
+	if (!isActive() || !gameInfo.getCoopOptions().isMoneyShared)
+		return;
+
+	// Computer players keep their own money, so that they can not spend what the humans save.
+	Player* firstPlayer = nullptr;
+	for (Int coopIndex = 1; coopIndex <= MAX_SLOTS; ++coopIndex)
+	{
+		Player* player = findCoopPlayer(coopIndex);
+		if (!player)
+			break;
+		if (!isHumanInGame(*player))
+			continue;
+		if (firstPlayer)
+			player->getMoney()->joinPool(*firstPlayer->getMoney());
+		else
+			firstPlayer = player;
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 // The first player that can still give orders. This is the host, unless it is the host who leaves.
 static Player* findHeir(const Player& leavingPlayer)
 {
@@ -166,8 +194,7 @@ static Player* findHeir(const Player& leavingPlayer)
 		Player* player = findCoopPlayer(coopIndex);
 		if (!player)
 			break;
-		if (player != &leavingPlayer && player->getPlayerType() == PLAYER_HUMAN
-			&& player->isPlayerActive() && player->getMpStartIndex() >= 0)
+		if (player != &leavingPlayer && isHumanInGame(*player))
 			return player;
 	}
 	return nullptr;

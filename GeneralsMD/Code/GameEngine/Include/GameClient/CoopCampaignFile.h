@@ -35,6 +35,7 @@
 //     EnemyMoneyPerExtraPlayer = 50
 //     EnemyBuildSpeedPerExtraPlayer = 25
 //     OnHostLeave = Defeat
+//     ShareMoney = No
 //   End
 
 #pragma once

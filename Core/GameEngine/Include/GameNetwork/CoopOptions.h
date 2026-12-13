@@ -60,4 +60,6 @@ struct CoopOptions
 	static const char* const OnHostLeaveNames[];	///< Names for INI files
 
 	OnHostLeave onHostLeave;
+
+	Bool isMoneyShared;	///< The human players spend from one pool of money
 };
