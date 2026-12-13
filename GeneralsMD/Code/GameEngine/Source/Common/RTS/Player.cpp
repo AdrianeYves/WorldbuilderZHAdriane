@@ -2089,6 +2089,7 @@ void Player::killPlayer()
 
 	}
 
+	m_money.leavePool(); // the others keep shared money
 	m_money.withdraw(m_money.countMoney()); // force $$$ to 0 on death
 }
 

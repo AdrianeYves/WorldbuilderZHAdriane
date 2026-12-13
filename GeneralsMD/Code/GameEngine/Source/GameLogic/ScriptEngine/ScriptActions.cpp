@@ -4073,7 +4073,7 @@ void ScriptActions::doSetMoney(const AsciiString& playerName, Int money)
 	if (!m)
 		return;
 
-	m->withdraw(m->countMoney());
+	m->withdraw(m->countOwnMoney());
 	m->deposit(CoopEnemyScaling::scaleScriptCash(*player, money), FALSE, FALSE);
 }
 

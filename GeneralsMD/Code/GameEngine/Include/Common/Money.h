@@ -67,13 +67,28 @@ public:
 
 	void init()
 	{
+		m_nextInPool = nullptr;
 		setStartingCash(0);
 	}
 
+	/// Includes the money of everybody in the same pool.
 	UnsignedInt countMoney() const
 	{
-		return m_money;
+		UnsignedInt money = m_money;
+		for (const Money* other = m_nextInPool; other && other != this; other = other->m_nextInPool)
+			money += other->m_money;
+		return money;
 	}
+
+	/// Only the part of the pool that belongs to this player. Same as countMoney() if there is no pool.
+	UnsignedInt countOwnMoney() const { return m_money; }
+
+	/// Shares the money with the other one, and with everybody who is in its pool already. Must not be in a
+	/// pool yet. Everybody in a pool can spend all of its money. A withdrawal takes the own money first.
+	void joinPool(Money& other);
+
+	/// Stops sharing. The own money stays in the pool. Does nothing if there is no pool.
+	void leavePool();
 
 	/// returns the actual amount withdrawn, which may be less than you want. (sorry, can't go into debt...)
 	UnsignedInt withdraw(UnsignedInt amountToWithdraw, Bool playSound = TRUE);
@@ -105,6 +120,7 @@ protected:
 private:
 
 	UnsignedInt m_money;	///< amount of money
+	Money* m_nextInPool;	///< ring of everybody who shares the money, or null if it is not shared
 	Int m_playerIndex;	///< what is my player index?
 	UnsignedInt m_incomeBuckets[60];	///< circular buffer of 60 seconds for income tracking
 	UnsignedInt m_currentBucket;

@@ -62,8 +62,9 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 		return 0;
 #endif
 
-	if (amountToWithdraw > m_money)
-		amountToWithdraw = m_money;
+	const UnsignedInt availableMoney = countMoney();
+	if (amountToWithdraw > availableMoney)
+		amountToWithdraw = availableMoney;
 
 	if (amountToWithdraw == 0)
 		return amountToWithdraw;
@@ -73,9 +74,44 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 		triggerAudioEvent(TheAudio->getMiscAudio()->m_moneyWithdrawSound);
 	}
 
-	m_money -= amountToWithdraw;
+	const UnsignedInt ownAmount = min(amountToWithdraw, m_money);
+	m_money -= ownAmount;
+
+	UnsignedInt missingAmount = amountToWithdraw - ownAmount;
+	for (Money* other = m_nextInPool; missingAmount > 0 && other && other != this; other = other->m_nextInPool)
+	{
+		const UnsignedInt otherAmount = min(missingAmount, other->m_money);
+		other->m_money -= otherAmount;
+		missingAmount -= otherAmount;
+	}
 
 	return amountToWithdraw;
+}
+
+// ------------------------------------------------------------------------------------------------
+void Money::joinPool(Money& other)
+{
+	DEBUG_ASSERTCRASH(m_nextInPool == nullptr && &other != this, ("Money::joinPool - Already in a pool"));
+
+	m_nextInPool = other.m_nextInPool ? other.m_nextInPool : &other;
+	other.m_nextInPool = this;
+}
+
+// ------------------------------------------------------------------------------------------------
+void Money::leavePool()
+{
+	if (!m_nextInPool)
+		return;
+
+	Money* previous = m_nextInPool;
+	while (previous->m_nextInPool != this)
+		previous = previous->m_nextInPool;
+
+	previous->m_money += m_money;
+	m_money = 0;
+
+	previous->m_nextInPool = m_nextInPool != previous ? m_nextInPool : nullptr;
+	m_nextInPool = nullptr;
 }
 
 // ------------------------------------------------------------------------------------------------
