@@ -138,6 +138,7 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/AnimateWindowManager.h
     Include/GameClient/CampaignManager.h
     Include/GameClient/CoopCampaignFile.h
+    Include/GameClient/CoopDebugPanel.h
     Include/GameClient/CoopIntro.h
     Include/GameClient/CoopNextMission.h
 #    Include/GameClient/ChallengeGenerals.h
@@ -243,6 +244,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/ArmorSet.h
 #    Include/GameLogic/CaveSystem.h
     Include/GameLogic/CoopCampaign.h
+    Include/GameLogic/CoopDebug.h
     Include/GameLogic/CoopEnemyScaling.h
 #    Include/GameLogic/CrateSystem.h
 #    Include/GameLogic/Damage.h
@@ -811,6 +813,7 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/Statistics.cpp
 #    Source/GameClient/System/Anim2D.cpp
     Source/GameClient/CoopCampaignFile.cpp
+    Source/GameClient/CoopDebugPanel.cpp
     Source/GameClient/CoopIntro.cpp
     Source/GameClient/CoopNextMission.cpp
     Source/GameClient/System/CampaignManager.cpp
@@ -1082,6 +1085,7 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/System/CaveSystem.cpp
 #    Source/GameLogic/System/CrateSystem.cpp
     Source/GameLogic/System/CoopCampaign.cpp
+    Source/GameLogic/System/CoopDebug.cpp
     Source/GameLogic/System/CoopEnemyScaling.cpp
 #    Source/GameLogic/System/Damage.cpp
     Source/GameLogic/System/GameLogic.cpp

@@ -51,6 +51,7 @@
 
 #include "GameClient/Anim2D.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/CoopDebugPanel.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/Diplomacy.h"
 #include "GameClient/Eva.h"
@@ -3790,6 +3791,7 @@ void InGameUI::postWindowDraw()
 //-------------------------------------------------------------------------------------------------
 void InGameUI::postDraw()
 {
+	CoopDebugPanel::draw();
 
 	// render our display strings for the messages if on
 	if( m_messagesOn )

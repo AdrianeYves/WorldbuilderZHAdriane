@@ -82,6 +82,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/CoopCampaign.h"
+#include "GameLogic/CoopDebug.h"
 #include "GameClient/CoopIntro.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CaveSystem.h"
@@ -3832,6 +3833,8 @@ void GameLogic::update()
 	{
 		processCommandList( TheCommandList );
 	}
+
+	CoopDebug::update();
 
 #ifdef ALLOW_NONSLEEPY_UPDATES
 	{

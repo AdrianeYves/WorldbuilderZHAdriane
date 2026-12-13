@@ -82,6 +82,7 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "EnemyUnitsPerExtraPlayer",				INI::parseInt,	nullptr, offsetof( Campaign, m_enemyUnitsPerExtraPlayer ) },
 	{ "EnemyMoneyPerExtraPlayer",				INI::parseInt,	nullptr, offsetof( Campaign, m_enemyMoneyPerExtraPlayer ) },
 	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,	nullptr, offsetof( Campaign, m_enemyBuildSpeedPerExtraPlayer ) },
+	{ "DebugMode",						INI::parseBool,						nullptr, offsetof( Campaign, m_isDebugMode ) },
 
 	{ nullptr,										nullptr,													nullptr, 0 }
 
@@ -124,7 +125,8 @@ Campaign::Campaign():
 	m_scaleEnemies(FALSE),
 	m_enemyUnitsPerExtraPlayer(50),
 	m_enemyMoneyPerExtraPlayer(50),
-	m_enemyBuildSpeedPerExtraPlayer(25)
+	m_enemyBuildSpeedPerExtraPlayer(25),
+	m_isDebugMode(FALSE)
 {
 	m_missions.clear();
 	m_firstMission.clear();

@@ -49,6 +49,7 @@
 #include "GameClient/CampaignManager.h"
 #include "GameClient/ChallengeGenerals.h"
 #include "GameClient/CommandXlat.h"
+#include "GameClient/CoopDebugPanel.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Diplomacy.h"
 #include "GameClient/Display.h"
@@ -283,6 +284,7 @@ void GameClient::init()
 		//
 
 		// since we only allocate one of each, don't bother pooling 'em
+		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") CoopDebugPanelTranslator, 5 );
 		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") WindowTranslator,     10 );
 		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") MetaEventTranslator,	20 );
 		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") HotKeyTranslator,	25 );

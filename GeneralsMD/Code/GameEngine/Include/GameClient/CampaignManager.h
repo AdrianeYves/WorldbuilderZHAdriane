@@ -114,6 +114,7 @@ public:
 	Int m_enemyUnitsPerExtraPlayer;			///< in percent, only used if m_scaleEnemies is set
 	Int m_enemyMoneyPerExtraPlayer;			///< in percent, only used if m_scaleEnemies is set
 	Int m_enemyBuildSpeedPerExtraPlayer;	///< in percent, only used if m_scaleEnemies is set
+	Bool m_isDebugMode;									///< coop campaigns: the players get the debug panel with cheats
 };
 
 class CampaignManager : public Snapshot

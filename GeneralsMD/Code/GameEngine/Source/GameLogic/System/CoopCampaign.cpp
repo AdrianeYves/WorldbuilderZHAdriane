@@ -26,6 +26,7 @@
 #include "Common/GlobalData.h"
 #include "GameClient/CoopMapInfo.h"
 #include "Common/WellKnownKeys.h"
+#include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
@@ -138,6 +139,7 @@ void applyOptions(GameInfo& gameInfo)
 		gameInfo.setStartingCash(TheGlobalData->m_defaultStartingCash);
 
 	CoopEnemyScaling::applyToMap(gameInfo);
+	CoopDebug::reset();
 }
 
 }

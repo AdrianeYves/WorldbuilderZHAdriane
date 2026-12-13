@@ -65,6 +65,9 @@
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/VictoryConditions.h"
+#if RTS_ZEROHOUR
+#include "GameLogic/CoopDebug.h"
+#endif
 #include "GameLogic/Weapon.h"
 
 #include "GameClient/CommandXlat.h"
@@ -495,6 +498,13 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onEnableRetaliationMode(msg);
 			break;
 		}
+#if RTS_ZEROHOUR
+		case GameMessage::MSG_COOP_DEBUG_CHEAT:
+		{
+			CoopDebug::onCheatMessage(msgPlayer, msg);
+			break;
+		}
+#endif
 		case GameMessage::MSG_DO_WEAPON_AT_LOCATION:
 		{
 			onDoWeaponAtLocation(msg, currentlySelectedGroup);

@@ -29,6 +29,7 @@ CoopOptions::CoopOptions()
 	, enemyUnitsPercent(0)
 	, enemyMoneyPercent(0)
 	, enemyBuildSpeedPercent(0)
+	, isDebugMode(FALSE)
 {
 }
 
@@ -44,6 +45,8 @@ AsciiString CoopOptions::toString() const
 	AsciiString text;
 	text.format("%d,%d,%d,%d,%d", (Int)difficulty, isCashLocked ? 1 : 0,
 		enemyUnitsPercent, enemyMoneyPercent, enemyBuildSpeedPercent);
+	if (isDebugMode)
+		text.concat(",1");
 	return text;
 }
 
@@ -61,7 +64,8 @@ Bool CoopOptions::fromString(const char* text)
 	Int unitsPercent = 0;
 	Int moneyPercent = 0;
 	Int buildSpeedPercent = 0;
-	if (sscanf(text, "%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent) != 5)
+	Int debugMode = 0;	// Is only there if it is on
+	if (sscanf(text, "%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode) < 5)
 		return FALSE;
 	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
 		return FALSE;
@@ -73,5 +77,6 @@ Bool CoopOptions::fromString(const char* text)
 	enemyUnitsPercent = unitsPercent;
 	enemyMoneyPercent = moneyPercent;
 	enemyBuildSpeedPercent = buildSpeedPercent;
+	isDebugMode = debugMode != 0;
 	return TRUE;
 }
