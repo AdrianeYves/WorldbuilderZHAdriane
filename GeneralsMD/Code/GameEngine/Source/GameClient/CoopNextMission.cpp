@@ -74,9 +74,7 @@ Bool isAvailable()
 	if (s_nextMapName.empty())
 		return FALSE;
 
-	// Players that join a LAN game can receive the map from the host.
-	const Bool canReceiveMap = !TheLAN->AmIHost();
-	return canReceiveMap || isValidMap(s_nextMapName.c_str(), TRUE);
+	return isValidMap(s_nextMapName.c_str(), TRUE);
 }
 
 //-------------------------------------------------------------------------------------------------

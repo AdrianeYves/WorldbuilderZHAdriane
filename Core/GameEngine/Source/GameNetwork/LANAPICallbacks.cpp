@@ -43,6 +43,7 @@
 #include "GameClient/MapUtil.h"
 #include "GameClient/MessageBox.h"
 #include "GameLogic/GameLogic.h"
+#include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/networkutil.h"
@@ -170,6 +171,10 @@ void LANAPI::OnHasMap( UnsignedInt playerIP, Bool status )
 				mapDisplayName.format(L"%hs", m_currentGame->getMap().str());
 				willTransfer = WouldMapTransfer(m_currentGame->getMap());
 			}
+#if RTS_ZEROHOUR
+			if (!CoopLobby::isMapTransferAllowed(*m_currentGame))
+				willTransfer = FALSE;
+#endif
 			if (!status)
 			{
 				UnicodeString text;

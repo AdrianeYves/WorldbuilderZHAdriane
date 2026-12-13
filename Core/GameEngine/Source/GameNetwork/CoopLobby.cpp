@@ -202,6 +202,33 @@ void enforceSlots(GameInfo* game)
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool isMapTransferAllowed(const GameInfo& game)
+{
+	return CoopMapInfo::getNumSides(game.getMap()) == 0 && game.getCoopOptions().isDefault();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool isPlayerMissingMap(const GameInfo& game, UnicodeString& text)
+{
+	if (isMapTransferAllowed(game))
+		return FALSE;
+
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const GameSlot* slot = game.getConstSlot(i);
+		if (slot->isHuman() && !slot->hasMap())
+		{
+			// Must fit into a chat message.
+			text = slot->getName();
+			text.concat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:CoopPlayerNoMap",
+				L" needs the same map files as the host. Coop maps are not transferred."));
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
 static void disableCombo(GameWindow* combo)
 {
 	if (!combo)

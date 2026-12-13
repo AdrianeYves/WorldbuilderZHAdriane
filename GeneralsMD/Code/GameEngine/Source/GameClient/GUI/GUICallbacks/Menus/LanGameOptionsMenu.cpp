@@ -325,6 +325,13 @@ void StartPressed()
 			TheLAN->OnChat(L"SYSTEM", TheLAN->GetLocalIP(), text, LANAPI::LANCHAT_SYSTEM);
 	}
 
+	UnicodeString missingMapText;
+	if (CoopLobby::isPlayerMissingMap(*myGame, missingMapText))
+	{
+		TheLAN->RequestChat(missingMapText, LANAPIInterface::LANCHAT_SYSTEM);	// tells everybody
+		return;
+	}
+
 	// see if everyone's accepted and count the number of players in the game
 	UnicodeString mapDisplayName;
 	const MapMetaData *mapData = TheMapCache->findMap( myGame->getMap() );

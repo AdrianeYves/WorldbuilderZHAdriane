@@ -27,6 +27,7 @@
 #include "Common/crc.h"
 #include "Common/GameState.h"
 #include "Common/Registry.h"
+#include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/LANAPI.h"
 #include "GameNetwork/networkutil.h"
 #include "Common/GlobalData.h"
@@ -776,6 +777,10 @@ void LANAPI::RequestHasMap()
 			mapDisplayName.format(L"%hs", TheGameState->getMapLeafName(m_currentGame->getMap()).str());
 			willTransfer = WouldMapTransfer(m_currentGame->getMap());
 		}
+#if RTS_ZEROHOUR
+		if (!CoopLobby::isMapTransferAllowed(*m_currentGame))
+			willTransfer = FALSE;
+#endif
 		if (willTransfer)
 			text.format(TheGameText->fetch("GUI:LocalPlayerNoMapWillTransfer"), mapDisplayName.str());
 		else

@@ -386,6 +386,8 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 	{
 		willTransfer = WouldMapTransfer(myGame->getMap());
 	}
+	if (!CoopLobby::isMapTransferAllowed(*myGame))
+		willTransfer = FALSE;
 
 	if (myGame)
 	{
