@@ -351,7 +351,6 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 		else if( TheGameLogic->isInSkirmishGame())
 		{
 			initSkirmish();
-			initCoopNextMission();
 			TheTransitionHandler->setGroup("ScoreScreenShow");
 		}
 		else
@@ -581,7 +580,7 @@ WindowMsgHandledType ScoreScreenSystem( GameWindow *window, UnsignedInt msg,
 							startNextCampaignGame();
 						}
 					}
-					else if( screenType == SCORESCREEN_SKIRMISH || screenType == SCORESCREEN_LAN )
+					else if( screenType == SCORESCREEN_LAN )
 					{
 						// The button is only visible after winning a mission of a coop campaign.
 						ReplayWasPressed = FALSE;

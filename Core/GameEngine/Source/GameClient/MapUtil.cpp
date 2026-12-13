@@ -765,6 +765,7 @@ struct MapListBoxData
 		, mapToSelect()
 		, selectionIndex(0) // always select *something*
 		, isMultiplayer(false)
+		, showCoopMaps(true)
 	{
 	}
 
@@ -782,6 +783,7 @@ struct MapListBoxData
 	AsciiString mapToSelect;
 	Int selectionIndex;
 	Bool isMultiplayer;
+	Bool showCoopMaps;
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -900,6 +902,9 @@ static Bool addMapCollectionToMapListbox(
 		}
 		*/
 
+		if (!lbData.showCoopMaps && CoopMapInfo::isCoopMap(mapCacheIt->second))
+			continue;
+
 		const Bool ok = addMapToMapListbox(lbData, mapDir, mapCacheIt->first, mapCacheIt->second);
 
 		if (!ok)
@@ -912,7 +917,7 @@ static Bool addMapCollectionToMapListbox(
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
-Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
+Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect, Bool showCoopMaps )
 {
 	if(!TheMapCache)
 		return -1;
@@ -926,6 +931,7 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 	lbData.numColumns = GadgetListBoxGetNumColumns( listbox );
 	lbData.mapToSelect = mapToSelect;
 	lbData.isMultiplayer = isMultiplayer;
+	lbData.showCoopMaps = showCoopMaps;
 
 	if (lbData.numColumns > 1)
 	{
@@ -994,7 +1000,7 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
-Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
+Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect, Bool showCoopMaps )
 {
 	if(!TheMapCache)
 		return -1;
@@ -1005,7 +1011,7 @@ Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultipla
 	// reset the listbox content
 	GadgetListBoxReset( listbox );
 
-	return populateMapListboxNoReset( listbox, useSystemMaps, isMultiplayer, mapToSelect );
+	return populateMapListboxNoReset( listbox, useSystemMaps, isMultiplayer, mapToSelect, showCoopMaps );
 }
 
 
@@ -1035,7 +1041,7 @@ AsciiString getDefaultMap( Bool isMultiplayer )
 	MapCache::iterator it = TheMapCache->begin();
 	for (; it != TheMapCache->end(); ++it)
 	{
-		if (isMultiplayer == it->second.m_isMultiplayer)
+		if (isMultiplayer == it->second.m_isMultiplayer && !CoopMapInfo::isCoopMap(it->second))
 		{
 			return it->first;
 		}

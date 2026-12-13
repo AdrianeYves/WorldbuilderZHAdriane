@@ -58,6 +58,10 @@ void applyToMetaData(MapMetaData& md);
 /// Number of CoopPlayerN sides of a map in the map cache, or 0 if it is not a coop map.
 Int getNumSides(const AsciiString& mapName);
 
+/// Same as getNumSides() > 0, but only opens the map file if the cached data looks like a coop map. Use
+/// this to check many maps.
+Bool isCoopMap(const MapMetaData& md);
+
 /// Info about side CoopPlayer<sideIndex + 1>. Returns nullptr if the map has no such side.
 const SideInfo* getSide(const AsciiString& mapName, Int sideIndex);
 

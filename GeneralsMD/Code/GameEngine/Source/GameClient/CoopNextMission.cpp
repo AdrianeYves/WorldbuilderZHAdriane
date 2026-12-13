@@ -43,7 +43,6 @@ enum LanAction
 };
 
 static std::string s_nextMapName;
-static Bool s_isLanGame = FALSE;
 static LanAction s_lanAction = LAN_ACTION_NONE;
 static UnsignedInt s_hostIP = 0;
 
@@ -54,7 +53,7 @@ static void preselectNextMap()
 		return;
 
 	UserPreferences preferences;
-	preferences.load(s_isLanGame ? "Network.ini" : "Skirmish.ini");
+	preferences.load("Network.ini");
 	preferences["Map"] = AsciiStringToQuotedPrintable(s_nextMapName.c_str());
 	preferences.write();
 }
@@ -68,8 +67,7 @@ Bool isAvailable()
 	if (!TheCampaignManager->isVictorious())
 		return FALSE;
 
-	s_isLanGame = TheGameLogic->isInLanGame();
-	if (!s_isLanGame && !TheGameLogic->isInSkirmishGame())
+	if (!TheGameLogic->isInLanGame())
 		return FALSE;
 
 	s_nextMapName = CoopCampaignFile::getNextMap(TheGlobalData->m_mapName).str();
@@ -77,7 +75,7 @@ Bool isAvailable()
 		return FALSE;
 
 	// Players that join a LAN game can receive the map from the host.
-	const Bool canReceiveMap = s_isLanGame && !TheLAN->AmIHost();
+	const Bool canReceiveMap = !TheLAN->AmIHost();
 	return canReceiveMap || isValidMap(s_nextMapName.c_str(), TRUE);
 }
 
@@ -94,7 +92,7 @@ void start()
 {
 	preselectNextMap();
 
-	if (s_isLanGame && TheLAN && TheLAN->GetMyGame())
+	if (TheLAN && TheLAN->GetMyGame())
 	{
 		s_lanAction = TheLAN->AmIHost() ? LAN_ACTION_HOST : LAN_ACTION_JOIN;
 		s_hostIP = TheLAN->GetMyGame()->getIP(0);

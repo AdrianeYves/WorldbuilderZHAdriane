@@ -69,8 +69,8 @@ void applyToMetaData(MapMetaData& md)
 	md.m_numPlayers = s_numCoopSides;
 	md.m_isMultiplayer = TRUE;
 
-	// The map cache and the lobby expect one Player_N_Start per player slot. Coop maps do not need them
-	// in the map file, so fill in the missing ones to keep the cached data well defined.
+	// The map cache and the lobby expect one Player_N_Start per player slot. Coop maps do not use them, so
+	// all get the same position to keep the cached data well defined. See isCoopMap.
 	Coord3D defaultPos;
 	defaultPos.zero();
 	WaypointMap::const_iterator it = md.m_waypoints.find(TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition));
@@ -81,8 +81,7 @@ void applyToMetaData(MapMetaData& md)
 	{
 		AsciiString waypointName;
 		waypointName.format("Player_%d_Start", i);
-		if (md.m_waypoints.find(waypointName) == md.m_waypoints.end())
-			md.m_waypoints[waypointName] = defaultPos;
+		md.m_waypoints[waypointName] = defaultPos;
 	}
 }
 
@@ -192,6 +191,23 @@ Int getNumSides(const AsciiString& mapName)
 {
 	lookUpMap(mapName);
 	return s_lookupNumSides;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool isCoopMap(const MapMetaData& md)
+{
+	if (!md.m_isMultiplayer)
+		return FALSE;
+
+	// See applyToMetaData. Hardly any other map has two players starting at the very same position.
+	WaypointMap::const_iterator first = md.m_waypoints.find("Player_1_Start");
+	WaypointMap::const_iterator second = md.m_waypoints.find("Player_2_Start");
+	if (first == md.m_waypoints.end() || second == md.m_waypoints.end())
+		return FALSE;
+	if (first->second.x != second->second.x || first->second.y != second->second.y)
+		return FALSE;
+
+	return getNumSides(md.m_fileName) > 0;
 }
 
 //-------------------------------------------------------------------------------------------------

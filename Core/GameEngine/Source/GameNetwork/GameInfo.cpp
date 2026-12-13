@@ -1655,9 +1655,7 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
 #if RTS_GENERALS
 	const XferVersion currentVersion = 2;
 #else
-	// Only save games with coop options need version 5, so all others stay compatible.
-	const Bool isSavingWithoutCoopOptions = xfer->getXferMode() == XFER_SAVE && m_coopOptions.isDefault();
-	const XferVersion currentVersion = isSavingWithoutCoopOptions ? 4 : 5;
+	const XferVersion currentVersion = 4;
 #endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -1756,16 +1754,6 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
     m_startingCash = TheGlobalData->m_defaultStartingCash;
   }
 
-	if (version >= 5)
-	{
-		AsciiString coopOptions = m_coopOptions.toString();
-		xfer->xferAsciiString(&coopOptions);
-		m_coopOptions.fromString(coopOptions.str());
-	}
-	else if (xfer->getXferMode() == XFER_LOAD)
-	{
-		m_coopOptions = CoopOptions();
-	}
 }
 
 // ------------------------------------------------------------------------------------------------

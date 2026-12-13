@@ -19,7 +19,7 @@
 // CoopOptions.h
 // Options of a coop game that are no regular lobby options. The host owns them and sends them to the
 // other players as part of the game options, so everybody plays with the same values even if the
-// campaigncoop.ini files differ. Replays and save games store them as well.
+// campaigncoop.ini files differ. Replays store them as well.
 
 #pragma once
 
