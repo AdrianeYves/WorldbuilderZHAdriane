@@ -42,6 +42,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ClientInstance.h"
+#include "GameClient/CoopMapInfo.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/Shell.h"
@@ -737,7 +738,9 @@ void positionStartSpots( AsciiString mapName, GameWindow *buttonMapStartPosition
 
 		AsciiString waypointName;
 		Int i = 0;
-		for(; i < mmd.m_numPlayers && mmd.m_isMultiplayer; ++i )
+		// Coop maps have no start positions to choose from, so none are shown.
+		const Bool hasStartSpots = mmd.m_isMultiplayer && CoopMapInfo::getNumSides(mapName) == 0;
+		for(; i < mmd.m_numPlayers && hasStartSpots; ++i )
 		{
 			waypointName.format("Player_%d_Start", i+1); // start pos waypoints are 1-based
 			WaypointMap::iterator wmIt = mmd.m_waypoints.find(waypointName);
