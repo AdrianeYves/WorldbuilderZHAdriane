@@ -570,3 +570,11 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 == Open Map ==
 - Maps inside sub folders are now listed, like ChinaCoop\CHI01_Coop
 - Search also finds the folder name
+
+12/13/2026 -- Coop empty slot delay
+======================================================
+== Script Editor ==
+- Coop Scripts / Set Up Slots - the empty slot scripts are now evaluated every second instead of every frame
+    > Fixes the special power timers of the transferred units showing up at the start of the game
+    > Only a workaround, the actual bug is in the game
+    > Maps that already have the scripts are not changed

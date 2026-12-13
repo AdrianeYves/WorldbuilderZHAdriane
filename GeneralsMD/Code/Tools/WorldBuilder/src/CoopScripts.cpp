@@ -881,6 +881,9 @@ static Script *makeEmptySlotScript(Int coopIndex)
 	script->setComment("Start position 0 means that nobody plays this slot. Made by Coop Scripts / Set Up Slots.");
 	script->setOrCondition(group);
 	script->setAction(noMoney);
+	// A transfer on the first frame makes the game show the timers of the special powers of the units.
+	// Evaluating every second instead of every frame makes the script run a moment later.
+	script->setDelayEvalSeconds(1);
 	return script;
 }
 
