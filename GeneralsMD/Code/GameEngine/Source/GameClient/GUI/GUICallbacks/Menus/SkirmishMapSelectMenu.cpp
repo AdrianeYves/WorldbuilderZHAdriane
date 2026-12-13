@@ -303,12 +303,12 @@ void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 			TheMapCache->updateCache();
 		if (usesSystemMapDir)
 		{
-			populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap(), FALSE );
+			populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap(), COOP_MAP_FILTER_HIDE_COOP );
 		}
 		else
 		{
 			populateMapListbox( mapList, FALSE, FALSE, TheSkirmishGameInfo->getMap() );
-			populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap(), FALSE );
+			populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap(), COOP_MAP_FILTER_HIDE_COOP );
 		}
 		mapList->winSetTooltipFunc(mapListTooltipFunc);
 	}
@@ -504,7 +504,7 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 			{
 				if (TheMapCache)
 					TheMapCache->updateCache();
-				populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap(), FALSE );
+				populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap(), COOP_MAP_FILTER_HIDE_COOP );
 				//LANPreferences pref;
 				//pref["UseSystemMapDir"] = "yes";
 				//pref.write();
@@ -514,7 +514,7 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 				if (TheMapCache)
 					TheMapCache->updateCache();
 				populateMapListbox( mapList, FALSE, FALSE, TheSkirmishGameInfo->getMap() );
-				populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap(), FALSE );
+				populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap(), COOP_MAP_FILTER_HIDE_COOP );
 				//LANPreferences pref;
 				//pref["UseSystemMapDir"] = "no";
 				//pref.write();

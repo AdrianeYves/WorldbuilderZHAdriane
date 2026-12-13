@@ -38,10 +38,12 @@
 #include "GameClient/Gadget.h"
 #include "GameClient/Shell.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/CoopMapCategory.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetRadioButton.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameClient/MapUtil.h"
+#include "GameClient/CoopMapInfo.h"
 #include "GameNetwork/GUIUtil.h"
 
 
@@ -146,7 +148,11 @@ void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
 	GameWindow *radioButtonSystemMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonSystemMapsID );
 	GameWindow *radioButtonUserMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonUserMapsID );
 	winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
-	if (usesSystemMapDir)
+	CoopMapCategory::createButton( radioButtonSystemMaps, radioButtonUserMaps );
+	const Bool showsCoopMaps = !usesSystemMapDir && mmd && CoopMapInfo::isCoopMap( *mmd );
+	if (showsCoopMaps)
+		CoopMapCategory::selectButton( parent );
+	else if (usesSystemMapDir)
 		GadgetRadioSetSelection( radioButtonSystemMaps, FALSE );
 	else
 		GadgetRadioSetSelection( radioButtonUserMaps, FALSE );
@@ -169,7 +175,10 @@ void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
 	{
 		if (TheMapCache)
 			TheMapCache->updateCache();
-		populateMapListbox( mapList, usesSystemMapDir, TRUE, TheLAN->GetMyGame()->getMap() );
+		if (showsCoopMaps)
+			CoopMapCategory::populate( mapList, TheLAN->GetMyGame()->getMap() );
+		else
+			populateMapListbox( mapList, usesSystemMapDir, TRUE, TheLAN->GetMyGame()->getMap(), usesSystemMapDir ? COOP_MAP_FILTER_NONE : COOP_MAP_FILTER_HIDE_COOP );
 	}
 }
 
@@ -331,10 +340,16 @@ WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 			{
 				if (TheMapCache)
 					TheMapCache->updateCache();
-				populateMapListbox( mapList, FALSE, TRUE, TheLAN->GetMyGame()->getMap() );
+				populateMapListbox( mapList, FALSE, TRUE, TheLAN->GetMyGame()->getMap(), COOP_MAP_FILTER_HIDE_COOP );
 				LANPreferences pref;
 				pref["UseSystemMapDir"] = "no";
 				pref.write();
+			}
+			else if ( CoopMapCategory::isButton( control ) )
+			{
+				if (TheMapCache)
+					TheMapCache->updateCache();
+				CoopMapCategory::populate( mapList, TheLAN->GetMyGame()->getMap() );
 			}
 			else if ( controlID == buttonBack )
 			{

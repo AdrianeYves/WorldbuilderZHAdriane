@@ -140,6 +140,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/CoopCampaignFile.h
     Include/GameClient/CoopDebugPanel.h
     Include/GameClient/CoopIntro.h
+    Include/GameClient/CoopMapCategory.h
     Include/GameClient/CoopNextMission.h
     Include/GameClient/CoopPopup.h
     Include/GameClient/CoopVoteDialog.h
@@ -818,6 +819,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/CoopCampaignFile.cpp
     Source/GameClient/CoopDebugPanel.cpp
     Source/GameClient/CoopIntro.cpp
+    Source/GameClient/CoopMapCategory.cpp
     Source/GameClient/CoopNextMission.cpp
     Source/GameClient/CoopPopup.cpp
     Source/GameClient/CoopVoteDialog.cpp

@@ -138,8 +138,15 @@ extern TechAndSupplyImages TheSupplyAndTechImageLocations;
 // TheSuperHackers @refactor xezon 28/11/2025 Refactors the map list population implementation
 // by breaking it into smaller pieces to make it more maintainable.
 
-Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString, Bool showCoopMaps = TRUE );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
-Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString, Bool showCoopMaps = TRUE );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
+enum CoopMapFilter CPP_11(: Int)
+{
+	COOP_MAP_FILTER_NONE,				///< List all maps
+	COOP_MAP_FILTER_HIDE_COOP,	///< List all maps except the coop maps
+	COOP_MAP_FILTER_ONLY_COOP,	///< List the coop maps only
+};
+
+Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString, CoopMapFilter coopMapFilter = COOP_MAP_FILTER_NONE );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
+Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString, CoopMapFilter coopMapFilter = COOP_MAP_FILTER_NONE );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
 Bool isValidMap( AsciiString mapName, Bool isMultiplayer );						/// Validate a map
 Image *getMapPreviewImage( AsciiString mapName );
 AsciiString getDefaultMap( Bool isMultiplayer );											/// Find a valid map
