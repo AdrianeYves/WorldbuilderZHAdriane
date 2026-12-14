@@ -226,6 +226,25 @@ protected:
 	}
 };
 
+/*static*/ Bool PlayerListDlg::renamePlayerInMap(const AsciiString& from, const AsciiString& to)
+{
+	SidesList sides = *TheSidesList;
+	CWorldBuilderDoc* pDoc = CWorldBuilderDoc::GetActiveDoc();
+	if (pDoc == NULL || !renamePlayer(sides, from, to))
+		return false;
+
+	PlayerRename rename;
+	rename.m_from = from;
+	rename.m_to = to;
+	PlayerRenameVec renames;
+	renames.push_back(rename);
+	sides.validateSides();
+	PlayerListUndoable *pUndo = new PlayerListUndoable(sides, renames, pDoc);
+	pDoc->AddAndDoUndoable(pUndo);
+	REF_PTR_RELEASE(pUndo); // belongs to pDoc now.
+	return true;
+}
+
 // MapObject::countMapObjectsWithOwner(), but the map still has the names from before this dialog.
 static Int countObjectsOnTeam(const AsciiString& teamName, const PlayerRenameVec& renames)
 {

@@ -1341,12 +1341,15 @@ BEGIN
     COMBOBOX        IDC_COOP_COUNT,55,7,32,100,CBS_DROPDOWNLIST |
                     WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON      "&Set Up Slots",IDC_COOP_SETUP,92,6,56,14
-    LTEXT           "",IDC_COOP_SUMMARY,156,4,324,18
+    LTEXT           "",IDC_COOP_SUMMARY,156,4,324,34
+    LTEXT           "",IDC_COOP_NOUNITS,7,23,145,17
     CONTROL         "&Hide done",IDC_COOP_HIDEDONE,"Button",BS_AUTOCHECKBOX |
-                    WS_TABSTOP,500,8,53,10
+                    WS_TABSTOP,488,5,65,10
+    CONTROL         "Only &checked",IDC_COOP_CHECKEDLIST,"Button",
+                    BS_AUTOCHECKBOX | WS_TABSTOP,488,18,65,10
     CONTROL         "List1",IDC_COOP_LIST,"SysListView32",LVS_REPORT |
                     LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER |
-                    WS_TABSTOP,7,25,546,180
+                    WS_TABSTOP,7,41,546,164
     EDITTEXT        IDC_COOP_DETAILS,7,210,546,85,ES_MULTILINE |
                     ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_READONLY |
                     WS_VSCROLL | WS_HSCROLL
@@ -1354,12 +1357,27 @@ BEGIN
     COMBOBOX        IDC_COOP_GIVE,105,301,100,100,CBS_DROPDOWNLIST |
                     WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON      "&Apply",IDC_COOP_GIVE_APPLY,209,300,40,14
+    PUSHBUTTON      "Mar&k as Checked",IDC_COOP_CHECKED,421,300,72,14
     PUSHBUTTON      "&Edit Script...",IDC_COOP_EDIT,497,300,56,14
     PUSHBUTTON      "&Tick All",IDC_COOP_TICKALL,7,320,50,14
     PUSHBUTTON      "Tick &None",IDC_COOP_TICKNONE,61,320,50,14
     PUSHBUTTON      "&Wing It (ticked scripts)",IDC_COOP_WINGIT,115,320,90,14
     PUSHBUTTON      "&Undo Last Edit",IDC_COOP_UNDO,209,320,60,14
     PUSHBUTTON      "Close",IDOK,497,320,56,14
+END
+
+IDD_COOP_BASE_PLAYER DIALOG DISCARDABLE  0, 0, 320, 190
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Choose CoopPlayer1"
+FONT 8, "Tahoma"
+BEGIN
+    LTEXT           "The map has no CoopPlayer1 yet. Which player does the human play in the original mission? It is renamed to CoopPlayer1, together with everything that uses it, and the other coop players become copies of it.",
+                    IDC_STATIC,7,7,306,28
+    CONTROL         "List1",IDC_COOP_PLAYERS,"SysListView32",LVS_REPORT |
+                    LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER |
+                    WS_BORDER | WS_TABSTOP,7,38,306,124
+    DEFPUSHBUTTON   "OK",IDOK,209,169,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,263,169,50,14
 END
 
 IDD_ScriptTabWindow DIALOG DISCARDABLE  0, 0, 391, 255

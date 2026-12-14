@@ -163,6 +163,7 @@
 #define IDC_ROAD_SNAP_POINT_EDIT        255
 #define IDC_HINT_TEXT                   256
 #define IDD_COOP_SCRIPTS                261
+#define IDD_COOP_BASE_PLAYER            262
 #define IDC_HEIGHT_COMBO                1000
 #define IDC_CELL_WIDTH                  1001
 #define IDC_INITIAL_HEIGHT              1002
@@ -724,6 +725,10 @@
 #define IDC_COOP_GIVE                   1413
 #define IDC_COOP_GIVE_APPLY             1414
 #define IDC_COOP_HIDEDONE               1415
+#define IDC_COOP_CHECKED                1416
+#define IDC_COOP_CHECKEDLIST            1417
+#define IDC_COOP_PLAYERS                1418
+#define IDC_COOP_NOUNITS                1419
 #define ID_BRUSH_TOOL                   32771
 #define IDM_ShowGrid                    32772
 #define ID_FEATHERTOOL                  32791

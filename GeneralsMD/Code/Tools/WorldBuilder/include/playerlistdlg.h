@@ -50,6 +50,10 @@ public:
 	/// other players' allies & enemies, and the script parameters. Returns false if not possible.
 	static Bool renamePlayer(SidesList& sides, const AsciiString& from, const AsciiString& to);
 
+	/// Like Set Name and OK in this dialog: renames a player of the open map and the teams of its objects
+	/// as one undo step. An open script editor follows. Returns false if not possible.
+	static Bool renamePlayerInMap(const AsciiString& from, const AsciiString& to);
+
 // Dialog Data
 	//{{AFX_DATA(PlayerListDlg)
 	enum { IDD = IDD_PLAYERLIST };

@@ -578,3 +578,20 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
     > Fixes the special power timers of the transferred units showing up at the start of the game
     > Only a workaround, the actual bug is in the game
     > Maps that already have the scripts are not changed
+
+12/14/2026 -- Coop scripts review tools
+======================================================
+== Script Editor / Coop Scripts ==
+- Scripts that use <Local Player> are now listed on top, since they can cause a mismatch
+    > Wing It replaces it with the coop players
+- Set Up Slots now asks which player becomes CoopPlayer1 if the map has none yet
+    > Renames the player together with its objects, teams, scripts and alliances
+    > The rename is a separate undo in the main window
+- New Mark as Checked button - for items that were checked or fixed by hand
+    > Saved with the map, as a line in the comment of the script
+    > Most items have to be checked again if more coop players are added
+- New Only checked option - lists the items that are marked as checked
+- Hide done now also hides checked items, and is remembered
+- Separate scripts for each player with the same content now count as done
+    > Shows a warning if one of the coop players has no such script
+- New warning if a coop player has no buildings, units or teams with units yet

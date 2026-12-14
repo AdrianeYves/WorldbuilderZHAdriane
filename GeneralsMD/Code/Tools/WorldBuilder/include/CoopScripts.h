@@ -37,20 +37,23 @@ struct CoopFinding
 		CONDITIONS,		///< conditions that only test CoopPlayer1. can be winged.
 		COPY_ACTIONS,	///< actions that every coop player should get too. can be winged.
 		FREE_STUFF,		///< units or teams given to a coop player. the map maker has to choose who gets them.
-		CHECK_SELF		///< can't be edited automatically.
+		CHECK_SELF,		///< can't be edited automatically.
+		OWN_SCRIPTS,	///< the map maker made a separate script for each coop player.
+		LOCAL_PLAYERS	///< uses <Local Player>, which is a different player on each PC. can be winged.
 	};
 
 	Kind				m_kind;
 	Bool				m_done;					///< already covers all coop players
+	Bool				m_checked;			///< the map maker has marked it as checked by hand
 	Script *		m_script;
 	AsciiString m_location;			///< player and folder of the script
-	AsciiString m_subject;			///< FREE_STUFF only: the team or unit that is given away
-	Int					m_receiver;			///< FREE_STUFF only: 1-based coop player that gets it
+	AsciiString m_subject;			///< FREE_STUFF: the team or unit that is given away. OWN_SCRIPTS: the players without a script.
+	Int					m_receiver;			///< FREE_STUFF: 1-based coop player that gets it. LOCAL_PLAYERS: the player to use instead, 0 for all.
 	Bool				m_canCopyTeam;	///< FREE_STUFF only: every coop player can get an own copy
 	AsciiString m_details;			///< multi line description
 
-	CoopFinding() : m_kind(CHECK_SELF), m_done(false), m_script(NULL), m_receiver(0), m_canCopyTeam(false) {}
-	Bool canWing() const { return !m_done && (m_kind == CONDITIONS || m_kind == COPY_ACTIONS); }
+	CoopFinding() : m_kind(CHECK_SELF), m_done(false), m_checked(false), m_script(NULL), m_receiver(0), m_canCopyTeam(false) {}
+	Bool canWing() const { return !m_done && !m_checked && (m_kind == CONDITIONS || m_kind == COPY_ACTIONS || m_kind == LOCAL_PLAYERS); }
 };
 typedef std::vector<CoopFinding> CoopFindingVec;
 
@@ -76,9 +79,17 @@ namespace CoopScripts
 	/// The game tells them about an empty slot with start position 0, see CoopCampaign in the game code.
 	Int addEmptySlotScripts(SidesList& sides, Bool apply);
 
+	/// Does a coop player have anything to play with? That is a building or unit on the map, or a team that
+	/// has units in it. Returns the players that have nothing, like "CoopPlayer2, CoopPlayer3".
+	AsciiString findPlayersWithoutUnits(SidesList& sides);
+
 	void findScripts(SidesList& sides, CoopFindingVec& findings);
 
-	/// Edit the script of a CONDITIONS or COPY_ACTIONS finding to include all coop players.
+	/// Marks a finding as checked by hand, or removes the mark. The mark is a line in the comment of the
+	/// script, so it is saved with the map.
+	void setChecked(SidesList& sides, const CoopFinding& finding, Bool checked);
+
+	/// Edit the script of a CONDITIONS, COPY_ACTIONS or LOCAL_PLAYERS finding to include all coop players.
 	void wingIt(SidesList& sides, const CoopFinding& finding);
 
 	/// FREE_STUFF: let another coop player have it.
@@ -87,6 +98,28 @@ namespace CoopScripts
 	/// FREE_STUFF: give each other coop player an own copy of the reinforcement team.
 	void copyTeamForEach(SidesList& sides, const CoopFinding& finding);
 }
+
+/////////////////////////////////////////////////////////////////////////////
+// CoopBasePlayerDialog dialog. Asks which player of the mission becomes CoopPlayer1.
+
+class CoopBasePlayerDialog : public CDialog
+{
+public:
+	CoopBasePlayerDialog(SidesList& sides, CWnd* pParent = NULL);
+
+	enum { IDD = IDD_COOP_BASE_PLAYER };
+
+	AsciiString getPlayer() const { return m_player; }
+
+protected:
+	SidesList&	m_sides;
+	AsciiString	m_player;
+
+	virtual BOOL OnInitDialog();
+	virtual void OnOK();
+	afx_msg void OnDblclkList(NMHDR* pNMHDR, LRESULT* pResult);
+	DECLARE_MESSAGE_MAP()
+};
 
 /////////////////////////////////////////////////////////////////////////////
 // CoopScriptsDialog dialog. Works directly on the given sides, which are the working copy of the
@@ -114,6 +147,8 @@ protected:
 	void setUndo(SidesList *before);
 	Int getSelected();							///< index into m_findings, or -1
 	void setAllTicks(Bool tick);
+	Bool chooseBasePlayer();				///< makes a player of the mission CoopPlayer1. Returns false if cancelled.
+	Bool areSelectedChecked();			///< is everything that is selected and still open marked as checked?
 
 	virtual BOOL OnInitDialog();
 	virtual void OnOK();
@@ -125,6 +160,9 @@ protected:
 	afx_msg void OnEditScript();
 	afx_msg void OnGiveApply();
 	afx_msg void OnHideDone();
+	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
+	afx_msg void OnMarkChecked();
+	afx_msg void OnCheckedList();
 	afx_msg void OnItemChanged(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnItemChanging(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnDblclkList(NMHDR* pNMHDR, LRESULT* pResult);
