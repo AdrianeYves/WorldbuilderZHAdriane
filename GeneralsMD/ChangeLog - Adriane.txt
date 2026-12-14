@@ -552,3 +552,10 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 
 == Script Editor ==
 - An open script editor now follows the player rename
+
+12/14/2026 -- Look at duplicates
+======================================================
+== Duplicate / Overlapping Objects ==
+- The camera now moves smoothly to the first duplicate when the save warning shows up
+- Select Duplicates now also moves the camera, use it again to go to the next one
+    > Starts again from the first one if a duplicate was fixed

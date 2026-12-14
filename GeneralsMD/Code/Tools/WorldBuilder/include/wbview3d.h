@@ -283,6 +283,10 @@ private:
 	Real										m_actualHeightAboveGround;	// for camera tool display only
 	Vector3									m_cameraSource;							// for camera tool display only
 	Vector3									m_cameraTarget;							// for camera tool display only
+	Bool										m_gliding;									// see glideToCenter()
+	DWORD										m_glideStartTime;
+	Vector2									m_glideFrom;
+	Vector2									m_glideTo;
 	Real										m_cameraGroundZ;						// terrain height (world Z) under the camera center; for the minimap view-box projection
 	Real										m_cameraBorderWorld;					// border size * MAP_XY_FACTOR; subtracted to put frustum corners in border-relative (object) world
 	Int											m_time;
@@ -362,6 +366,7 @@ protected:
 	void killTheTimer();
 	void render();
 	void setupCamera();
+	void updateGlide();
 	void updateHysteresis(void);
 	void updateLights();
 	void updateScorches();
@@ -467,6 +472,9 @@ public:
 	// from another window's message handler (e.g. the Minimap dialog) without
 	// driving the D3D device from a foreign context.
 	void setCenterInViewDeferred(Real x, Real y);
+
+	/// Moves the camera smoothly to a point. Any other camera movement stops it.
+	void glideToCenter(Real x, Real y);
 
 	Bool getShowTerrain();
 	Bool getShowWireframe();

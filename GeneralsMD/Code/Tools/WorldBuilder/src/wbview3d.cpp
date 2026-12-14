@@ -134,6 +134,7 @@ class SkeletonSceneClass;
 #define MAX_LOADSTRING			100
 #define WINDOW_WIDTH				640
 #define WINDOW_HEIGHT				480
+#define GLIDE_TIME					500  /* milliseconds a camera glide takes */
 #define UPDATE_TIME					16  /* 10 frames a second */
 #define MOUSE_WHEEL_FACTOR	32
 
@@ -643,6 +644,10 @@ WbView3d::WbView3d() :
 	m_cameraAngle(0.0),
 	m_FXPitch(1.0f),
 	m_actualHeightAboveGround(0.0f),
+	m_gliding(false),
+	m_glideStartTime(0),
+	m_glideFrom(0.0f, 0.0f),
+	m_glideTo(0.0f, 0.0f),
 	m_cameraGroundZ(0.0f),
 	m_cameraBorderWorld(0.0f),
 	m_doPitch(false),
@@ -2433,6 +2438,7 @@ void WbView3d::updateHeightMapInView(WorldHeightMap *htMap, Bool partial, const 
 // ----------------------------------------------------------------------------
 void WbView3d::setCenterInView(Real x, Real y)
 {
+	m_gliding = false;
 	if (x != m_centerPt.X || y != m_centerPt.Y) {
 		m_centerPt.X = x;
 		m_centerPt.Y = y;
@@ -2444,8 +2450,38 @@ void WbView3d::setCenterInView(Real x, Real y)
 	}
 }
 
+void WbView3d::glideToCenter(Real x, Real y)
+{
+	m_glideFrom.Set(m_centerPt.X, m_centerPt.Y);
+	m_glideTo.Set(x, y);
+	m_glideStartTime = ::GetTickCount();
+	m_gliding = true;	// OnTimer does the movement
+}
+
+void WbView3d::updateGlide()
+{
+	if (!m_gliding)
+		return;
+
+	const DWORD elapsed = ::GetTickCount() - m_glideStartTime;
+	if (elapsed >= GLIDE_TIME)
+	{
+		setCenterInViewDeferred(m_glideTo.X, m_glideTo.Y);	// also ends the glide
+		WbDoc()->syncViewCenters(m_glideTo.X, m_glideTo.Y);
+		return;
+	}
+
+	// start and stop slowly.
+	const Real t = (Real)elapsed / GLIDE_TIME;
+	const Real eased = t * t * (3.0f - 2.0f * t);
+	setCenterInViewDeferred(m_glideFrom.X + (m_glideTo.X - m_glideFrom.X) * eased,
+		m_glideFrom.Y + (m_glideTo.Y - m_glideFrom.Y) * eased);
+	m_gliding = true;
+}
+
 void WbView3d::setCenterInViewDeferred(Real x, Real y)
 {
+	m_gliding = false;
 	if (x != m_centerPt.X || y != m_centerPt.Y) {
 		m_centerPt.X = x;
 		m_centerPt.Y = y;
@@ -4594,6 +4630,7 @@ void WbView3d::OnTimer(UINT nIDEvent)
 		startListenSounds();
 		inListenTick = false;
 	}
+	updateGlide();
 	Invalidate(false);
 }
 
@@ -4618,6 +4655,7 @@ void WbView3d::OnShowWindow(BOOL bShow, UINT nStatus)
 //=============================================================================
 void WbView3d::scrollInView(Real xScroll, Real yScroll, Bool end) 
 {
+	m_gliding = false;
 	m_centerPt.X += xScroll;
 	m_centerPt.Y += yScroll;
 	constrainCenterPt();
