@@ -595,3 +595,10 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - Separate scripts for each player with the same content now count as done
     > Shows a warning if one of the coop players has no such script
 - New warning if a coop player has no buildings, units or teams with units yet
+
+12/14/2026 -- Look at duplicates
+======================================================
+== Duplicate / Overlapping Objects ==
+- The camera now moves smoothly to the first duplicate when the save warning shows up
+- Select Duplicates now also moves the camera, use it again to go to the next one
+    > Starts again from the first one if a duplicate was fixed

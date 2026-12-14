@@ -821,7 +821,8 @@ void WbView::OnEditSelectdup()
 {
 	WorldHeightMapEdit *pMap = WbDoc()->GetHeightMap();
 	if (pMap==NULL) return;
-	pMap->selectDuplicates();
+	if (pMap->selectDuplicates())
+		WbDoc()->lookAtDuplicate(false);
 }
 void WbView::OnEditSelectsimilar() 
 {

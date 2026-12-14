@@ -1387,12 +1387,15 @@ BOOL CWorldBuilderDoc::DoSave(LPCTSTR lpszPathName, BOOL bReplace)
         Bool check = pMap->selectDuplicates();
         if (check)
         {
+            lookAtDuplicate(true);	// the camera moves while the message is open
             MessageBeep(MB_ICONWARNING);
 			int res = MessageBox(
 				AfxGetMainWnd()->GetSafeHwnd(),
 				"Duplicate / Overlapping objects were detected in the current map.\n"
 				"Are you sure you want to continue saving or fix this monsieur?\n\n"
-				"Click OK to save anyway, or Cancel to return and fix the issue.",
+				"Click OK to save anyway, or Cancel to return and fix the issue.\n\n"
+				"They are selected, and the camera moves to the first one.\n"
+				"Use Troubleshooting > Select Duplicates to go to the next one.",
 				"Duplicate / Overlapping Objects Detected",
 				MB_OKCANCEL | MB_ICONERROR | MB_TOPMOST
 			);
@@ -2146,6 +2149,34 @@ void CWorldBuilderDoc::syncViewCenters(Real x, Real y)
 	}
 }
 
+
+// Moves the camera to one of the objects that WorldHeightMapEdit::selectDuplicates() has just selected:
+// the first one, or the one after the last time.
+void CWorldBuilderDoc::lookAtDuplicate(Bool first)
+{
+	static Int next = 0;
+	static Int lastCount = 0;
+
+	std::vector<MapObject *> duplicates;
+	for (MapObject *pObj = MapObject::getFirstMapObject(); pObj; pObj = pObj->getNext())
+	{
+		// a road segment consists of two objects, one is enough.
+		if (pObj->isSelected() && !pObj->getFlag(FLAG_ROAD_POINT2))
+			duplicates.push_back(pObj);
+	}
+
+	// start again if some were fixed in the meantime, or if this is another map.
+	const Int count = duplicates.size();
+	if (first || count != lastCount || next >= count)
+		next = 0;
+	lastCount = count;
+	WbView3d *p3View = Get3DView();
+	if (count == 0 || p3View == NULL)
+		return;
+
+	const Coord3D *pos = duplicates[next++]->getLocation();
+	p3View->glideToCenter(pos->x / MAP_XY_FACTOR, pos->y / MAP_XY_FACTOR);
+}
 
 void CWorldBuilderDoc::updateAllViews()
 {

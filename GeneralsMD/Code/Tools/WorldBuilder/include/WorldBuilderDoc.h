@@ -155,6 +155,7 @@ public:
 	void getObjArrowPoint(MapObject *pObj, Coord3D *location);
 
 	void syncViewCenters(Real x, Real y);
+	void lookAtDuplicate(Bool first);	///< moves the camera to the first or next selected duplicate object
 
 	Bool needAutoSave(void) {return m_needAutosave;};
 
