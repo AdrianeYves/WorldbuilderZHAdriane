@@ -57,6 +57,23 @@
 #include "GameLogic/Module/CostModifierUpgrade.h"
 #include "GameLogic/Object.h"
 #include "Common/BitFlagsIO.h"
+#include "GameLogic/CoopCampaign.h"
+
+//-------------------------------------------------------------------------------------------------
+/** Adds or removes the cost change for the owner, and in coop campaigns maybe for the other players */
+//-------------------------------------------------------------------------------------------------
+static void changeCostChange( const Object *obj, Player *owner, const CostModifierUpgradeModuleData *data, Bool add )
+{
+	Player *players[MAX_PLAYER_COUNT];
+	const Int count = CoopCampaign::getTechBonusPlayers( obj, owner, players );
+	for( Int i = 0; i < count; ++i )
+	{
+		if( add )
+			players[i]->addKindOfProductionCostChange( data->m_kindOf, data->m_percentage );
+		else
+			players[i]->removeKindOfProductionCostChange( data->m_kindOf, data->m_percentage );
+	}
+}
 //-----------------------------------------------------------------------------
 // DEFINES ////////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
@@ -127,7 +144,7 @@ void CostModifierUpgrade::onDelete()
 	// remove the radar from the player
 	Player *player = getObject()->getControllingPlayer();
 	if( player )
-		player->removeKindOfProductionCostChange(getCostModifierUpgradeModuleData()->m_kindOf,getCostModifierUpgradeModuleData()->m_percentage );
+		changeCostChange( getObject(), player, getCostModifierUpgradeModuleData(), FALSE );
 
 	// this upgrade module is now "not upgraded"
 	setUpgradeExecuted(FALSE);
@@ -147,14 +164,14 @@ void CostModifierUpgrade::onCapture( Player *oldOwner, Player *newOwner )
 	if( oldOwner )
 	{
 
-		oldOwner->removeKindOfProductionCostChange(getCostModifierUpgradeModuleData()->m_kindOf,getCostModifierUpgradeModuleData()->m_percentage );
+		changeCostChange( getObject(), oldOwner, getCostModifierUpgradeModuleData(), FALSE );
 		setUpgradeExecuted(FALSE);
 
 	}
 	if( newOwner )
 	{
 
-		newOwner->addKindOfProductionCostChange(getCostModifierUpgradeModuleData()->m_kindOf,getCostModifierUpgradeModuleData()->m_percentage );
+		changeCostChange( getObject(), newOwner, getCostModifierUpgradeModuleData(), TRUE );
 		setUpgradeExecuted(TRUE);
 
 	}
@@ -168,7 +185,7 @@ void CostModifierUpgrade::upgradeImplementation()
 	Player *player = getObject()->getControllingPlayer();
 
 	// update the player with another TypeOfProductionCostChange
-	player->addKindOfProductionCostChange(getCostModifierUpgradeModuleData()->m_kindOf,getCostModifierUpgradeModuleData()->m_percentage );
+	changeCostChange( getObject(), player, getCostModifierUpgradeModuleData(), TRUE );
 
 }
 

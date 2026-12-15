@@ -87,6 +87,7 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "DebugMode",						INI::parseBool,						nullptr, offsetof( Campaign, m_isDebugMode ) },
 	{ "OnHostLeave",				INI::parseIndexList,			CoopOptions::OnHostLeaveNames, offsetof( Campaign, m_onHostLeave ) },
 	{ "ShareMoney",						INI::parseBool,						nullptr, offsetof( Campaign, m_shareMoney ) },
+	{ "ShareTechBonuses",			INI::parseBool,						nullptr, offsetof( Campaign, m_shareTechBonuses ) },
 	{ "RemoveCoopPlayer2IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)2, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer3IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)3, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer4IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)4, offsetof( Campaign, m_removeIfEmptyMask ) },
@@ -140,6 +141,7 @@ Campaign::Campaign():
 	m_isDebugMode(FALSE),
 	m_onHostLeave(CoopOptions::ON_HOST_LEAVE_DEFEAT),
 	m_shareMoney(FALSE),
+	m_shareTechBonuses(TRUE),
 	m_removeIfEmptyMask(0)
 {
 	m_missions.clear();

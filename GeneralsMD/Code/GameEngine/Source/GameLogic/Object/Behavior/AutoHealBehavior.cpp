@@ -40,6 +40,7 @@
 #include "GameClient/InGameUI.h"
 #include "GameLogic/Module/AutoHealBehavior.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/CoopCampaign.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -52,6 +53,7 @@ struct AutoHealPlayerScanHelper
 	KindOfMaskType m_kindOfToTest;
 	KindOfMaskType m_forbiddenKindOf;
 	Object *m_theHealer;
+	Player *m_player;	///< the player whose objects are scanned
 	ObjectPointerList *m_objectList;
 	Bool m_skipSelfForHealing;
 };
@@ -64,7 +66,7 @@ static void checkForAutoHeal( Object *testObj, void *userData )
 	if( testObj->isEffectivelyDead() )
 		return;
 
-	if( testObj->getControllingPlayer() != helper->m_theHealer->getControllingPlayer() )
+	if( testObj->getControllingPlayer() != helper->m_player )
 		return;
 
 	if( testObj->isOffMap() )
@@ -197,10 +199,18 @@ UpdateSleepTime AutoHealBehavior::update()
 			helper.m_forbiddenKindOf = d->m_forbiddenKindOf;
 			helper.m_objectList = &objectsToHeal;
 			helper.m_theHealer = getObject();
+			helper.m_player = owningPlayer;
 			helper.m_skipSelfForHealing = d->m_skipSelfForHealing;
 
 			// Smack all objects with this function, and we will end up with a list of Objects deserving of pulseHealObject
-			owningPlayer->iterateObjects( checkForAutoHeal, &helper );
+			// In coop campaigns the other players can share the bonus of tech buildings.
+			Player *players[MAX_PLAYER_COUNT];
+			const Int playerCount = CoopCampaign::getTechBonusPlayers( obj, owningPlayer, players );
+			for( Int playerIndex = 0; playerIndex < playerCount; ++playerIndex )
+			{
+				helper.m_player = players[playerIndex];
+				players[playerIndex]->iterateObjects( checkForAutoHeal, &helper );
+			}
 
 			for( ObjectPointerListIterator iter = objectsToHeal.begin(); iter != objectsToHeal.end(); ++iter )
 			{

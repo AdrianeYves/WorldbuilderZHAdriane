@@ -36,6 +36,7 @@
 //     EnemyBuildSpeedPerExtraPlayer = 25
 //     OnHostLeave = Defeat
 //     ShareMoney = No
+//     ShareTechBonuses = Yes
 //     RemoveCoopPlayer2IfEmpty = No    (also for 3 to 8. CoopPlayer1 is the host and never empty)
 //   End
 

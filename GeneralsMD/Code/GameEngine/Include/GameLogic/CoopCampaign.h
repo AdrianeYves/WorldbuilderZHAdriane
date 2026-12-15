@@ -28,6 +28,7 @@
 #include "Common/AsciiString.h"
 
 class GameInfo;
+class Object;
 class Player;
 
 namespace CoopCampaign
@@ -55,6 +56,15 @@ void applyOptions(GameInfo& gameInfo);
 /// Puts the money of all human coop players into one pool, if the options of the game say so. Must be
 /// called after the players are created.
 void shareMoney(const GameInfo& gameInfo);
+
+/// Remembers the human coop players that share the bonuses of tech buildings, if the options of the
+/// game say so. Must be called for every game after the players are created, also without a GameInfo.
+void shareTechBonuses(const GameInfo* gameInfo);
+
+/// The players that get the bonus of a tech building: its owner, plus the other human coop players if
+/// the owner is one of them and tech bonuses are shared. Other objects only give it to the owner. The
+/// array must hold MAX_PLAYER_COUNT players. Returns how many were put into it.
+Int getTechBonusPlayers(const Object* building, Player* owner, Player** players);
 
 /// FALSE if the objects that the map places for this player must not be created, because it is a
 /// CoopPlayerN side that nobody plays and the options of the game say that it gets nothing then.

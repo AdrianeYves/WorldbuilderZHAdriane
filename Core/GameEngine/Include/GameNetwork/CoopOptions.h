@@ -63,6 +63,8 @@ struct CoopOptions
 
 	Bool isMoneyShared;	///< The human players spend from one pool of money
 
+	Bool isTechShared;	///< The human players all get the bonuses of the tech buildings that one of them owns
+
 	/// Bit N-1 is set if the units and buildings that the map places for CoopPlayerN are removed when
 	/// nobody plays that side. If it is not set, the map scripts decide what happens with them.
 	Int removeIfEmptyMask;

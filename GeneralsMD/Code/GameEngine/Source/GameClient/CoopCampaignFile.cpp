@@ -41,6 +41,7 @@ static const FieldParse s_mapFieldParseTable[] =
 	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,				nullptr, offsetof(Campaign, m_enemyBuildSpeedPerExtraPlayer) },
 	{ "OnHostLeave",									INI::parseIndexList,	CoopOptions::OnHostLeaveNames, offsetof(Campaign, m_onHostLeave) },
 	{ "ShareMoney",											INI::parseBool,				nullptr, offsetof(Campaign, m_shareMoney) },
+	{ "ShareTechBonuses",								INI::parseBool,				nullptr, offsetof(Campaign, m_shareTechBonuses) },
 	{ "RemoveCoopPlayer2IfEmpty",			parsePlayerFlag,	(void*)2, offsetof(Campaign, m_removeIfEmptyMask) },
 	{ "RemoveCoopPlayer3IfEmpty",			parsePlayerFlag,	(void*)3, offsetof(Campaign, m_removeIfEmptyMask) },
 	{ "RemoveCoopPlayer4IfEmpty",			parsePlayerFlag,	(void*)4, offsetof(Campaign, m_removeIfEmptyMask) },
@@ -179,6 +180,7 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options)
 			s_options.isDebugMode = campaign->m_isDebugMode;
 			s_options.onHostLeave = (CoopOptions::OnHostLeave)campaign->m_onHostLeave;
 			s_options.isMoneyShared = campaign->m_shareMoney;
+			s_options.isTechShared = campaign->m_shareTechBonuses;
 			s_options.removeIfEmptyMask = campaign->m_removeIfEmptyMask;
 			if (campaign->m_scaleEnemies)
 			{

@@ -117,6 +117,7 @@ public:
 	Bool m_isDebugMode;									///< coop campaigns: the players get the debug panel with cheats
 	Int m_onHostLeave;								///< coop campaigns: CoopOptions::OnHostLeave
 	Bool m_shareMoney;									///< coop campaigns: the players spend from one pool of money
+	Bool m_shareTechBonuses;						///< coop campaigns: the players all get the bonuses of their tech buildings
 	Int m_removeIfEmptyMask;						///< coop campaigns: CoopOptions::removeIfEmptyMask
 };
 

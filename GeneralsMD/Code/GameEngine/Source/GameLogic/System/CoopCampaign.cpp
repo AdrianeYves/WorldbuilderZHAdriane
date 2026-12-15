@@ -34,6 +34,7 @@
 #include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/CoopVote.h"
+#include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/SidesList.h"
@@ -183,6 +184,57 @@ void shareMoney(const GameInfo& gameInfo)
 		else
 			firstPlayer = player;
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+// Taken once when the game starts and kept when players leave, so that a bonus is always taken away
+// from the same players that got it.
+static Player* s_techPlayers[MAX_PLAYER_COUNT];
+static Int s_numTechPlayers = 0;
+
+void shareTechBonuses(const GameInfo* gameInfo)
+{
+	s_numTechPlayers = 0;
+	if (!gameInfo || !isActive() || !gameInfo->getCoopOptions().isTechShared)
+		return;
+
+	// Computer players keep their own bonuses.
+	for (Int coopIndex = 1; coopIndex <= MAX_SLOTS && s_numTechPlayers < MAX_PLAYER_COUNT; ++coopIndex)
+	{
+		Player* player = findCoopPlayer(coopIndex);
+		if (!player)
+			break;
+		if (isHumanInGame(*player))
+			s_techPlayers[s_numTechPlayers++] = player;
+	}
+	if (s_numTechPlayers < 2)
+		s_numTechPlayers = 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+Int getTechBonusPlayers(const Object* building, Player* owner, Player** players)
+{
+	if (!owner)
+		return 0;
+
+	Bool isShared = FALSE;
+	if (building && building->isKindOf(KINDOF_TECH_BUILDING))
+	{
+		for (Int i = 0; i < s_numTechPlayers; ++i)
+		{
+			if (s_techPlayers[i] == owner)
+				isShared = TRUE;
+		}
+	}
+	if (!isShared)
+	{
+		players[0] = owner;
+		return 1;
+	}
+
+	for (Int i = 0; i < s_numTechPlayers; ++i)
+		players[i] = s_techPlayers[i];
+	return s_numTechPlayers;
 }
 
 //-------------------------------------------------------------------------------------------------
