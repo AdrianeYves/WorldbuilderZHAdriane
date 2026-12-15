@@ -21,12 +21,13 @@
 // is off unless the campaigncoop.ini of the map turns it on.
 //
 // Only what the map defines is scaled: the unit counts of teams, the starting cash and the build times
-// of sides. The AI itself is untouched. Units that are placed on the map or that scripts create one by
+// of sides, and the max health of their buildings. The AI itself is untouched. Units that are placed on the map or that scripts create one by
 // one are not part of a team definition and keep their number.
 
 #pragma once
 
 class GameInfo;
+class Object;
 class Player;
 
 namespace CoopEnemyScaling
@@ -37,5 +38,11 @@ void applyToMap(const GameInfo& gameInfo);
 
 /// Returns the cash that a player gets if a script sets their cash to the given amount.
 Int scaleScriptCash(const Player& player, Int cash);
+
+/// Returns the max health that the object gets instead of the given one. Only enemy buildings change.
+Real getBuildingMaxHealth(const Object* obj, Real maxHealth);
+
+/// Gives a new enemy building more max health, and keeps its share of health the same.
+void scaleBuildingHealth(Object* obj);
 
 }

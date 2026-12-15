@@ -27,6 +27,8 @@
 #include "Common/WellKnownKeys.h"
 #include "GameClient/CoopMapInfo.h"
 #include "GameLogic/CoopCampaign.h"
+#include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Object.h"
 #include "GameLogic/SidesList.h"
 #include "GameNetwork/GameInfo.h"
 
@@ -195,6 +197,33 @@ Int scaleScriptCash(const Player& player, Int cash)
 		return cash;
 
 	return scaleUp(cash, TheGameInfo->getCoopOptions().enemyMoneyPercent * getNumExtraPlayers(*TheGameInfo));
+}
+
+//-------------------------------------------------------------------------------------------------
+Real getBuildingMaxHealth(const Object* obj, Real maxHealth)
+{
+	if (!TheGameInfo || !obj || maxHealth <= 0.0f || TheGameInfo->getCoopOptions().enemyBuildingHealthPercent <= 0)
+		return maxHealth;
+	if (!obj->isKindOf(KINDOF_STRUCTURE) || !CoopCampaign::isActive())
+		return maxHealth;
+	const Player* owner = obj->getControllingPlayer();
+	if (!owner || !isEnemySide(KEYNAME(owner->getPlayerNameKey())))
+		return maxHealth;
+
+	const Int percent = TheGameInfo->getCoopOptions().enemyBuildingHealthPercent * getNumExtraPlayers(*TheGameInfo);
+	return maxHealth * INT_TO_REAL(100 + percent) / 100.0f;
+}
+
+//-------------------------------------------------------------------------------------------------
+void scaleBuildingHealth(Object* obj)
+{
+	BodyModuleInterface* body = obj ? obj->getBodyModule() : nullptr;
+	if (!body)
+		return;
+	const Real maxHealth = body->getMaxHealth();
+	const Real newMaxHealth = getBuildingMaxHealth(obj, maxHealth);
+	if (newMaxHealth != maxHealth)
+		body->setMaxHealth(newMaxHealth, PRESERVE_RATIO);
 }
 
 }

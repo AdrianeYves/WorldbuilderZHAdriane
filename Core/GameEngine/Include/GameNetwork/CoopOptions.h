@@ -47,6 +47,7 @@ struct CoopOptions
 	Int enemyUnitsPercent;				///< more units in every team
 	Int enemyMoneyPercent;				///< more starting cash
 	Int enemyBuildSpeedPercent;		///< faster production and construction
+	Int enemyBuildingHealthPercent;	///< more max health for buildings
 
 	Bool isDebugMode;		///< The players get the debug panel with cheats
 

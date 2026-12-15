@@ -34,6 +34,7 @@
 //     EnemyUnitsPerExtraPlayer = 50
 //     EnemyMoneyPerExtraPlayer = 50
 //     EnemyBuildSpeedPerExtraPlayer = 25
+//     EnemyBuildingHealthPerExtraPlayer = 0
 //     OnHostLeave = Defeat
 //     ShareMoney = No
 //     ShareTechBonuses = Yes

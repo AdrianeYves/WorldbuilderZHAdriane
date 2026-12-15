@@ -39,6 +39,7 @@ static const FieldParse s_mapFieldParseTable[] =
 	{ "EnemyUnitsPerExtraPlayer",				INI::parseInt,				nullptr, offsetof(Campaign, m_enemyUnitsPerExtraPlayer) },
 	{ "EnemyMoneyPerExtraPlayer",				INI::parseInt,				nullptr, offsetof(Campaign, m_enemyMoneyPerExtraPlayer) },
 	{ "EnemyBuildSpeedPerExtraPlayer",	INI::parseInt,				nullptr, offsetof(Campaign, m_enemyBuildSpeedPerExtraPlayer) },
+	{ "EnemyBuildingHealthPerExtraPlayer",	INI::parseInt,			nullptr, offsetof(Campaign, m_enemyBuildingHealthPerExtraPlayer) },
 	{ "OnHostLeave",									INI::parseIndexList,	CoopOptions::OnHostLeaveNames, offsetof(Campaign, m_onHostLeave) },
 	{ "ShareMoney",											INI::parseBool,				nullptr, offsetof(Campaign, m_shareMoney) },
 	{ "ShareTechBonuses",								INI::parseBool,				nullptr, offsetof(Campaign, m_shareTechBonuses) },
@@ -187,6 +188,7 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options)
 				s_options.enemyUnitsPercent = clampPercent(campaign->m_enemyUnitsPerExtraPlayer);
 				s_options.enemyMoneyPercent = clampPercent(campaign->m_enemyMoneyPerExtraPlayer);
 				s_options.enemyBuildSpeedPercent = clampPercent(campaign->m_enemyBuildSpeedPerExtraPlayer);
+				s_options.enemyBuildingHealthPercent = clampPercent(campaign->m_enemyBuildingHealthPerExtraPlayer);
 			}
 		}
 		if (!hasCampaign)

@@ -61,6 +61,7 @@
 #include "GameClient/InGameUI.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/FiringTracker.h"
@@ -3559,7 +3560,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
 	if (exists && valInt >= 0) {
 		BodyModuleInterface* body = getBodyModule();
 		if (body)	{
-			body->setMaxHealth(valInt);
+			body->setMaxHealth(CoopEnemyScaling::getBuildingMaxHealth(this, INT_TO_REAL(valInt)));
 		}
 	}
 

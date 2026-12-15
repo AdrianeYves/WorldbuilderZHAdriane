@@ -38,6 +38,7 @@ CoopOptions::CoopOptions()
 	, onHostLeave(ON_HOST_LEAVE_DEFEAT)
 	, isMoneyShared(FALSE)
 	, isTechShared(TRUE)
+	, enemyBuildingHealthPercent(0)
 	, removeIfEmptyMask(0)
 {
 }
@@ -56,7 +57,7 @@ AsciiString CoopOptions::toString() const
 		enemyUnitsPercent, enemyMoneyPercent, enemyBuildSpeedPercent);
 
 	// Zeros at the end are left out from here on. Options that are on by default are written inverted.
-	const Int optionalValues[] = { isDebugMode ? 1 : 0, (Int)onHostLeave, isMoneyShared ? 1 : 0, removeIfEmptyMask, isTechShared ? 0 : 1 };
+	const Int optionalValues[] = { isDebugMode ? 1 : 0, (Int)onHostLeave, isMoneyShared ? 1 : 0, removeIfEmptyMask, isTechShared ? 0 : 1, enemyBuildingHealthPercent };
 	Int count = ARRAY_SIZE(optionalValues);
 	while (count > 0 && optionalValues[count - 1] == 0)
 		--count;
@@ -88,11 +89,12 @@ Bool CoopOptions::fromString(const char* text)
 	Int moneyShared = 0;
 	Int newRemoveIfEmptyMask = 0;
 	Int techNotShared = 0;
-	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared, &newRemoveIfEmptyMask, &techNotShared) < 5)
+	Int buildingHealthPercent = 0;
+	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared, &newRemoveIfEmptyMask, &techNotShared, &buildingHealthPercent) < 5)
 		return FALSE;
 	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
 		return FALSE;
-	if (!isValidPercent(unitsPercent) || !isValidPercent(moneyPercent) || !isValidPercent(buildSpeedPercent))
+	if (!isValidPercent(unitsPercent) || !isValidPercent(moneyPercent) || !isValidPercent(buildSpeedPercent) || !isValidPercent(buildingHealthPercent))
 		return FALSE;
 	if (newRemoveIfEmptyMask < 0 || newRemoveIfEmptyMask >= (1 << MAX_SLOTS))
 		return FALSE;
@@ -106,6 +108,7 @@ Bool CoopOptions::fromString(const char* text)
 	onHostLeave = hostLeave != 0 ? ON_HOST_LEAVE_CONTINUE : ON_HOST_LEAVE_DEFEAT;
 	isMoneyShared = moneyShared != 0;
 	isTechShared = techNotShared == 0;
+	enemyBuildingHealthPercent = buildingHealthPercent;
 	removeIfEmptyMask = newRemoveIfEmptyMask;
 	return TRUE;
 }

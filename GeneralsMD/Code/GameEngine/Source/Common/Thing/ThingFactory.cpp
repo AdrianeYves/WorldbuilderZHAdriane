@@ -37,6 +37,7 @@
 #include "Common/MapObject.h"
 #include "Common/ModuleFactory.h"
 #include "Common/RandomValue.h"
+#include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "Common/Player.h"
@@ -346,6 +347,9 @@ Object *ThingFactory::newObject( const ThingTemplate *tmplate, Team *team, Objec
 	ThePartitionManager->registerObject( obj );
 
 	obj->initObject();
+
+	// Coop campaigns can give enemy buildings more health, so that more players need longer to destroy them.
+	CoopEnemyScaling::scaleBuildingHealth( obj );
 
 	return obj;
 
