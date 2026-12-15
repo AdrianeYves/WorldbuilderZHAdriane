@@ -62,6 +62,8 @@ typedef struct
 
 class WorldHeightMapEdit : public WorldHeightMap
 {
+	friend class TerrainCopyAccess;	// see TerrainCopy.cpp
+
 protected:
 	Bool m_warnTooManyTex;  ///< warning message flag.
 	Bool m_warnTooManyBlend;  ///< warning message flag.

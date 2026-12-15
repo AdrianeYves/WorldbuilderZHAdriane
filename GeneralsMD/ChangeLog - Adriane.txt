@@ -559,3 +559,22 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - The camera now moves smoothly to the first duplicate when the save warning shows up
 - Select Duplicates now also moves the camera, use it again to go to the next one
     > Starts again from the first one if a duplicate was fixed
+
+12/15/2026 -- Tile tool copy rework
+======================================================
+== Tile Tool / Copy Mode ==
+- Copied blends are now pasted properly at any spot, no need to hit Optimize Tiles anymore
+    > Also the 3-way blends and the custom blend edges
+- Rotated pastes now turn the blends as well
+- The Flip option now works - mirrors the paste left and right, before the rotation
+- Pasting into another map now adds the missing textures by itself
+    > Shows a message instead if they don't fit on the map
+- Blends around the paste that fade into a replaced texture are removed
+- Fixed a crash after pasting when a larger area was copied after a smaller one
+- The copy size can now go up to 300
+    > The preview gets coarser above 100, the paste itself is not
+- The preview now shows exactly where the paste lands, also for texture only pastes
+    > Larger areas to copy also show a preview
+- Height pastes now include the last row and column of points, so rotated heights line up with the textures
+- Shows a message if the map ran out of room for blends
+    > Unused blends are cleaned up first

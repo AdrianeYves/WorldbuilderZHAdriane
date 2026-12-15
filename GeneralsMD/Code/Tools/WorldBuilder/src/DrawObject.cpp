@@ -55,6 +55,7 @@
 #include "MeshMoldOptions.h"
 #include "WaterTool.h"
 #include "TileTool.h"
+#include "TerrainCopy.h"
 #include "BuildListTool.h"
 #include "LayersList.h"
 #include "Common/WellKnownKeys.h"
@@ -143,8 +144,11 @@ Coord3D DrawObject::m_dragWayStart;
 Coord3D DrawObject::m_dragWayEnd;
 
 Bool DrawObject::m_terrainPasteFeedback = false;
-Coord3D DrawObject::m_terrainPasteCenter;
+CPoint DrawObject::m_terrainPasteOrigin(0, 0);
+Int DrawObject::m_terrainPasteSize = 0;
+Bool DrawObject::m_terrainPasteUseCopiedHeights = false;
 Int DrawObject::m_terrainPasteFeedbackRotation = 0;
+Bool DrawObject::m_terrainPasteFeedbackFlip = false;
 
 static Int curHighlight = 0;
 static const Int NUM_HIGHLIGHT = 3;
@@ -3149,122 +3153,76 @@ void DrawObject::setFeedbackPos(Coord3D pos)
 	}
 }
 
+/** Draws the area of the copy modes as a grid. The index buffer only has room for about 100 x 100 quads
+(and can't be larger, it has a 16 bit size), so the grid skips points if the area is larger than that. */
 void DrawObject::updateTerrainPasteVB(void)
 {
-    TileTool::TerrainCopyBuffer &buf = TileTool::s_copyBuffer;
+	m_feedbackVertexCount = 0;
+	m_feedbackIndexCount = 0;
 
-    m_feedbackVertexCount = 0;
-    m_feedbackIndexCount = 0;
+	const Int size = m_terrainPasteSize;
+	if (size < 1) return;
+	if (m_terrainPasteUseCopiedHeights && TerrainCopy::getSize() != size) return;
 
-    DX8IndexBufferClass::WriteLockClass lockIdxBuffer(m_indexFeedback, D3DLOCK_DISCARD);
-    UnsignedShort *ib = lockIdxBuffer.Get_Index_Array();
-    UnsignedShort *curIb = ib;
+	CWorldBuilderDoc *pDoc = CWorldBuilderDoc::GetActiveDoc();
+	WorldHeightMapEdit *pMap = pDoc ? pDoc->GetHeightMap() : NULL;
+	if (pMap == NULL) return;
 
-    DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_vertexFeedback, D3DLOCK_DISCARD);
-    VertexFormatXYZDUV1 *vb = (VertexFormatXYZDUV1*)lockVtxBuffer.Get_Vertex_Array();
-    VertexFormatXYZDUV1 *curVb = vb;
+	const Int step = (size + TerrainCopy::MAX_PREVIEW_QUADS - 1) / TerrainCopy::MAX_PREVIEW_QUADS;
+	const Int quads = (size + step - 1) / step;
+	const Int points = quads + 1;
+	if (points*points > NUM_FEEDBACK_VERTEX || quads*quads*6 > NUM_FEEDBACK_INDEX) return;
 
-    int w = buf.width;
-    int h = buf.height;
-    if (w <= 0 || h <= 0) return;
+	DX8IndexBufferClass::WriteLockClass lockIdxBuffer(m_indexFeedback, D3DLOCK_DISCARD);
+	UnsignedShort *curIb = lockIdxBuffer.Get_Index_Array();
+	DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_vertexFeedback, D3DLOCK_DISCARD);
+	VertexFormatXYZDUV1 *curVb = (VertexFormatXYZDUV1*)lockVtxBuffer.Get_Vertex_Array();
+	if (!curIb || !curVb) return;
 
-    const int PAD_VERT = 9;   // match mesh code's small padding
-    const int PAD_IDX  = 12;  // some extra indices like mesh code
-    const int MAX_VERTS = NUM_FEEDBACK_VERTEX;
-    const int MAX_IDX   = NUM_FEEDBACK_INDEX;
-    const int MAX_16BIT = 65535;
+	const Int border = pMap->getBorderSize();
+	Int i, j;
+	for (j=0; j<points; j++) {
+		for (i=0; i<points; i++) {
+			// The last point is always the edge of the area.
+			Int x = min(i*step, size);
+			Int y = min(j*step, size);
+			Real z;
+			if (m_terrainPasteUseCopiedHeights) {
+				Int outX, outY;
+				z = TerrainCopy::getPreviewPoint(x, y, m_terrainPasteFeedbackRotation, m_terrainPasteFeedbackFlip, m_brushHeight, &outX, &outY) * MAP_HEIGHT_SCALE;
+				x = outX;
+				y = outY;
+			} else {
+				Int mapX = min(max(m_terrainPasteOrigin.x + x, 0), pMap->getXExtent()-1);
+				Int mapY = min(max(m_terrainPasteOrigin.y + y, 0), pMap->getYExtent()-1);
+				z = pMap->getHeight(mapX, mapY) * MAP_HEIGHT_SCALE + 0.5f;	// just above the terrain
+			}
+			curVb->x = (m_terrainPasteOrigin.x + x - border) * MAP_XY_FACTOR;
+			curVb->y = (m_terrainPasteOrigin.y + y - border) * MAP_XY_FACTOR;
+			curVb->z = z;
+			curVb->u1 = 0.0f;
+			curVb->v1 = 0.0f;
+			curVb->diffuse = 0x80FFFFFF;	// semi-transparent white
+			curVb++;
+			m_feedbackVertexCount++;
+		}
+	}
 
-    int expectedVerts = w * h;
-    int expectedIdx = (w - 1) * (h - 1) * 6;
-
-    // Defensive caps:
-    if (expectedVerts + PAD_VERT >= MAX_VERTS) {
-        DEBUG_LOG(("Paste preview too many vertices (%d) — skipping preview", expectedVerts));
-        return;
-    }
-    if (expectedIdx + PAD_IDX >= MAX_IDX) {
-        DEBUG_LOG(("Paste preview too many indices (%d) — skipping preview", expectedIdx));
-        return;
-    }
-    if (expectedVerts > MAX_16BIT) {
-        DEBUG_LOG(("Paste preview exceeds 16-bit index limit (%d verts) — skipping preview", expectedVerts));
-        return;
-    }
-
-    DWORD color = 0x80FFFFFF;  /* semi-transparent white */
-
-    /* Convert rotation to radians */
-    float angle = 0.0f;
-    switch (m_terrainPasteFeedbackRotation)
-    {
-        case 90:  angle = 3.1415926f * 0.5f; break;
-        case 180: angle = 3.1415926f; break;
-        case 270: angle = 3.1415926f * 1.5f; break;
-        default: angle = 0.0f; break;
-    }
-
-    float cosA = cosf(angle);
-    float sinA = sinf(angle);
-
-    /* Center offset for rotation pivot */
-    float cx = (float)(w - 1) * 0.5f;
-    float cy = (float)(h - 1) * 0.5f;
-
-    /* Fill vertex buffer with rotated positions */
-    for (int y = 0; y < h; ++y)
-    {
-        for (int x = 0; x < w; ++x)
-        {
-            /* Local coordinates centered at pivot */
-            float localX = (x - cx) * MAP_XY_FACTOR;
-            float localY = (y - cy) * MAP_XY_FACTOR;
-
-            /* Apply rotation */
-            float rotX = localX * cosA - localY * sinA;
-            float rotY = localX * sinA + localY * cosA;
-
-			/* Compute world position */
-			Coord3D tmp;
-			tmp.x = m_terrainPasteCenter.x + rotX;
-			tmp.y = m_terrainPasteCenter.y + rotY;
-			// tmp.z = (float)buf.heightData[y][x] * MAP_HEIGHT_SCALE;
-
-			float baseZ = (float)buf.heightData[y][x] * MAP_HEIGHT_SCALE;
-			tmp.z = baseZ + m_brushHeight;  
-
-			// Snap to grid if enabled
-			CWorldBuilderDoc *pDoc = CWorldBuilderDoc::GetActiveDoc();
-			WbView3d *pView = pDoc->Get3DView(); 
-			pView->snapPoint(&tmp);
-
-			curVb->x = tmp.x;
-			curVb->y = tmp.y;
-			curVb->z = tmp.z;
-
-            curVb->u1 = 0.0f;
-            curVb->v1 = 0.0f;
-            curVb->diffuse = color;
-
-            ++curVb;
-            ++m_feedbackVertexCount;
-        }
-    }
-
-    /* Build index buffer (unchanged) */
-    for (int b = 0; b < h - 1; ++b)
-    {
-        for (int x = 0; x < w - 1; ++x)
-        {
-            int idx = b * w + x;
-            *curIb++ = (UnsignedShort)idx;
-            *curIb++ = (UnsignedShort)(idx + 1);
-            *curIb++ = (UnsignedShort)(idx + w);
-            *curIb++ = (UnsignedShort)(idx + 1);
-            *curIb++ = (UnsignedShort)(idx + w + 1);
-            *curIb++ = (UnsignedShort)(idx + w);
-            m_feedbackIndexCount += 6;
-        }
-    }
+	for (j=0; j<quads; j++) {
+		for (i=0; i<quads; i++) {
+			Int ndx = j*points + i;
+			// A mirrored grid has its triangles the other way around, keep them facing up.
+			Int right = (m_terrainPasteUseCopiedHeights && m_terrainPasteFeedbackFlip) ? points : 1;
+			Int up = (right == 1) ? points : 1;
+			*curIb++ = ndx;
+			*curIb++ = ndx + right;
+			*curIb++ = ndx + up;
+			*curIb++ = ndx + right;
+			*curIb++ = ndx + points + 1;
+			*curIb++ = ndx + up;
+			m_feedbackIndexCount += 6;
+		}
+	}
 }
 
 void DrawObject::setRampFeedbackParms(const Coord3D *start, const Coord3D *end, Real rampWidth)

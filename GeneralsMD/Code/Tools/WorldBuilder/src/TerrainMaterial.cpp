@@ -28,6 +28,7 @@
 #include "WHeightMapEdit.h"
 #include "WorldBuilderDoc.h"
 #include "TileTool.h"				
+#include "TerrainCopy.h"
 #include "wbview3d.h"
 #include "Common/TerrainTypes.h"
 #include "W3DDevice/GameClient/TerrainTex.h"	  
@@ -53,6 +54,7 @@ Bool TerrainMaterial::m_onCopySelectMode(false);
 Bool TerrainMaterial::m_copyTerrainMode(false);
 Bool TerrainMaterial::m_copyTextureMode(false);
 Int TerrainMaterial::m_copyRotation(0);
+Bool TerrainMaterial::m_copyFlip(false);
 Bool TerrainMaterial::m_raiseOnly(false);
 
 Bool TerrainMaterial::m_patternPaintMode(false);
@@ -104,6 +106,7 @@ BEGIN_MESSAGE_MAP(TerrainMaterial, COptionsPanel)
 	ON_BN_CLICKED(IDC_TERRAIN_ROTATE2, OnRotate90)
 	ON_BN_CLICKED(IDC_TERRAIN_ROTATE3, OnRotate180)
 	ON_BN_CLICKED(IDC_TERRAIN_ROTATE4, OnRotate270)
+	ON_BN_CLICKED(IDC_COPY_MODE_FLIP, OnCopyFlip)
 
 	ON_BN_CLICKED(IDC_TOGGLE_MIRROR, OnToggleMirror)
 	ON_BN_CLICKED(IDC_TOGGLE_MIRRORX, OnToggleMirrorX)
@@ -144,6 +147,12 @@ void TerrainMaterial::setBgTexClass(Int texClass)
 
 /// Sets the setWidth value in the dialog.
 /** Update the value in the edit control and the slider. */
+/// The copy modes can use a larger area than the brush.
+Int TerrainMaterial::getMaxWidth(void)
+{
+	return (m_onCopySelectMode || m_onCopyApplyMode) ? TerrainCopy::MAX_SIZE : MAX_TILE_SIZE;
+}
+
 void TerrainMaterial::setWidth(Int width) 
 { 
 	CString buf;
@@ -261,6 +270,9 @@ void TerrainMaterial::setToolOptions(Bool singleCell, Bool floodfill)
 				pEdit->EnableWindow(!singleCell);
 
 				pEdit = m_staticThis->GetDlgItem(IDC_TERRAIN_ROTATE4);
+				pEdit->EnableWindow(!singleCell);
+
+				pEdit = m_staticThis->GetDlgItem(IDC_COPY_MODE_FLIP);
 				pEdit->EnableWindow(!singleCell);
 
 			}
@@ -636,6 +648,7 @@ BOOL TerrainMaterial::OnInitDialog()
 	m_copyTextureMode = false;
 	m_raiseOnly = false;
 	m_copyRotation = 0;
+	m_copyFlip = false;
 
 	CButton *button = (CButton *)GetDlgItem(IDC_PASSABLE_CHECK);
 	button->SetCheck(false);
@@ -673,6 +686,10 @@ BOOL TerrainMaterial::OnInitDialog()
 	button->EnableWindow(false);
 
 	button = (CButton *)GetDlgItem(IDC_TERRAIN_ROTATE4);
+	button->EnableWindow(false);
+
+	button = (CButton *)GetDlgItem(IDC_COPY_MODE_FLIP);
+	button->SetCheck(false);
 	button->EnableWindow(false);
 
 	m_widthPopup.SetupPopSliderButton(this, IDC_SIZE_POPUP, this);
@@ -887,7 +904,7 @@ void TerrainMaterial::GetPopSliderInfo(const long sliderID, long *pMin, long *pM
 
 		case IDC_SIZE_POPUP:
 			*pMin = MIN_TILE_SIZE;
-			*pMax = MAX_TILE_SIZE;
+			*pMax = getMaxWidth();
 			*pInitial = m_currentWidth;
 			*pLineSize = 1;
 			break;
@@ -1137,6 +1154,9 @@ void TerrainMaterial::copyMode()
 
 	button = (CButton *)GetDlgItem(IDC_TERRAIN_ROTATE4);
 	button->EnableWindow(isChecked);
+
+	button = (CButton *)GetDlgItem(IDC_COPY_MODE_FLIP);
+	button->EnableWindow(isChecked);
 }
 
 void TerrainMaterial::OnRaiseOnly() 
@@ -1234,6 +1254,12 @@ void TerrainMaterial::OnRotate180()
 void TerrainMaterial::OnRotate270() 
 {
 	m_copyRotation = 270;
+}
+
+void TerrainMaterial::OnCopyFlip() 
+{
+	CButton *button = (CButton *)GetDlgItem(IDC_COPY_MODE_FLIP);
+	m_copyFlip = (button->GetCheck() != 0);
 }
 
 

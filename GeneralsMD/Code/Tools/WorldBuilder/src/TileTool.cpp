@@ -27,6 +27,7 @@
 #include "CUndoable.h"
 #include "MainFrm.h"
 #include "WHeightMapEdit.h"
+#include "TerrainCopy.h"
 #include "WorldBuilderDoc.h"
 #include "WorldBuilderView.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
@@ -38,9 +39,7 @@
 //
 
 static Int s_paintDensity = 60; // percent, for scatter mode
-static BOOL g_warnedforcopy = false; 
-TileTool::TerrainCopyBuffer TileTool::s_copyBuffer;
-std::vector<TileTool::TileTextureData> TileTool::m_copiedTileTextures;
+static Int s_numLostBlends = 0; // blends of the last paste that did not fit, for the message in mouseUp
 
 /// Constructor
 TileTool::TileTool(void) :
@@ -69,235 +68,88 @@ void TileTool::deactivate()
 {
 	DrawObject::m_terrainPasteFeedback = false;
 }
-// struct TileTextureData {
-//     int xOffset;
-//     int yOffset;
-//     int textureClass;
-//     int blendTileNdx;
-//     int extraBlendTileNdx;
-// };
-// std::vector<TileTextureData> m_copiedTileTextures;
-
-void applyRotation(int rotation, int xOffset, int yOffset, int& outX, int& outY)
-{
-    switch (rotation)
-    {
-        case 0:
-            outX = xOffset;
-            outY = yOffset;
-            break;
-        case 90:
-            outX = -yOffset;
-            outY = xOffset;
-            break;
-        case 180:
-            outX = -xOffset;
-            outY = -yOffset;
-            break;
-        case 270:
-            outX = yOffset;
-            outY = -xOffset;
-            break;
-        default:
-            outX = xOffset;
-            outY = yOffset;
-            break;
-    }
-}
-
 void TileTool::clearCopiedTiles() {
-    m_copiedTileTextures.clear();
+	TerrainCopy::clear();
 }
 
-
-// Unused -- Adriane
-// uint8_t rotateBlend(uint8_t original, int rotationSteps) {
-// 	// Normalize to 0–3
-// 	rotationSteps = (rotationSteps % 4 + 4) % 4;
-
-// 	// Define the rotation array pointer
-// 	const uint8_t* rotationArray = NULL;
-
-// 	// Match blend tile to its rotation sequence
-// 	switch (original) {
-// 		case 0x01: { // SW
-// 			static const uint8_t seq[] = { 0x01, 0x06, 0x08, 0x09 }; // SW → NW → NE → SE
-// 			rotationArray = seq;
-// 			break;
-// 		}
-// 		case 0x02: // W
-// 		case 0x03: { // W duplicate
-// 			static const uint8_t seq[] = { 0x02, 0x05, 0x04, 0x08 };
-// 			rotationArray = seq;
-// 			break;
-// 		}
-// 		case 0x04: { // E
-// 			static const uint8_t seq[] = { 0x04, 0x06, 0x02, 0x09 };
-// 			rotationArray = seq;
-// 			break;
-// 		}
-// 		case 0x05:
-// 		case 0x07: { // S / S duplicate
-// 			static const uint8_t seq[] = { 0x05, 0x04, 0x06, 0x02 };
-// 			rotationArray = seq;
-// 			break;
-// 		}
-// 		case 0x06: { // NW
-// 			static const uint8_t seq[] = { 0x06, 0x01, 0x09, 0x04 };
-// 			rotationArray = seq;
-// 			break;
-// 		}
-// 		case 0x08: { // NE
-// 			static const uint8_t seq[] = { 0x08, 0x06, 0x01, 0x05 };
-// 			rotationArray = seq;
-// 			break;
-// 		}
-// 		case 0x09: { // SE
-// 			static const uint8_t seq[] = { 0x09, 0x08, 0x06, 0x01 };
-// 			rotationArray = seq;
-// 			break;
-// 		}
-// 		default:
-// 			return original; // fallback for 0x00, 0x10, etc.
-// 	}
-
-// 	return rotationArray[rotationSteps];
-// }
-
-TBlendTileInfo rotateBlendInfo(const TBlendTileInfo &info, int rotation)
+/// Shows where the copied area will land, or the area to copy if the normal brush feedback can't show it.
+Bool TileTool::updateCopyPreview(Coord3D cpt, CWorldBuilderDoc *pDoc)
 {
-    TBlendTileInfo out = info;
-    rotation = (rotation % 360 + 360) % 360;
+	DrawObject::m_terrainPasteFeedback = false;
 
-	// DEBUG_LOG((
-    //     "rotateBlendInfo(): BEFORE rotation=%d | blendNdx=%d | horiz=%d vert=%d RD=%d LD=%d inv=%d longDiag=%d custom=%d\n",
-    //     rotation,
-    //     info.blendNdx,
-    //     info.horiz,
-    //     info.vert,
-    //     info.rightDiagonal,
-    //     info.leftDiagonal,
-    //     info.inverted,
-    //     info.longDiagonal,
-    //     info.customBlendEdgeClass
-    // ));
+	Int size;
+	Bool useCopiedHeights = false;
+	if (TerrainMaterial::isCopyApplyMode()) {
+		if (TerrainCopy::isEmpty()) return false;
+		size = TerrainCopy::getSize();
+		useCopiedHeights = TerrainMaterial::isCopyTerrainMode();
+	} else if (TerrainMaterial::isCopySelectMode()) {
+		size = getWidth();
+		if (size <= TerrainCopy::MAX_PREVIEW_QUADS) return false;
+	} else {
+		return false;
+	}
 
-    if (rotation == 0)
-        return out;
+	CPoint ndx;
+	getCenterIndex(&cpt, size, &ndx, pDoc);
+	DrawObject::m_terrainPasteOrigin.x = TerrainCopy::getOrigin(ndx.x, size);
+	DrawObject::m_terrainPasteOrigin.y = TerrainCopy::getOrigin(ndx.y, size);
+	DrawObject::m_terrainPasteSize = size;
+	DrawObject::m_terrainPasteUseCopiedHeights = useCopiedHeights;
+	DrawObject::m_terrainPasteFeedbackRotation = TerrainMaterial::getCopyRotation();
+	DrawObject::m_terrainPasteFeedbackFlip = TerrainMaterial::isCopyFlip();
+	DrawObject::m_terrainPasteFeedback = true;
+	return true;
+}
 
-    switch (rotation)
-    {
+/// Pastes the copied area into m_htMapEditCopy. mouseUp makes it an undo step.
+void TileTool::pasteCopiedArea(Coord3D cpt, WbView* pView, CWorldBuilderDoc *pDoc)
+{
+	REF_PTR_RELEASE(m_htMapEditCopy);
+	s_numLostBlends = 0;
+	if (TerrainCopy::isEmpty()) {
+		::MessageBeep(MB_ICONQUESTION);
+		return;
+	}
 
-		
-		case 90:
-			// Rotation <<
-			std::swap(out.horiz, out.vert);
-			if (out.horiz)
-				out.inverted ^= 1;
+	WorldHeightMapEdit *pBefore = pDoc->GetHeightMap();
+	m_htMapEditCopy = pBefore->duplicate();
+	if (m_htMapEditCopy == NULL) return;
 
-			// Bool doSwap = false;
+	const Int size = TerrainCopy::getSize();
+	const Int rotation = TerrainMaterial::getCopyRotation();
+	const Bool flip = TerrainMaterial::isCopyFlip();
+	CPoint ndx;
+	getCenterIndex(&cpt, size, &ndx, pDoc);
+	const Int originX = TerrainCopy::getOrigin(ndx.x, size);
+	const Int originY = TerrainCopy::getOrigin(ndx.y, size);
 
-			// SW case: (RD=1, LD=0, INV=1) → keep as-is, just clear inversion
-			if (out.rightDiagonal && !out.leftDiagonal && out.inverted)
-			{
-				out.inverted = 0;
-				// do not swap diagonals
-			}
-			// NE case: (RD=0, LD=1, INV=0) → needs swap + invert
-			else if (!out.rightDiagonal && out.leftDiagonal && !out.inverted)
-			{
-				// std::swap(out.rightDiagonal, out.leftDiagonal);
-				out.inverted = 1;
-			}
-			else
-			{
-				// default diagonal rotation for all others
-				std::swap(out.rightDiagonal, out.leftDiagonal);
-			}
-
-			if (out.longDiagonal)
-				out.inverted ^= 0; // keep longDiagonal as-is
-			break;
-
-        case 180:
-            // pure 180° rotation — flip diagonals and inversion
-            std::swap(out.rightDiagonal, out.leftDiagonal);
-            out.inverted ^= 1;
-            break;
-
-        case 270: {
-			// Rotation >>
-			Bool doInvert = false;
-			Bool noSwap = false;
-
-			if(out.horiz && !out.vert && !out.inverted){
-				doInvert = true;
-			}
-
-			if(!out.horiz && !out.vert && !out.rightDiagonal && out.leftDiagonal && out.inverted){
-				noSwap = true;
-			}
-
-			if(!out.horiz && !out.vert && out.rightDiagonal && !out.leftDiagonal && !out.inverted){
-				noSwap = true;
-				doInvert = true;
-			}
-
-            std::swap(out.horiz, out.vert);
-			if (out.vert)
-				out.inverted = 0;
-
-		    // DEBUG_LOG((
-			// 	"horiz=%d vert=%d RD=%d LD=%d inv=%d longDiag=%d custom=%d\n",
-			// 	out.horiz,
-			// 	out.vert,
-			// 	out.rightDiagonal,
-			// 	out.leftDiagonal,
-			// 	out.inverted,
-			// 	out.longDiagonal,
-			// 	out.customBlendEdgeClass
-			// ));
-
-			// Needed for SE
-			// horiz=0 vert=0 RD=1 LD=0 inv=1
-
-			// condition
-			// horiz=0 vert=0 RD=1 LD=0 inv=0
-
-			// output 
-			// horiz=0 vert=0 RD=0 LD=1 inv=0
-
-			if(!noSwap){
-				std::swap(out.rightDiagonal, out.leftDiagonal);
-			} else {
-				out.inverted = 0;
-			}
-
-			if(doInvert){
-				out.inverted = 1;
-			}
-
-            // 270 is inverse of 90 — compensate inversion flip the same way
-            if (out.longDiagonal)
-                out.inverted ^= 0;
-            break;
+	Bool fullUpdate = false;
+	if (TerrainMaterial::isCopyTextureMode()) {
+		if (!TerrainCopy::prepareTextures(m_htMapEditCopy, &fullUpdate)) {
+			REF_PTR_RELEASE(m_htMapEditCopy);
+			// The tiles are shared between the copies of the map, so put them back in place.
+			pBefore->resetResources();
+			pBefore->getTerrainTexture();
+			IRegion2D all = {0,0,0,0};
+			pDoc->updateHeightMap(pBefore, false, all);
+			AfxMessageBox(_T("Cannot paste: the copied textures do not fit on this map together with the textures it already has."), MB_OK | MB_ICONWARNING);
+			return;
 		}
-    }
+		s_numLostBlends = TerrainCopy::pasteTextures(m_htMapEditCopy, pBefore, originX, originY, rotation, flip);
+	}
+	if (TerrainMaterial::isCopyTerrainMode()) {
+		TerrainCopy::pasteHeights(m_htMapEditCopy, originX, originY, rotation, flip, BigTileTool::getCurrentHeight(), TerrainMaterial::isRaiseOnly());
+	}
 
-	//     DEBUG_LOG((
-    //     "rotateBlendInfo(): AFTER rotation=%d | blendNdx=%d | horiz=%d vert=%d RD=%d LD=%d inv=%d longDiag=%d custom=%d\n",
-    //     rotation,
-    //     out.blendNdx,
-    //     out.horiz,
-    //     out.vert,
-    //     out.rightDiagonal,
-    //     out.leftDiagonal,
-    //     out.inverted,
-    //     out.longDiagonal,
-    //     out.customBlendEdgeClass
-    // ));
-	
-    return out;
+	// One more cell on each side, they share height points and blends with the area.
+	IRegion2D region;
+	region.lo.x = max(originX-1, 0);
+	region.lo.y = max(originY-1, 0);
+	region.hi.x = min(originX+size+1, m_htMapEditCopy->getXExtent());
+	region.hi.y = min(originY+size+1, m_htMapEditCopy->getYExtent());
+	pDoc->updateHeightMap(m_htMapEditCopy, !fullUpdate, region);
+	pView->UpdateWindow();
 }
 
 // ── Add this helper above all paint functions ──────────────────────────────
@@ -674,8 +526,6 @@ void TileTool::mouseDown(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldBu
     pView->viewToDocCoords(viewPt, &cpt);
     getCenterIndex(&cpt, width, &ndx, pDoc);
 
-	Int rotation = TerrainMaterial::getCopyRotation();
-
 	if (TerrainMaterial::isTogglePaintMode()) {
 		Int radius = getWidth();
 		Int texClass = TerrainMaterial::getFgTexClass();
@@ -787,224 +637,12 @@ void TileTool::mouseDown(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldBu
 
     // Check if we are in copy select mode (we'll copy the texture at the selected tile)
     if (TerrainMaterial::isCopySelectMode()) {
-		// DEBUG_LOG(("Selected...\n"));
-		// int halfWidth = getWidth() / 2;
-		m_copiedTileTextures.clear();
-
-		int width = getWidth();
-		int halfWidth = width / 2;
-		int startOffset = -halfWidth;
-		int endOffset = width % 2 == 0 ? halfWidth - 1 : halfWidth;  // adjust for even widths
-
-		for (int dy = startOffset; dy <= endOffset; ++dy) {
-			for (int dx = startOffset; dx <= endOffset; ++dx) {
-				int x = ndx.x + dx;
-				int y = ndx.y + dy;
-
-				// Ensure we're within bounds
-				if (x >= 0 && y >= 0 &&
-					x < pDoc->GetHeightMap()->getStoredWidth() &&
-					y < pDoc->GetHeightMap()->getStoredHeight()) {
-
-					//int tex = pDoc->GetHeightMap()->getTextureClass(x, y, true); // Get the texture class
-					int baseTex = pDoc->GetHeightMap()->getTextureClass(x, y, true);
-					int ndx = y * pDoc->GetHeightMap()->getStoredWidth() + x;
-
-					TileTextureData tile;
-					tile.xOffset = dx;
-					tile.yOffset = dy;
-					tile.textureClass = baseTex;
-					tile.blendTileNdx = pDoc->GetHeightMap()->m_blendTileNdxes[ndx];
-					tile.extraBlendTileNdx = pDoc->GetHeightMap()->m_extraBlendTileNdxes[ndx];
-
-					m_copiedTileTextures.push_back(tile);
-		// 			DEBUG_LOG(("Copied tile at (%d, %d) -> offset (%d, %d): Texture=%d, BlendNdx=%d, ExtraBlendNdx=%d\n",
-        //    x, y, dx, dy, baseTex, tile.blendTileNdx, tile.extraBlendTileNdx));
-				}
-			}
-		}
-
-		if (TerrainMaterial::isCopyTerrainMode()) {
-			// Copy both height and texture data in the selection area
-			int mapWidth = pDoc->GetHeightMap()->getStoredWidth();
-			int mapHeight = pDoc->GetHeightMap()->getStoredHeight();
-
-			int startX = ndx.x - halfWidth;
-			int startY = ndx.y - halfWidth;
-
-			// Clamp to valid map boundaries
-			if (startX < 0) startX = 0;
-			if (startY < 0) startY = 0;
-			if (startX + width > mapWidth) width = mapWidth - startX;
-			if (startY + width > mapHeight) width = mapHeight - startY;
-
-			copyTerrainArea(pDoc->GetHeightMap(), startX, startY, width);
-			// AfxMessageBox(_T("Terrain area copied successfully."), MB_OK | MB_ICONINFORMATION);
-		}
+		Int size = getWidth();
+		TerrainCopy::copy(pDoc->GetHeightMap(), TerrainCopy::getOrigin(ndx.x, size), TerrainCopy::getOrigin(ndx.y, size), size);
 	}
 	else if (TerrainMaterial::isCopyApplyMode()) {
-		if(TerrainMaterial::isCopyTextureMode()) {
-			bool allTexturesValid = true;
-
-			WorldHeightMapEdit* liveMap = pDoc->GetHeightMap();
-			int mapWidth = liveMap->getStoredWidth();
-			int mapHeight = liveMap->getStoredHeight();
-
-
-			// if (TerrainMaterial::isCopyTextureMode()) {
-			// 	int potentialNewTiles = (int)m_copiedTileTextures.size();
-			// 	if (liveMap->m_numBlendedTiles + potentialNewTiles > 2000) {
-			// 		AfxMessageBox(
-			// 			_T("Cannot paste: Too many blended tiles! Please reduce the size of your copied area."),
-			// 			MB_OK | MB_ICONWARNING
-			// 		);
-			// 		return; // abort paste safely
-			// 	}
-			// }
-
-			    // int currentBlends = liveMap->m_numBlendedTiles;
-				// int copiedTiles = (int)m_copiedTileTextures.size();
-				// int rotation = TerrainMaterial::getCopyRotation();
-				// int potentialNewBlends = (rotation == 0) ? 0 : copiedTiles;
-
-				// CString msg;
-				// msg.Format(
-				// 	_T("DEBUG: About to paste copied tiles\n")
-				// 	_T("Map size: %dx%d\n")
-				// 	_T("Current blended tiles: %d / MAX_BLENDS=%d\n")
-				// 	_T("Copied tiles: %d\n")
-				// 	_T("Rotation: %d\n")
-				// 	_T("Potential new blended tiles: %d\n")
-				// 	_T("Blended tiles after paste (estimate): %d"),
-				// 	mapWidth, mapHeight,
-				// 	currentBlends, MAX_BLENDS,
-				// 	copiedTiles,
-				// 	rotation,
-				// 	potentialNewBlends,
-				// 	currentBlends + potentialNewBlends
-				// );
-
-				// AfxMessageBox(msg, MB_OK | MB_ICONINFORMATION);
-
-
-			for (int ix = 0; ix < m_copiedTileTextures.size() && allTexturesValid; ++ix) {
-				const TileTextureData& tile = m_copiedTileTextures[ix];
-				bool textureFound = false;
-				
-				for (int y = 0; y < mapHeight && !textureFound; ++y) {
-					for (int x = 0; x < mapWidth && !textureFound; ++x) {
-						if (liveMap->getTextureClass(x, y, true) == tile.textureClass) {
-							textureFound = true;
-						}
-					}
-				}
-
-				if (!textureFound) {
-					allTexturesValid = false;
-				}
-			}
-
-			// If any texture class is missing, show an error and abort the operation
-			if (!allTexturesValid) {
-				// AfxMessageBox(_T("One or more of the copied texture classes are no longer on the map. Aborting the operation. Please Select a new set of tiles."), MB_OK | MB_ICONWARNING);
-				::MessageBeep(MB_ICONQUESTION);
-				int result = AfxMessageBox(
-				_T("One or more of the copied texture classes are no longer on the map. Do you wish to continue?\nYou will have to hit the Optimize Tile button to fix the visual bug."),
-					MB_YESNO | MB_ICONQUESTION
-				);
-
-				if (result == IDNO)
-				{
-					return;
-				}
-
-				// clearCopiedTiles();
-				// return;
-			}
-		}
-
-		REF_PTR_RELEASE(m_htMapEditCopy);
-		m_htMapEditCopy = pDoc->GetHeightMap()->duplicate();
-		WorldHeightMapEdit* workingMap = m_htMapEditCopy;
-		IRegion2D updateRegion = { INT_MAX, INT_MAX, 0, 0 };
-
-		if(TerrainMaterial::isCopyTextureMode()) {
-			int rotation = TerrainMaterial::getCopyRotation();
-
-			for (size_t i = 0; i < m_copiedTileTextures.size(); ++i) {
-				const TileTextureData& tile = m_copiedTileTextures[i];
-
-				int rotatedXOffset, rotatedYOffset;
-				applyRotation(rotation, tile.xOffset, tile.yOffset, rotatedXOffset, rotatedYOffset);
-
-				int tx = ndx.x + rotatedXOffset;
-				int ty = ndx.y + rotatedYOffset;
-
-				if (tx >= 0 && ty >= 0 &&
-					tx < workingMap->getStoredWidth() &&
-					ty < workingMap->getStoredHeight()) {
-
-					workingMap->setTextureClass(tx, ty, tile.textureClass);
-
-					if (tx < updateRegion.lo.x) updateRegion.lo.x = tx;
-					if (ty < updateRegion.lo.y) updateRegion.lo.y = ty;
-					if (tx + 1 > updateRegion.hi.x) updateRegion.hi.x = tx + 1;
-					if (ty + 1 > updateRegion.hi.y) updateRegion.hi.y = ty + 1;
-
-					int mapNdx = ty * workingMap->getStoredWidth() + tx;
-
-					// Adriane [Deathscythe] TODO: support rotation for all
-					if (rotation == 0) {
-						// Keep original tile orientation
-						workingMap->m_blendTileNdxes[mapNdx] = tile.blendTileNdx;
-						workingMap->m_extraBlendTileNdxes[mapNdx] = tile.extraBlendTileNdx;
-					} else if (!g_warnedforcopy){
-						AfxMessageBox(_T("Rotation for blend tiles is not fully supported yet. You may need to manually re-blend the textures for now."), MB_OK | MB_ICONWARNING);
-						g_warnedforcopy = true;
-					} 
-					
-					// else {
-					// 	// Apply rotated direction
-					// 	const TBlendTileInfo &orig = workingMap->m_blendedTiles[tile.blendTileNdx];
-					// 	TBlendTileInfo rotated = rotateBlendInfo(orig, rotation);
-
-					// 	int newBlendIndex = workingMap->m_numBlendedTiles++;
-					// 	workingMap->m_blendedTiles[newBlendIndex] = rotated;
-					// 	workingMap->m_blendTileNdxes[mapNdx] = newBlendIndex;
-
-					// 	// Copy extra blend as-is (or rotate similarly if needed)
-					// 	workingMap->m_extraBlendTileNdxes[mapNdx] = tile.extraBlendTileNdx;
-					// }
-				}
-			}
-		}
-
-		if (TerrainMaterial::isCopyTerrainMode()) {
-			int startX = ndx.x - (s_copyBuffer.width / 2);
-			int startY = ndx.y - (s_copyBuffer.height / 2);
-
-			// DEBUG_LOG(("currentHeight = %d", BigTileTool::getCurrentHeight()));
-
-			// Clamp to map bounds
-			if (startX < 0) startX = 0;
-			if (startY < 0) startY = 0;
-
-			applyTerrainArea(workingMap, startX, startY);
-
-			updateRegion.lo.x = min(updateRegion.lo.x, startX);
-			updateRegion.lo.y = min(updateRegion.lo.y, startY);
-			updateRegion.hi.x = max(updateRegion.hi.x, startX + s_copyBuffer.width);
-			updateRegion.hi.y = max(updateRegion.hi.y, startY + s_copyBuffer.height);
-			// AfxMessageBox(_T("Terrain area applied successfully."), MB_OK | MB_ICONINFORMATION);
-		}
-
-		pDoc->RefreshAndOptimizeHeightMap();
-		// workingMap->optimizeTiles(); // force to optimize tileset in the working copy
-		pDoc->updateHeightMap(workingMap, true, updateRegion);
-		// workingMap->optimizeTiles(); // force to optimize tileset in the working copy
-
-		pView->UpdateWindow();
-	} 
+		pasteCopiedArea(cpt, pView, pDoc);
+	}
 		else {
 
 		Bool shiftKey = (0x8000 & ::GetAsyncKeyState(VK_SHIFT)) != 0;
@@ -1047,6 +685,13 @@ void TileTool::mouseUp(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldBuil
 		pDoc->AddAndDoUndoable(pUndo);
 		REF_PTR_RELEASE(pUndo); // belongs to pDoc now.
 		REF_PTR_RELEASE(m_htMapEditCopy);
+
+		if (s_numLostBlends > 0) {
+			CString msg;
+			msg.Format(_T("The map has no room for more blends (limit: %d).\n%d blends were not pasted, those tiles have a hard edge."), NUM_BLEND_TILES, s_numLostBlends);
+			s_numLostBlends = 0;
+			AfxMessageBox(msg, MB_OK | MB_ICONWARNING);
+		}
 	}
 }
 
@@ -1069,24 +714,9 @@ void TileTool::mouseMoved(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldB
 		// DrawObject::m_togglePaintFeedback = false;
 	}
 
-	if (TerrainMaterial::isCopyApplyMode()) {
-		Coord3D cpt;
-		pView->viewToDocCoords(viewPt, &cpt);
-
-		TileTool::TerrainCopyBuffer &buf = TileTool::s_copyBuffer;
-
-		if (!buf.heightData.empty() && !buf.heightData[0].empty() && TerrainMaterial::isCopyTerrainMode()) {
-			DrawObject::m_terrainPasteFeedback = true;
-			DrawObject::m_terrainPasteFeedbackRotation = TerrainMaterial::getCopyRotation();
-			DrawObject::m_terrainPasteCenter = cpt;
-		} else {
-			DrawObject::m_terrainPasteFeedback = false;
-		}
-
+	if (updateCopyPreview(cpt, pDoc) || TerrainMaterial::isCopyApplyMode()) {
 		pView->Invalidate();
 		return;
-	} else {
-		DrawObject::m_terrainPasteFeedback = false;
 	}
 
 	pView->Invalidate();
@@ -1206,91 +836,6 @@ void TileTool::mouseMoved(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldB
 	pView->UpdateWindow();
 	m_prevViewPt = viewPt;
 }
-
-void TileTool::copyTerrainArea(WorldHeightMapEdit* pMap, Int startX, Int startY, Int size) {
-	s_copyBuffer.width = size;
-	s_copyBuffer.height = size;
-	s_copyBuffer.heightData.resize(size, std::vector<UnsignedByte>(size));
-	// s_copyBuffer.textureData.resize(size, std::vector<Int>(size));
-	// s_copyBuffer.hasTexture = true;
-
-	for (Int y = 0; y < size; ++y) {
-		for (Int x = 0; x < size; ++x) {
-			Int mapX = startX + x;
-			Int mapY = startY + y;
-			s_copyBuffer.heightData[y][x] = pMap->getHeight(mapX, mapY);
-			// s_copyBuffer.textureData[y][x] = pMap->getTextureClass(mapX, mapY);
-		}
-	}
-}
-
-void TileTool::applyTerrainArea(WorldHeightMapEdit* pMap, Int destX, Int destY)
-{
-	if (s_copyBuffer.width == 0 || s_copyBuffer.height == 0)
-		return;
-
-	Int rotation = TerrainMaterial::getCopyRotation();
-	Int baseHeight = BigTileTool::getCurrentHeight();
-	Bool raiseOnly = TerrainMaterial::isRaiseOnly();
-
-	for (Int y = 0; y < s_copyBuffer.height; ++y)
-	{
-		for (Int x = 0; x < s_copyBuffer.width; ++x)
-		{
-			Int rotatedX = x;
-			Int rotatedY = y;
-
-			// Apply rotation (clockwise)
-			switch (rotation)
-			{
-				case 90:
-					rotatedX = s_copyBuffer.height - 1 - y;
-					rotatedY = x;
-					break;
-				case 180:
-					rotatedX = s_copyBuffer.width - 1 - x;
-					rotatedY = s_copyBuffer.height - 1 - y;
-					break;
-				case 270:
-					rotatedX = y;
-					rotatedY = s_copyBuffer.width - 1 - x;
-					break;
-				default:
-					break;
-			}
-
-			Int mapX = destX + rotatedX;
-			Int mapY = destY + rotatedY;
-
-			// Safety bounds check
-			if (mapX < 0 || mapY < 0 ||
-				mapX >= pMap->getStoredWidth() ||
-				mapY >= pMap->getStoredHeight())
-				continue;
-
-			// Compute adjusted height
-			Int newHeight = s_copyBuffer.heightData[y][x] + baseHeight;
-			Int oldHeight = pMap->getHeight(mapX, mapY);
-
-			// Apply raise-only logic
-			if (!raiseOnly || newHeight > oldHeight)
-			{
-				// Clamp to valid range [0, 255]
-				if (newHeight < 0) newHeight = 0;
-				else if (newHeight > 255) newHeight = 255;
-
-				pMap->setHeight(mapX, mapY, newHeight);
-			}
-
-			// // Apply texture if included
-			// if (TerrainMaterial::isCopyTextureMode() && s_copyBuffer.hasTexture)
-			// {
-			// 	pMap->setTextureClass(mapX, mapY, s_copyBuffer.textureData[y][x]);
-			// }
-		}
-	}
-}
-
 
 /*************************************************************************
 **                             BigTileTool
