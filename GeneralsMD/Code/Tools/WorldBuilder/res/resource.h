@@ -709,6 +709,15 @@
 #define IDC_WAVE_BRUSH_SIZE             1399
 #define IDC_WAVE_BRUSH_SIZE_LABEL       1400
 #define IDC_WAVE_DELETE_ALL             1401
+#define IDD_CINEMATICS                  270
+#define IDC_CINE_FOLDER                 1430
+#define IDC_CINE_LIST                   1431
+#define IDC_CINE_DETAILS                1432
+#define IDC_CINE_PLAY                   1433
+#define IDC_CINE_PLAYSEL                1434
+#define IDC_CINE_STOP                   1435
+#define IDC_CINE_TIME                   1436
+#define IDC_CINE_INFO                   1437
 #define ID_BRUSH_TOOL                   32771
 #define IDM_ShowGrid                    32772
 #define ID_FEATHERTOOL                  32791
@@ -846,6 +855,7 @@
 #define ID_VIEW_SHOWMAPBOUNDARIES       33331
 #define ID_TOGGLE_PITCH_AND_ROTATE      33332
 #define ID_EDIT_CAMERAOPTIONS           33333
+#define ID_EDIT_CINEMATICS              33420
 #define ID_VIEWHOME                     33334
 #define ID_VIEW_SHOWSOFTWATER           33335
 #define ID_VALIDATION_GENERATEMAPREPORT 33337
