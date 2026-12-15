@@ -36,27 +36,6 @@ class TileTool : public Tool
 {
 protected:
 
-	// struct TerrainPreviewBuffer {
-	// 	int startX, startY;
-	// 	int width, height;
-	// 	std::vector<std::vector<float>> heightData;
-	// 	std::vector<std::vector<int>> textureData;
-	// 	bool visible;
-	// 	bool hasTexture;
-	// };
-
-	// static TerrainPreviewBuffer s_previewBuffer;
-
-	struct TileTextureData {
-		int xOffset;
-		int yOffset;
-		int textureClass;
-		int blendTileNdx;
-		int extraBlendTileNdx;
-	};
-
-	static std::vector<TileTextureData> m_copiedTileTextures;
-
 	WorldHeightMapEdit *m_htMapEditCopy; //< ref counted.
 	Int									m_textureClassToDraw;
 	CPoint							m_prevViewPt;
@@ -66,17 +45,6 @@ public:
 	~TileTool(void);
 
 public:
-	// struct TBlendTileInfo;   // forward declare the blend tile info struct
-	struct TerrainCopyBuffer {
-		std::vector<std::vector<UnsignedByte> > heightData;   // Note the space before '>' for VC6
-		// std::vector<std::vector<Int> > textureData;           // Same here
-		Int width;
-		Int height;
-		// Bool hasTexture;
-	};
-	
-	static TerrainCopyBuffer s_copyBuffer;
-
 	virtual void mouseDown(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldBuilderDoc *pDoc);
 	virtual void mouseUp(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldBuilderDoc *pDoc);
 	virtual void mouseMoved(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldBuilderDoc *pDoc);
@@ -84,12 +52,11 @@ public:
 	virtual void activate(); ///< Become the current tool.
 	virtual void deactivate();
 	virtual Int getWidth(void) {return 1;};
-	static void clearCopiedTiles(); ///< Called under open new document
-	
-	static void copyTerrainArea(WorldHeightMapEdit* pMap, Int startX, Int startY, Int size);
-	static void applyTerrainArea(WorldHeightMapEdit* pMap, Int destX, Int destY);
+	static void clearCopiedTiles(); ///< Forgets the copied area.
 
-	// ::TBlendTileInfo rotateBlendInfo(const ::TBlendTileInfo &info, int rotation);
+protected:
+	Bool updateCopyPreview(Coord3D cpt, CWorldBuilderDoc *pDoc); ///< Returns true if there is something to show.
+	void pasteCopiedArea(Coord3D cpt, WbView* pView, CWorldBuilderDoc *pDoc);
 };
 
 /*************************************************************************

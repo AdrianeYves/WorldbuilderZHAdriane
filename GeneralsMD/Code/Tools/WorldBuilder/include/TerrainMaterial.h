@@ -84,6 +84,7 @@ protected:
 	afx_msg void OnRotate90();
 	afx_msg void OnRotate180();
 	afx_msg void OnRotate270();
+	afx_msg void OnCopyFlip();
 	afx_msg void OnImportFavoritesFromMapFolder();
 
 	afx_msg void OnToggleMirror();
@@ -121,6 +122,7 @@ protected:
 	static Bool m_copyTerrainMode;
 	static Bool m_onCopySelectMode;
 	static Bool m_onCopyApplyMode;
+	static Bool m_copyFlip;	///< Mirror the pasted area left and right.
 	static Int m_copyRotation; 
 
 	static Bool m_patternPaintMode;
@@ -155,9 +157,11 @@ public:
 	static Bool isCopyTextureMode(void) {return m_copyTextureMode;}
 	static Bool isRaiseOnly(void) { return m_raiseOnly; }
 
+	static Int getMaxWidth(void);	///< Largest size for the size slider and the brush size keys.
 	static Bool isCopySelectMode(void) {return m_onCopySelectMode;}
 	static Bool isCopyApplyMode(void) {return m_onCopyApplyMode;}
 	static Int getCopyRotation(void) {return m_copyRotation;}
+	static Bool isCopyFlip(void) {return m_copyFlip;}
 
 	static Bool isTogglePaintMode(void) {return m_patternPaintMode;}
 	static Int getPaintMode(void) {return m_paintMode;}

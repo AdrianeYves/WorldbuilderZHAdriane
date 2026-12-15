@@ -579,8 +579,8 @@ static void adjustBrushKeyStep(Bool larger, Bool feather)
 			break;
 		case ID_BIG_TILE_TOOL:
 			if (!feather) {
-				// 2..100 mirrors TerrainMaterial's (protected) MIN_TILE_SIZE/MAX_TILE_SIZE.
-				Int width = clampBrushVal(BigTileTool::getCurrentWidth() + delta, 2, 100);
+				// 2 mirrors TerrainMaterial's (protected) MIN_TILE_SIZE.
+				Int width = clampBrushVal(BigTileTool::getCurrentWidth() + delta, 2, TerrainMaterial::getMaxWidth());
 				BigTileTool::setWidth(width);
 				TerrainMaterial::setWidth(width);	// keep the panel's size edit in sync
 			}

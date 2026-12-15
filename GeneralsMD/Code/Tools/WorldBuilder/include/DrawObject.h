@@ -163,8 +163,11 @@ public:
 	void getMeshBounds(SphereClass *pSphere) {*pSphere = m_moldMeshBounds;};
 
 	static Bool m_terrainPasteFeedback;
-	static Coord3D m_terrainPasteCenter;
-	static Int m_terrainPasteFeedbackRotation;	
+	static CPoint m_terrainPasteOrigin;						///< Lower left cell of the area.
+	static Int m_terrainPasteSize;								///< Size of the area in cells.
+	static Bool m_terrainPasteUseCopiedHeights;	///< False follows the terrain of the map.
+	static Int m_terrainPasteFeedbackRotation;
+	static Bool m_terrainPasteFeedbackFlip;				///< Mirrored left and right before the rotation.	
 
 protected:
 	enum {MAX_RADIUS = 50, NUM_FEEDBACK_VERTEX = 201*201, NUM_FEEDBACK_INDEX = 101*101*6};
