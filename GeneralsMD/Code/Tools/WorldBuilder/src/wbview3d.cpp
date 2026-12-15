@@ -684,6 +684,7 @@ WbView3d::WbView3d() :
 	m_showWeaponRanges(false),
 	m_highlightTestArt(false),
 	m_showLetterbox(false),
+	m_cinematicActive(false),
 	m_validTerrain(true),
 	m_showBuildZoneFeedback(false),
 	m_showSoundCircles(false),
@@ -1101,6 +1102,34 @@ void WbView3d::setupCamera()
 	}
 
 	m_camera->Set_Aspect_Ratio_HackedForWB((float)m_actualWinSize.x/(float)m_actualWinSize.y);
+
+	if (m_cinematicActive) {
+		m_camera->Set_Transform(m_cinematicTransform);
+		m_camera->Set_View_Plane(m_cinematicViewMin, m_cinematicViewMax);
+		m_camera->Set_Clip_Planes(m_cinematicNear, m_cinematicFar);
+	}
+}
+
+// ----------------------------------------------------------------------------
+void WbView3d::setCinematicCamera(const CameraClass *gameCamera, Bool letterbox)
+{
+	if (gameCamera == NULL) {
+		if (m_cinematicActive && m_camera) {
+			m_camera->Set_View_Plane(m_savedViewMin, m_savedViewMax);
+			m_showLetterbox = m_savedLetterbox;
+		}
+		m_cinematicActive = false;
+		return;
+	}
+	if (!m_cinematicActive && m_camera) {
+		m_camera->Get_View_Plane(m_savedViewMin, m_savedViewMax);
+		m_savedLetterbox = m_showLetterbox;
+	}
+	m_cinematicActive = true;
+	m_cinematicTransform = gameCamera->Get_Transform();
+	gameCamera->Get_View_Plane(m_cinematicViewMin, m_cinematicViewMax);
+	gameCamera->Get_Clip_Planes(m_cinematicNear, m_cinematicFar);
+	m_showLetterbox = letterbox;
 }
 
 // ----------------------------------------------------------------------------

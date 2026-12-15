@@ -136,6 +136,7 @@ BEGIN
     SEPARATOR
     BUTTON      ID_SCRIPT_EDIT
     BUTTON      ID_TEAM_EDIT
+    BUTTON      ID_EDIT_CINEMATICS
     SEPARATOR
     BUTTON      ID_APP_ABOUT
     BUTTON      ID_VIEW_LAYERS_LIST
@@ -257,6 +258,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Edit Scripts... \tF4",        ID_EDIT_SCRIPTS
         MENUITEM "Edit Teams... \tF5",          ID_EDIT_TEAMLIST
+        MENUITEM "Cinematics...",               ID_EDIT_CINEMATICS
         MENUITEM "Edit Player List...",         ID_EDIT_PLAYERLIST
         MENUITEM SEPARATOR
         MENUITEM "Toggle Disable Map Preview Generation", 
@@ -1277,6 +1279,27 @@ BEGIN
     DEFPUSHBUTTON   "OK",IDOK,65,120,50,14
     GROUPBOX        "Shadow Intensity:",IDC_STATIC,14,78,85,33
     RTEXT           "Intensity:",IDC_STATIC,22,92,29,10
+END
+
+IDD_CINEMATICS DIALOG DISCARDABLE  0, 0, 520, 330
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Cinematics"
+FONT 8, "Tahoma"
+BEGIN
+    LTEXT           "Folder:",IDC_STATIC,7,9,26,8
+    COMBOBOX        IDC_CINE_FOLDER,35,7,300,200,CBS_DROPDOWNLIST | 
+                    WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "&Play",IDC_CINE_PLAY,345,7,40,14
+    PUSHBUTTON      "Play from &selected",IDC_CINE_PLAYSEL,389,7,70,14
+    PUSHBUTTON      "S&top",IDC_CINE_STOP,463,7,50,14
+    LTEXT           "",IDC_CINE_TIME,345,24,168,8
+    LTEXT           "",IDC_CINE_INFO,7,34,506,24
+    CONTROL         "",IDC_CINE_LIST,"SysListView32",LVS_REPORT | 
+                    LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | 
+                    WS_TABSTOP,7,60,506,150
+    EDITTEXT        IDC_CINE_DETAILS,7,214,506,90,ES_MULTILINE | 
+                    ES_READONLY | WS_VSCROLL
+    DEFPUSHBUTTON   "Close",IDOK,463,309,50,14
 END
 
 IDD_ScriptDialog DIALOGEX 0, 0, 690, 333
@@ -3536,6 +3559,7 @@ END
 STRINGTABLE DISCARDABLE 
 BEGIN
     ID_TEAM_EDIT            "Edit teams.\nEdit Teams"
+    ID_EDIT_CINEMATICS      "Play the camera movements of a script folder.\nCinematics"
     ID_LOCK_HORIZONTAL      "Lock tool movement to 45 degree increment.\nLock Angle"
     ID_LOCK_VERTICAL        "Lock tool movement to up and down.\nLock Vertical"
     ID_WAYPOINT_TOOL        "Add and connect waypoints.\nWaypoint Tool"

@@ -621,3 +621,21 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - Height pastes now include the last row and column of points, so rotated heights line up with the textures
 - Shows a message if the map ran out of room for blends
     > Unused blends are cleaned up first
+
+12/15/2026 -- Cinematics viewer
+======================================================
+== Cinematics ==
+- New Cinematics button on the toolbar (also in the Edit menu) - plays the camera movements of a script folder in the 3D view
+    > Lists the folders that have camera actions, for each player
+    > Uses the camera of the game itself, so the movements match the game
+    > Letterbox turns on and off like the scripts say
+- The list shows when each script starts, if it moves the camera, and why it runs at that point
+    > The order is a guess - follows Enable Script, Call Subroutine, timers, flags and Camera Movement Finished
+    > Other conditions are taken as true, scripts without such links run in the order of the folder
+    > Scripts that would never start in WorldBuilder are started anyway, and marked
+- Play from selected (or double click) skips to the selected script
+- Shows the If / Then of the selected script, camera actions are marked with *
+- Lists the waypoints and units the camera actions use that are not on the map
+- Stop or Close gives the 3D view its own camera back
+- Reloads by itself when the scripts are saved or another map is opened
+- Look toward unit and follow unit use the placed spot of the unit, since units don't move here

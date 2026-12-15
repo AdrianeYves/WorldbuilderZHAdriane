@@ -164,6 +164,7 @@
 #define IDC_HINT_TEXT                   256
 #define IDD_COOP_SCRIPTS                261
 #define IDD_COOP_BASE_PLAYER            262
+#define IDD_CINEMATICS                  270
 #define IDC_HEIGHT_COMBO                1000
 #define IDC_CELL_WIDTH                  1001
 #define IDC_INITIAL_HEIGHT              1002
@@ -729,6 +730,15 @@
 #define IDC_COOP_CHECKEDLIST            1417
 #define IDC_COOP_PLAYERS                1418
 #define IDC_COOP_NOUNITS                1419
+#define IDC_CINE_FOLDER                 1430
+#define IDC_CINE_LIST                   1431
+#define IDC_CINE_DETAILS                1432
+#define IDC_CINE_PLAY                   1433
+#define IDC_CINE_PLAYSEL                1434
+#define IDC_CINE_STOP                   1435
+#define IDC_CINE_TIME                   1436
+#define IDC_CINE_INFO                   1437
+#define ID_EDIT_CINEMATICS              33420
 #define ID_BRUSH_TOOL                   32771
 #define IDM_ShowGrid                    32772
 #define ID_FEATHERTOOL                  32791

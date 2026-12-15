@@ -36,6 +36,7 @@
 #include "PickUnitDialog.h"
 
 #include "ScriptDialog.h"
+#include "CinematicViewer.h"
 #define ADJUST_VIEW_TIMER 6969
 #define COUNTDOWN_TIMER 6910
 #include "MinimapDialog.h"
@@ -58,6 +59,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_WM_TIMER()
 	ON_WM_CANCELMODE()
 	ON_COMMAND(ID_EDIT_CAMERAOPTIONS, OnEditCameraoptions)
+	ON_COMMAND(ID_EDIT_CINEMATICS, OnEditCinematics)
 	ON_WM_DROPFILES()  
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
@@ -809,6 +811,11 @@ void CMainFrame::OnTimer(UINT nIDEvent)
 void CMainFrame::OnEditCameraoptions() 
 {
 	m_cameraOptions.ShowWindow(SW_SHOWNA);
+}
+
+void CMainFrame::OnEditCinematics()
+{
+	CinematicsDialog::showDialog(this);
 }
 
 void CMainFrame::handleCameraChange(void)

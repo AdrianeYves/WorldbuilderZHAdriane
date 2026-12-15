@@ -530,6 +530,17 @@ public:
 	Bool getHighlightTestArt(void) { return m_highlightTestArt;}
 	void setShowLetterbox(Bool toggle) {m_showLetterbox = toggle;}
 	Bool getShowLetterbox(void) { return m_showLetterbox;}
+
+	/// Shows the view of a game camera (see CinematicViewer) instead of the own one, NULL goes back.
+	void setCinematicCamera(const CameraClass *gameCamera, Bool letterbox);
+
+protected:
+	Bool			m_cinematicActive;
+	Matrix3D	m_cinematicTransform;
+	Vector2		m_cinematicViewMin, m_cinematicViewMax;
+	Real			m_cinematicNear, m_cinematicFar;
+	Vector2		m_savedViewMin, m_savedViewMax;		///< own view plane, the WB aspect hack keeps its height
+	Bool			m_savedLetterbox;
 };
 
 inline UINT WbView3d::getLastDrawTime() { return m_time; }
