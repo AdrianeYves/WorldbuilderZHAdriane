@@ -35,6 +35,8 @@ static const char* const MAP_FILE_NAME = "coopmap.ini";
 // The settings that a map can override.
 static const FieldParse s_mapFieldParseTable[] =
 {
+	{ "DisableMoneySelector",						INI::parseBool,				nullptr, offsetof(Campaign, m_disableMoneySelector) },
+	{ "DebugMode",											INI::parseBool,				nullptr, offsetof(Campaign, m_isDebugMode) },
 	{ "ScaleEnemies",										INI::parseBool,				nullptr, offsetof(Campaign, m_scaleEnemies) },
 	{ "EnemyUnitsPerExtraPlayer",				INI::parseInt,				nullptr, offsetof(Campaign, m_enemyUnitsPerExtraPlayer) },
 	{ "EnemyMoneyPerExtraPlayer",				INI::parseInt,				nullptr, offsetof(Campaign, m_enemyMoneyPerExtraPlayer) },

@@ -30,6 +30,8 @@
 // not set is taken from the campaigncoop.ini. It also works for maps that belong to no campaign:
 //
 //   CoopMap
+//     DisableMoneySelector = No
+//     DebugMode = No
 //     ScaleEnemies = Yes
 //     EnemyUnitsPerExtraPlayer = 50
 //     EnemyMoneyPerExtraPlayer = 50
