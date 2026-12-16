@@ -28,6 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Common/GameDefines.h"
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 
@@ -93,9 +94,12 @@ public:
 
 	virtual void setProgressRange( Int min, Int max ) override;
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Lets the intro of coop missions change the movie and the mission text.
 protected:
 	virtual Bool isMovieInterrupted();				///< Called continuously while the movie plays. Return TRUE to skip the rest of it
 	virtual Bool showsMissionText() const;		///< Whether the objectives, units, location and briefing are presented on top of the movie
+#endif
 
 private:
 	GameWindow *m_progressBar;				///< Pointer to the Progress Bar on the window

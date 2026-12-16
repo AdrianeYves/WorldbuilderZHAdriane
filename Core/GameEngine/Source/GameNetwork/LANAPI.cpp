@@ -777,7 +777,8 @@ void LANAPI::RequestHasMap()
 			mapDisplayName.format(L"%hs", TheGameState->getMapLeafName(m_currentGame->getMap()).str());
 			willTransfer = WouldMapTransfer(m_currentGame->getMap());
 		}
-#if RTS_ZEROHOUR
+#if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are not transferred.
 		if (!CoopLobby::isMapTransferAllowed(*m_currentGame))
 			willTransfer = FALSE;
 #endif

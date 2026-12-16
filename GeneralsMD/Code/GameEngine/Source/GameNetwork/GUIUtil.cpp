@@ -126,7 +126,10 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 		}
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop lobby.
 	CoopLobby::lockSlotControls(myGame, comboColor, comboPlayerTemplate, comboTeam, buttonMapStartPosition);
+#endif
 }
 
 // -----------------------------------------------------------------------------
@@ -374,7 +377,10 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 		return;
 	//LANGameInfo *myGame = TheLAN->GetMyGame();
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop lobby.
 	CoopLobby::enforceSlots(myGame);
+#endif
 
 	const MapMetaData *mapData = TheMapCache->findMap( myGame->getMap() );
 	Bool willTransfer = TRUE;
@@ -386,8 +392,11 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 	{
 		willTransfer = WouldMapTransfer(myGame->getMap());
 	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are not transferred.
 	if (!CoopLobby::isMapTransferAllowed(*myGame))
 		willTransfer = FALSE;
+#endif
 
 	if (myGame)
 	{
@@ -516,7 +525,10 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 			}
 		}
 
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop lobby.
 		CoopLobby::updateSlotDisplay(myGame, comboPlayer, comboColor, comboPlayerTemplate, comboTeam);
+#endif
 	}
 }
 

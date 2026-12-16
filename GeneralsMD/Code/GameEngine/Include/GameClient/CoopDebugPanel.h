@@ -22,6 +22,11 @@
 
 #pragma once
 
+#include "Common/GameDefines.h"
+
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns: maps with CoopPlayerN sides played together in LAN games.
+
 #include "Common/MessageStream.h"
 
 namespace CoopDebugPanel
@@ -38,3 +43,5 @@ class CoopDebugPanelTranslator : public GameMessageTranslator
 public:
 	virtual GameMessageDisposition translateGameMessage(const GameMessage* msg) override;
 };
+
+#endif // ENABLE_COOP_CAMPAIGN

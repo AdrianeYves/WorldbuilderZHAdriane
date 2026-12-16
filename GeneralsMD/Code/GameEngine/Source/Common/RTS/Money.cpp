@@ -62,9 +62,15 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 		return 0;
 #endif
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 	const UnsignedInt availableMoney = countMoney();
 	if (amountToWithdraw > availableMoney)
 		amountToWithdraw = availableMoney;
+#else
+	if (amountToWithdraw > m_money)
+		amountToWithdraw = m_money;
+#endif
 
 	if (amountToWithdraw == 0)
 		return amountToWithdraw;
@@ -74,6 +80,8 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 		triggerAudioEvent(TheAudio->getMiscAudio()->m_moneyWithdrawSound);
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 	const UnsignedInt ownAmount = min(amountToWithdraw, m_money);
 	m_money -= ownAmount;
 
@@ -84,10 +92,15 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 		other->m_money -= otherAmount;
 		missingAmount -= otherAmount;
 	}
+#else
+	m_money -= amountToWithdraw;
+#endif
 
 	return amountToWithdraw;
 }
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 // ------------------------------------------------------------------------------------------------
 void Money::joinPool(Money& other)
 {
@@ -96,7 +109,10 @@ void Money::joinPool(Money& other)
 	m_nextInPool = other.m_nextInPool ? other.m_nextInPool : &other;
 	other.m_nextInPool = this;
 }
+#endif
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 // ------------------------------------------------------------------------------------------------
 void Money::leavePool()
 {
@@ -113,6 +129,7 @@ void Money::leavePool()
 	previous->m_nextInPool = m_nextInPool != previous ? m_nextInPool : nullptr;
 	m_nextInPool = nullptr;
 }
+#endif
 
 // ------------------------------------------------------------------------------------------------
 void Money::deposit(UnsignedInt amountToDeposit, Bool playSound, Bool trackIncome)

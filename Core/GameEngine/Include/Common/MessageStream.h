@@ -27,6 +27,7 @@
 // Author: Michael S. Booth, February 2001
 
 #pragma once
+#include "Common/GameDefines.h"
 
 #include "Common/GameCommon.h"	// ensure we get DUMP_PERF_STATS, or not
 #include "Common/SubsystemInterface.h"
@@ -606,8 +607,11 @@ public:
 		MSG_LOGIC_CRC,															///< CRC from the logic passed around in a network game
 		MSG_SET_MINE_CLEARING_DETAIL,								///< Order selected unit(s) to clear mines
 		MSG_ENABLE_RETALIATION_MODE,								///< Turn retaliation mode on or off. Added in Zero Hour
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Network messages of coop campaigns. Added at the end, so the retail values do not change.
 		MSG_COOP_DEBUG_CHEAT,												///< (CoopDebug::Cheat, objectID) Use a cheat in a coop game with debug mode
 		MSG_COOP_VOTE,															///< (vote id, yes or no) Answer to a vote that a map script called
+#endif
 
 		MSG_BEGIN_DEBUG_NETWORK_MESSAGES = 1900,		///< network messages that exist only in debug/internal builds. all grouped separately.
 

@@ -27,6 +27,11 @@
 
 #pragma once
 
+#include "Common/GameDefines.h"
+
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns: maps with CoopPlayerN sides played together in LAN games.
+
 #include "Common/AsciiString.h"
 
 class GameMessage;
@@ -66,3 +71,5 @@ void sendVote(Int voteID, Bool isYes);
 void onVoteMessage(Player* player, const GameMessage* msg);
 
 }
+
+#endif // ENABLE_COOP_CAMPAIGN

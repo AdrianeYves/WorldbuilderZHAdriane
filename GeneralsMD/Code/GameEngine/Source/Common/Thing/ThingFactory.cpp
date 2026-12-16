@@ -348,8 +348,11 @@ Object *ThingFactory::newObject( const ThingTemplate *tmplate, Team *team, Objec
 
 	obj->initObject();
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Enemy building health of coop campaigns.
 	// Coop campaigns can give enemy buildings more health, so that more players need longer to destroy them.
 	CoopEnemyScaling::scaleBuildingHealth( obj );
+#endif
 
 	return obj;
 

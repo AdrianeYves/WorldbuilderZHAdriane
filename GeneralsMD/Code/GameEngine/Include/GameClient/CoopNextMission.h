@@ -22,6 +22,11 @@
 
 #pragma once
 
+#include "Common/GameDefines.h"
+
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns: maps with CoopPlayerN sides played together in LAN games.
+
 #include "Common/UnicodeString.h"
 
 namespace CoopNextMission
@@ -44,3 +49,5 @@ void updateLanLobby();
 void cancel();
 
 }
+
+#endif // ENABLE_COOP_CAMPAIGN

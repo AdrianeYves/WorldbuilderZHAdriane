@@ -148,11 +148,16 @@ void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
 	GameWindow *radioButtonSystemMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonSystemMapsID );
 	GameWindow *radioButtonUserMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonUserMapsID );
 	winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Category of coop maps.
 	CoopMapCategory::createButton( radioButtonSystemMaps, radioButtonUserMaps );
 	const Bool showsCoopMaps = !usesSystemMapDir && mmd && CoopMapInfo::isCoopMap( *mmd );
 	if (showsCoopMaps)
 		CoopMapCategory::selectButton( parent );
 	else if (usesSystemMapDir)
+#else
+	if (usesSystemMapDir)
+#endif
 		GadgetRadioSetSelection( radioButtonSystemMaps, FALSE );
 	else
 		GadgetRadioSetSelection( radioButtonUserMaps, FALSE );
@@ -175,10 +180,15 @@ void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
 	{
 		if (TheMapCache)
 			TheMapCache->updateCache();
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Category of coop maps.
 		if (showsCoopMaps)
 			CoopMapCategory::populate( mapList, TheLAN->GetMyGame()->getMap() );
 		else
 			populateMapListbox( mapList, usesSystemMapDir, TRUE, TheLAN->GetMyGame()->getMap(), usesSystemMapDir ? COOP_MAP_FILTER_NONE : COOP_MAP_FILTER_HIDE_COOP );
+#else
+		populateMapListbox( mapList, usesSystemMapDir, TRUE, TheLAN->GetMyGame()->getMap() );
+#endif
 	}
 }
 
@@ -340,17 +350,25 @@ WindowMsgHandledType LanMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 			{
 				if (TheMapCache)
 					TheMapCache->updateCache();
+#if ENABLE_COOP_CAMPAIGN
+				// TheSuperHackers @feature AdrianeYves 16/12/2026 Category of coop maps.
 				populateMapListbox( mapList, FALSE, TRUE, TheLAN->GetMyGame()->getMap(), COOP_MAP_FILTER_HIDE_COOP );
+#else
+				populateMapListbox( mapList, FALSE, TRUE, TheLAN->GetMyGame()->getMap() );
+#endif
 				LANPreferences pref;
 				pref["UseSystemMapDir"] = "no";
 				pref.write();
 			}
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Category of coop maps.
 			else if ( CoopMapCategory::isButton( control ) )
 			{
 				if (TheMapCache)
 					TheMapCache->updateCache();
 				CoopMapCategory::populate( mapList, TheLAN->GetMyGame()->getMap() );
 			}
+#endif
 			else if ( controlID == buttonBack )
 			{
 

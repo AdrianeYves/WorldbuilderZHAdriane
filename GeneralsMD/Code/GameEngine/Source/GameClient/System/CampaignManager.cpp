@@ -79,6 +79,8 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "FinalVictoryMovie",	INI::parseAsciiString,							nullptr, offsetof( Campaign, m_finalMovieName ) },
 	{ "IsChallengeCampaign",			INI::parseBool,				nullptr, offsetof( Campaign, m_isChallengeCampaign ) },
 	{ "PlayerFaction",		INI::parseAsciiString,					nullptr, offsetof( Campaign, m_playerFactionName ) },
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Settings of coop campaigns.
 	{ "DisableMoneySelector",	INI::parseBool,						nullptr, offsetof( Campaign, m_disableMoneySelector ) },
 	{ "ScaleEnemies",					INI::parseBool,						nullptr, offsetof( Campaign, m_scaleEnemies ) },
 	{ "EnemyUnitsPerExtraPlayer",				INI::parseInt,	nullptr, offsetof( Campaign, m_enemyUnitsPerExtraPlayer ) },
@@ -96,6 +98,7 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "RemoveCoopPlayer6IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)6, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer7IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)7, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer8IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)8, offsetof( Campaign, m_removeIfEmptyMask ) },
+#endif
 
 	{ nullptr,										nullptr,													nullptr, 0 }
 
@@ -133,18 +136,21 @@ void INI::parseCampaignDefinition( INI *ini )
 
 //-----------------------------------------------------------------------------
 Campaign::Campaign():
-	m_isChallengeCampaign(FALSE),
-	m_disableMoneySelector(FALSE),
-	m_scaleEnemies(FALSE),
-	m_enemyUnitsPerExtraPlayer(50),
-	m_enemyMoneyPerExtraPlayer(50),
-	m_enemyBuildSpeedPerExtraPlayer(25),
-	m_enemyBuildingHealthPerExtraPlayer(0),
-	m_isDebugMode(FALSE),
-	m_onHostLeave(CoopOptions::ON_HOST_LEAVE_DEFEAT),
-	m_shareMoney(FALSE),
-	m_shareTechBonuses(TRUE),
-	m_removeIfEmptyMask(0)
+	m_isChallengeCampaign(FALSE)
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Settings of coop campaigns.
+	, m_disableMoneySelector(FALSE)
+	, m_scaleEnemies(FALSE)
+	, m_enemyUnitsPerExtraPlayer(50)
+	, m_enemyMoneyPerExtraPlayer(50)
+	, m_enemyBuildSpeedPerExtraPlayer(25)
+	, m_enemyBuildingHealthPerExtraPlayer(0)
+	, m_isDebugMode(FALSE)
+	, m_onHostLeave(CoopOptions::ON_HOST_LEAVE_DEFEAT)
+	, m_shareMoney(FALSE)
+	, m_shareTechBonuses(TRUE)
+	, m_removeIfEmptyMask(0)
+#endif
 {
 	m_missions.clear();
 	m_firstMission.clear();
@@ -323,6 +329,8 @@ void CampaignManager::setCampaignAndMission( AsciiString campaign, AsciiString m
 	}
 }
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 //-----------------------------------------------------------------------------
 Bool CampaignManager::setMissionByMap( const AsciiString& mapName )
 {
@@ -341,6 +349,7 @@ Bool CampaignManager::setMissionByMap( const AsciiString& mapName )
 	}
 	return FALSE;
 }
+#endif
 
 //-----------------------------------------------------------------------------
 void CampaignManager::setCampaign( AsciiString campaign )

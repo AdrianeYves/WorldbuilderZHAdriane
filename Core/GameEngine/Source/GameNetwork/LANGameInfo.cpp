@@ -246,7 +246,8 @@ AsciiString GenerateGameOptionsString()
 	if(!TheLAN->GetMyGame() || !TheLAN->GetMyGame()->amIHost())
 		return AsciiString::TheEmptyString;
 
-#if RTS_ZEROHOUR
+#if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps fix some slot settings.
 	CoopLobby::enforceSlots(TheLAN->GetMyGame());
 #endif
 	return GameInfoToAsciiString(TheLAN->GetMyGame());

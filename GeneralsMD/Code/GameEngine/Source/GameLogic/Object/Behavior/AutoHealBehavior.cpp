@@ -53,7 +53,10 @@ struct AutoHealPlayerScanHelper
 	KindOfMaskType m_kindOfToTest;
 	KindOfMaskType m_forbiddenKindOf;
 	Object *m_theHealer;
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 	Player *m_player;	///< the player whose objects are scanned
+#endif
 	ObjectPointerList *m_objectList;
 	Bool m_skipSelfForHealing;
 };
@@ -66,7 +69,12 @@ static void checkForAutoHeal( Object *testObj, void *userData )
 	if( testObj->isEffectivelyDead() )
 		return;
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 	if( testObj->getControllingPlayer() != helper->m_player )
+#else
+	if( testObj->getControllingPlayer() != helper->m_theHealer->getControllingPlayer() )
+#endif
 		return;
 
 	if( testObj->isOffMap() )
@@ -199,10 +207,15 @@ UpdateSleepTime AutoHealBehavior::update()
 			helper.m_forbiddenKindOf = d->m_forbiddenKindOf;
 			helper.m_objectList = &objectsToHeal;
 			helper.m_theHealer = getObject();
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 			helper.m_player = owningPlayer;
+#endif
 			helper.m_skipSelfForHealing = d->m_skipSelfForHealing;
 
 			// Smack all objects with this function, and we will end up with a list of Objects deserving of pulseHealObject
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 			// In coop campaigns the other players can share the bonus of tech buildings.
 			Player *players[MAX_PLAYER_COUNT];
 			const Int playerCount = CoopCampaign::getTechBonusPlayers( obj, owningPlayer, players );
@@ -211,6 +224,9 @@ UpdateSleepTime AutoHealBehavior::update()
 				helper.m_player = players[playerIndex];
 				players[playerIndex]->iterateObjects( checkForAutoHeal, &helper );
 			}
+#else
+			owningPlayer->iterateObjects( checkForAutoHeal, &helper );
+#endif
 
 			for( ObjectPointerListIterator iter = objectsToHeal.begin(); iter != objectsToHeal.end(); ++iter )
 			{

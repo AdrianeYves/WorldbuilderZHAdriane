@@ -207,6 +207,12 @@
 #define ENABLE_GUI_HACKS (1)
 #endif
 
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns: maps with CoopPlayerN sides that are played
+// together in LAN games, with their options, lobby, votes and debug panel. 0 builds the retail behavior.
+#ifndef ENABLE_COOP_CAMPAIGN
+#define ENABLE_COOP_CAMPAIGN (1)
+#endif
+
 // Tell our computer identity in the LAN lobby. Disable for privacy.
 // Was enabled in the retail game and exposed the computer login and host names.
 #ifdef RTS_DEBUG

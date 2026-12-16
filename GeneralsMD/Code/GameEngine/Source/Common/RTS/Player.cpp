@@ -2089,7 +2089,10 @@ void Player::killPlayer()
 
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 	m_money.leavePool(); // the others keep shared money
+#endif
 	m_money.withdraw(m_money.countMoney()); // force $$$ to 0 on death
 }
 
@@ -3404,8 +3407,13 @@ UnsignedInt Player::getOrStartSpecialPowerReadyFrame( const SpecialPowerTemplate
 //-------------------------------------------------------------------------------------------------
 void Player::friend_applyDifficultyBonusesForObject(Object* obj, Bool apply) const
 {
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop missions have a difficulty too.
 	// Coop missions have a difficulty too. Its bonuses are neutral on normal.
 	if (TheGameLogic->isInSinglePlayerGame() || CoopCampaign::isActive())
+#else
+	if (TheGameLogic->isInSinglePlayerGame())
+#endif
 	{
 		Real healthFactor = TheGlobalData->m_soloPlayerHealthBonusForDifficulty[getPlayerType()][getPlayerDifficulty()];
 		if (healthFactor != 1.0f)

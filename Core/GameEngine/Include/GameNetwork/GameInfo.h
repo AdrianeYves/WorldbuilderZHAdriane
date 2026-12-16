@@ -27,6 +27,7 @@
 // Author: Matthew D. Campbell, December 2001
 
 #pragma once
+#include "Common/GameDefines.h"
 
 #include "Common/Snapshot.h"
 #include "Common/Money.h"
@@ -203,8 +204,11 @@ public:
   inline const Money & getStartingCash() const;
   void setStartingCash( const Money & startingCash );
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Options of coop games.
 	const CoopOptions& getCoopOptions() const { return m_coopOptions; }	///< Options of coop games. Always the defaults for other games
 	void setCoopOptions( const CoopOptions& options ) { m_coopOptions = options; }
+#endif
 
 	void setSlotPointer( Int index, GameSlot *slot );	///< Set the slot info pointer
 
@@ -258,7 +262,10 @@ protected:
   Money         m_startingCash;
   UnsignedShort m_superweaponRestriction;
   Bool m_oldFactionsOnly; // Only USA, China, GLA -- not USA Air Force General, GLA Toxic General, et al
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Options of coop games.
 	CoopOptions m_coopOptions;
+#endif
 };
 
 extern GameInfo *TheGameInfo;

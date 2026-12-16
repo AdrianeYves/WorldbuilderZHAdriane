@@ -550,7 +550,10 @@ void LanLobbyMenuShutdown( WindowLayout *layout, void *userData )
 	prefs["UserName"] = UnicodeStringToQuotedPrintable(GadgetTextEntryGetText( textEntryPlayerName ));
 	prefs.write();
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Next mission of coop campaigns.
 	CoopNextMission::cancel();
+#endif
 	DestroyGameInfoWindow();
 	// hide menu
 	//layout->hide( TRUE );
@@ -614,8 +617,11 @@ void LanLobbyMenuUpdate( WindowLayout * layout, void *userData)
 	if (TheShell->isAnimFinished() && !LANbuttonPushed && TheLAN)
 		TheLAN->update();
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Next mission of coop campaigns.
 	if (!justEntered && !LANisShuttingDown && !LANbuttonPushed && TheLAN)
 		CoopNextMission::updateLanLobby();
+#endif
 
 	if (LANSocketErrorDetected == TRUE) {
 		LANSocketErrorDetected = FALSE;

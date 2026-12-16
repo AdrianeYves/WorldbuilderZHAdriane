@@ -43,6 +43,7 @@
 //-----------------------------------------------------------------------------
 
 #pragma once
+#include "Common/GameDefines.h"
 
 #include "Common/Debug.h"
 #include "Common/Snapshot.h"
@@ -67,19 +68,32 @@ public:
 
 	void init()
 	{
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 		m_nextInPool = nullptr;
+#endif
 		setStartingCash(0);
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 	/// Includes the money of everybody in the same pool.
+#endif
 	UnsignedInt countMoney() const
 	{
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 		UnsignedInt money = m_money;
 		for (const Money* other = m_nextInPool; other && other != this; other = other->m_nextInPool)
 			money += other->m_money;
 		return money;
+#else
+		return m_money;
+#endif
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 	/// Only the part of the pool that belongs to this player. Same as countMoney() if there is no pool.
 	UnsignedInt countOwnMoney() const { return m_money; }
 
@@ -89,6 +103,7 @@ public:
 
 	/// Stops sharing. The own money stays in the pool. Does nothing if there is no pool.
 	void leavePool();
+#endif
 
 	/// returns the actual amount withdrawn, which may be less than you want. (sorry, can't go into debt...)
 	UnsignedInt withdraw(UnsignedInt amountToWithdraw, Bool playSound = TRUE);
@@ -120,7 +135,10 @@ protected:
 private:
 
 	UnsignedInt m_money;	///< amount of money
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
 	Money* m_nextInPool;	///< ring of everybody who shares the money, or null if it is not shared
+#endif
 	Int m_playerIndex;	///< what is my player index?
 	UnsignedInt m_incomeBuckets[60];	///< circular buffer of 60 seconds for income tracking
 	UnsignedInt m_currentBucket;

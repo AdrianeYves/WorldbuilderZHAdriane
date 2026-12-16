@@ -20,6 +20,9 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns: maps with CoopPlayerN sides played together in LAN games.
+
 #include "GameClient/CoopMapInfo.h"
 
 #include "Common/DataChunk.h"
@@ -219,3 +222,5 @@ const SideInfo* getSide(const AsciiString& mapName, Int sideIndex)
 }
 
 }
+
+#endif // ENABLE_COOP_CAMPAIGN

@@ -303,12 +303,22 @@ void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 			TheMapCache->updateCache();
 		if (usesSystemMapDir)
 		{
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are LAN only.
 			populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap(), COOP_MAP_FILTER_HIDE_COOP );
+#else
+			populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap() );
+#endif
 		}
 		else
 		{
 			populateMapListbox( mapList, FALSE, FALSE, TheSkirmishGameInfo->getMap() );
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are LAN only.
 			populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap(), COOP_MAP_FILTER_HIDE_COOP );
+#else
+			populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap() );
+#endif
 		}
 		mapList->winSetTooltipFunc(mapListTooltipFunc);
 	}
@@ -504,7 +514,12 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 			{
 				if (TheMapCache)
 					TheMapCache->updateCache();
+#if ENABLE_COOP_CAMPAIGN
+				// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are LAN only.
 				populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap(), COOP_MAP_FILTER_HIDE_COOP );
+#else
+				populateMapListbox( mapList, TRUE, TRUE, TheSkirmishGameInfo->getMap() );
+#endif
 				//LANPreferences pref;
 				//pref["UseSystemMapDir"] = "yes";
 				//pref.write();
@@ -514,7 +529,12 @@ WindowMsgHandledType SkirmishMapSelectMenuSystem( GameWindow *window, UnsignedIn
 				if (TheMapCache)
 					TheMapCache->updateCache();
 				populateMapListbox( mapList, FALSE, FALSE, TheSkirmishGameInfo->getMap() );
+#if ENABLE_COOP_CAMPAIGN
+				// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are LAN only.
 				populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap(), COOP_MAP_FILTER_HIDE_COOP );
+#else
+				populateMapListboxNoReset( mapList, FALSE, TRUE, TheSkirmishGameInfo->getMap() );
+#endif
 				//LANPreferences pref;
 				//pref["UseSystemMapDir"] = "no";
 				//pref.write();

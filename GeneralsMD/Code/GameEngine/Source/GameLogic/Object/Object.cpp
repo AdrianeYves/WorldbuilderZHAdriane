@@ -3560,7 +3560,12 @@ void Object::updateObjValuesFromMapProperties(Dict* properties)
 	if (exists && valInt >= 0) {
 		BodyModuleInterface* body = getBodyModule();
 		if (body)	{
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Enemy building health of coop campaigns.
 			body->setMaxHealth(CoopEnemyScaling::getBuildingMaxHealth(this, INT_TO_REAL(valInt)));
+#else
+			body->setMaxHealth(valInt);
+#endif
 		}
 	}
 

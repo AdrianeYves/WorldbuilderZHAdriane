@@ -287,7 +287,12 @@ AsciiString SkirmishPreferences::getPreferredMap()
 
 	ret = FileSystem::normalizePathSeparators(QuotedPrintableToAsciiString(it->second));
 	ret.trim();
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are LAN only.
 	if (ret.isEmpty() || !isValidMap(ret, TRUE) || CoopMapInfo::getNumSides(ret) > 0) // coop maps are LAN only
+#else
+	if (ret.isEmpty() || !isValidMap(ret, TRUE))
+#endif
 	{
 		ret = getDefaultMap(TRUE);
 		return ret;
@@ -736,9 +741,14 @@ void positionStartSpots( AsciiString mapName, GameWindow *buttonMapStartPosition
 
 		AsciiString waypointName;
 		Int i = 0;
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps have no start positions.
 		// Coop maps have no start positions to choose from, so none are shown.
 		const Bool hasStartSpots = mmd.m_isMultiplayer && CoopMapInfo::getNumSides(mapName) == 0;
 		for(; i < mmd.m_numPlayers && hasStartSpots; ++i )
+#else
+		for(; i < mmd.m_numPlayers && mmd.m_isMultiplayer; ++i )
+#endif
 		{
 			waypointName.format("Player_%d_Start", i+1); // start pos waypoints are 1-based
 			WaypointMap::iterator wmIt = mmd.m_waypoints.find(waypointName);

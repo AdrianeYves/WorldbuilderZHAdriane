@@ -44,6 +44,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Common/GameDefines.h"
 
 //-----------------------------------------------------------------------------
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
@@ -109,6 +110,8 @@ public:
 	AsciiString m_finalMovieName;
 	Bool m_isChallengeCampaign;
 	AsciiString m_playerFactionName;
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Settings of coop campaigns.
 	Bool m_disableMoneySelector;				///< coop campaigns: the lobby offers no starting cash
 	Bool m_scaleEnemies;								///< coop campaigns: enemies get stronger with every player after the first
 	Int m_enemyUnitsPerExtraPlayer;			///< in percent, only used if m_scaleEnemies is set
@@ -120,6 +123,7 @@ public:
 	Bool m_shareMoney;									///< coop campaigns: the players spend from one pool of money
 	Bool m_shareTechBonuses;						///< coop campaigns: the players all get the bonuses of their tech buildings
 	Int m_removeIfEmptyMask;						///< coop campaigns: CoopOptions::removeIfEmptyMask
+#endif
 };
 
 class CampaignManager : public Snapshot
@@ -138,7 +142,10 @@ public:
 	Mission *getCurrentMission();			///< Returns a point to the current mission
 	Mission *gotoNextMission();				///< Set the next mission as the current Mission, and returns a point to it
 	void setCampaignAndMission( AsciiString campaign, AsciiString mission );		///< Sets the campaign and Mission we're on
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 	Bool setMissionByMap( const AsciiString& mapName );	///< Sets the first mission that uses this map and its campaign. Returns FALSE if there is none
+#endif
 	void setCampaign( AsciiString campaign );																		///< sets the campaign and set's it's first mission
 	AsciiString getCurrentMap();			///< Get the map located in m_currentMission;
 	enum { INVALID_MISSION_NUMBER = -1 };

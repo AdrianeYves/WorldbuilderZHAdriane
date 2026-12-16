@@ -48,7 +48,8 @@
 
 #include "GameClient/Anim2D.h"
 #include "GameClient/Color.h"
-#if RTS_ZEROHOUR
+#if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 The coopmap.ini of coop maps.
 #include "GameClient/CoopCampaignFile.h"
 #endif
 #include "GameClient/FXList.h"
@@ -107,7 +108,8 @@ static const BlockParse theTypeTable[] =
 	{ "CommandSet",                     INI::parseCommandSetDefinition },
 	{ "ControlBarResizer",              INI::parseControlBarResizerDefinition },
 	{ "ControlBarScheme",               INI::parseControlBarSchemeDefinition },
-#if RTS_ZEROHOUR
+#if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 The coopmap.ini of coop maps.
 	{ "CoopMap",                        CoopCampaignFile::parseMapDefinition },
 #endif
 	{ "CrateData",                      INI::parseCrateTemplateDefinition },

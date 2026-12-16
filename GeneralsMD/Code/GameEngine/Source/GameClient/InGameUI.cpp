@@ -3791,7 +3791,10 @@ void InGameUI::postWindowDraw()
 //-------------------------------------------------------------------------------------------------
 void InGameUI::postDraw()
 {
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Debug panel of coop campaigns.
 	CoopDebugPanel::draw();
+#endif
 
 	// render our display strings for the messages if on
 	if( m_messagesOn )

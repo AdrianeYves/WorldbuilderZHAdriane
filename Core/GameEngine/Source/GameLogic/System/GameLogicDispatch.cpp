@@ -65,7 +65,8 @@
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/VictoryConditions.h"
-#if RTS_ZEROHOUR
+#if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 #include "GameLogic/CoopCampaign.h"
 #include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopVote.h"
@@ -500,7 +501,8 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onEnableRetaliationMode(msg);
 			break;
 		}
-#if RTS_ZEROHOUR
+#if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Network messages of coop campaigns.
 		case GameMessage::MSG_COOP_DEBUG_CHEAT:
 		{
 			CoopDebug::onCheatMessage(msgPlayer, msg);
@@ -2292,7 +2294,8 @@ bool GameLogic::onSelfDestruct(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
 
-#if RTS_ZEROHOUR
+#if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns hand the forces of a leaving player to another one.
 	if (CoopCampaign::onPlayerLeft(*msgPlayer))
 		return true;
 #endif

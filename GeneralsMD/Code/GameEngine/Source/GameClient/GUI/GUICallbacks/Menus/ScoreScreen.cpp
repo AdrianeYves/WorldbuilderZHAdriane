@@ -156,7 +156,10 @@ static Bool buttonIsFinishCampaign = FALSE;
 static WindowLayout *s_blankLayout = nullptr;
 
 void initSkirmish();
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Next mission of coop campaigns.
 static void initCoopNextMission();
+#endif
 void initLANMultiPlayer();
 void initInternetMultiPlayer();
 void initReplayMultiPlayer();
@@ -345,7 +348,10 @@ void ScoreScreenInit( WindowLayout *layout, void *userData )
 		else if( TheGameLogic->isInLanGame())
 		{
 			initLANMultiPlayer();
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Next mission of coop campaigns.
 			initCoopNextMission();
+#endif
 			TheTransitionHandler->setGroup("ScoreScreenShow");
 		}
 		else if( TheGameLogic->isInSkirmishGame())
@@ -580,6 +586,8 @@ WindowMsgHandledType ScoreScreenSystem( GameWindow *window, UnsignedInt msg,
 							startNextCampaignGame();
 						}
 					}
+#if ENABLE_COOP_CAMPAIGN
+					// TheSuperHackers @feature AdrianeYves 16/12/2026 Next mission of coop campaigns.
 					else if( screenType == SCORESCREEN_LAN )
 					{
 						// The button is only visible after winning a mission of a coop campaign.
@@ -587,6 +595,7 @@ WindowMsgHandledType ScoreScreenSystem( GameWindow *window, UnsignedInt msg,
 						CoopNextMission::start();
 						TheShell->pop();
 					}
+#endif
 				}
 			}
 			else if ( controlID == buttonBuddiesID )
@@ -715,6 +724,8 @@ void initSkirmish()
 //		buttonRehost->winHide(TRUE);
 }
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Next mission of coop campaigns.
 /** Shows the continue button if the won mission of a coop campaign is followed by another one */
 //-------------------------------------------------------------------------------------------------
 static void initCoopNextMission()
@@ -725,6 +736,7 @@ static void initCoopNextMission()
 		buttonContinue->winHide(FALSE);
 	}
 }
+#endif
 
 void PlayMovieAndBlock(AsciiString movieTitle)
 {

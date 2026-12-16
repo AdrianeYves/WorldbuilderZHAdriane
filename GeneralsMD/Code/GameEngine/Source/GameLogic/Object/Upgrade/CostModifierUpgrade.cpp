@@ -59,6 +59,8 @@
 #include "Common/BitFlagsIO.h"
 #include "GameLogic/CoopCampaign.h"
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 //-------------------------------------------------------------------------------------------------
 /** Adds or removes the cost change for the owner, and in coop campaigns maybe for the other players */
 //-------------------------------------------------------------------------------------------------
@@ -74,6 +76,7 @@ static void changeCostChange( const Object *obj, Player *owner, const CostModifi
 			players[i]->removeKindOfProductionCostChange( data->m_kindOf, data->m_percentage );
 	}
 }
+#endif
 //-----------------------------------------------------------------------------
 // DEFINES ////////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
@@ -144,7 +147,12 @@ void CostModifierUpgrade::onDelete()
 	// remove the radar from the player
 	Player *player = getObject()->getControllingPlayer();
 	if( player )
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 		changeCostChange( getObject(), player, getCostModifierUpgradeModuleData(), FALSE );
+#else
+		player->removeKindOfProductionCostChange(getCostModifierUpgradeModuleData()->m_kindOf,getCostModifierUpgradeModuleData()->m_percentage );
+#endif
 
 	// this upgrade module is now "not upgraded"
 	setUpgradeExecuted(FALSE);
@@ -164,14 +172,24 @@ void CostModifierUpgrade::onCapture( Player *oldOwner, Player *newOwner )
 	if( oldOwner )
 	{
 
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 		changeCostChange( getObject(), oldOwner, getCostModifierUpgradeModuleData(), FALSE );
+#else
+		oldOwner->removeKindOfProductionCostChange(getCostModifierUpgradeModuleData()->m_kindOf,getCostModifierUpgradeModuleData()->m_percentage );
+#endif
 		setUpgradeExecuted(FALSE);
 
 	}
 	if( newOwner )
 	{
 
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 		changeCostChange( getObject(), newOwner, getCostModifierUpgradeModuleData(), TRUE );
+#else
+		newOwner->addKindOfProductionCostChange(getCostModifierUpgradeModuleData()->m_kindOf,getCostModifierUpgradeModuleData()->m_percentage );
+#endif
 		setUpgradeExecuted(TRUE);
 
 	}
@@ -185,7 +203,12 @@ void CostModifierUpgrade::upgradeImplementation()
 	Player *player = getObject()->getControllingPlayer();
 
 	// update the player with another TypeOfProductionCostChange
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared tech bonuses of coop campaigns.
 	changeCostChange( getObject(), player, getCostModifierUpgradeModuleData(), TRUE );
+#else
+	player->addKindOfProductionCostChange(getCostModifierUpgradeModuleData()->m_kindOf,getCostModifierUpgradeModuleData()->m_percentage );
+#endif
 
 }
 

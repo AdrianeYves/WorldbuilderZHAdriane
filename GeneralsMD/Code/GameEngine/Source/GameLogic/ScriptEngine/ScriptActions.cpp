@@ -4073,8 +4073,14 @@ void ScriptActions::doSetMoney(const AsciiString& playerName, Int money)
 	if (!m)
 		return;
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money and enemy scaling of coop campaigns.
 	m->withdraw(m->countOwnMoney());
 	m->deposit(CoopEnemyScaling::scaleScriptCash(*player, money), FALSE, FALSE);
+#else
+	m->withdraw(m->countMoney());
+	m->deposit(money, FALSE, FALSE);
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -7168,6 +7174,8 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 		case ScriptAction::SHOW_WEATHER:
 			doWeather(pAction->getParameter(0)->getInt());
 			return;
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Votes of coop campaigns.
 		case ScriptAction::COOP_CALL_VOTE:
 		{
 			CoopVote::Options options;
@@ -7178,6 +7186,7 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 				pAction->getParameter(2)->getString(), pAction->getParameter(3)->getInt(), options);
 			return;
 		}
+#endif
 		case ScriptAction::CAMERA_MOTION_BLUR:
 			doCameraMotionBlur(pAction->getParameter(0)->getInt(), pAction->getParameter(1)->getInt());
 			return;

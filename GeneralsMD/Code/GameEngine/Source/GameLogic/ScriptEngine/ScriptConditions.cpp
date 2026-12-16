@@ -2995,8 +2995,11 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 
 		case Condition::START_POSITION_IS:
 			return evaluateSkirmishStartPosition(pCondition->getParameter(0), pCondition->getParameter(1));
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Votes of coop campaigns.
 		case Condition::COOP_VOTE_FINISHED:
 			return CoopVote::isFinished(pCondition->getParameter(0)->getString());
+#endif
 
 		case Condition::PLAYER_LOST_OBJECT_TYPE:
 			return evaluatePlayerLostObjectType(pCondition->getParameter(0), pCondition->getParameter(1));

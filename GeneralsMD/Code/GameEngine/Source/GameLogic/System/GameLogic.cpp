@@ -1325,9 +1325,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// Get the m_loadScreen for this kind of game
 	if(!m_loadScreen && !(TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_SIMULATION_PLAYBACK))
 	{
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 		// Missions of coop campaigns begin with their intro.
 		if (!loadingSaveGame && (isInMultiplayerGame() || isInSkirmishGame()))
 			CoopIntro::play( TheGlobalData->m_mapName );
+#endif
 
 		m_loadScreen = getLoadScreen( loadingSaveGame );
 		if(m_loadScreen)
@@ -1376,8 +1379,13 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	if (TheGameInfo)
 	{
 
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 		// Coop maps keep their own sides, scripts and teams.
 		if (!CoopCampaign::isActive() && (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay))
+#else
+		if (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay)
+#endif
 		{
 			// Saves off any player, and resets the sides to 0 players so we can add the skirmish players.
 			TheSidesList->prepareForMP_or_Skirmish();
@@ -1398,12 +1406,15 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			if (!slot || !slot->isOccupied())
 				continue;
 
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 			if (CoopCampaign::assignSlotToSide(*TheGameInfo, i))
 			{
 				if (i == TheGameInfo->getLocalSlotNum())
 					localSlot = i;
 				continue;
 			}
+#endif
 
 			Dict d;
 			d.clear();
@@ -1528,8 +1539,11 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			updateLoadProgress(progressCount + i);
 		}
 
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 		CoopCampaign::markEmptySides(*TheGameInfo);
 		CoopCampaign::applyOptions(*TheGameInfo);
+#endif
 	}
 	//if(m_gameMode != GAME_REPLAY)
 	//{
@@ -1567,9 +1581,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// update the player list to match the new map.
 	TheTeamFactory->reset();
 	ThePlayerList->newGame();
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 	if (TheGameInfo)
 		CoopCampaign::shareMoney(*TheGameInfo);
 	CoopCampaign::shareTechBonuses(TheGameInfo);
+#endif
 
 	// update the loadscreen
 	updateLoadProgress(LOAD_PROGRESS_POST_PLAYER_LIST_RESET);
@@ -1580,7 +1597,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// update the loadscreen
 	updateLoadProgress(LOAD_PROGRESS_POST_SCRIPT_ENGINE_NEW_MAP);
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps keep their own sides, scripts and teams.
 	if (!CoopCampaign::isActive() && (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay))
+#else
+	if (TheGameEngine->isMultiplayerSession() || isSkirmishOrSkirmishReplay)
+#endif
 	{
 		// if there are no other teams (happens for debugging) don't end the game immediately
 		Int numTeams = 0; // this can be higher than expected, but is accurate for determining 0, 1, 2+
@@ -1944,8 +1966,11 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			DEBUG_ASSERTCRASH(pMapObj->getProperties()->getType(TheKey_originalOwner) == Dict::DICT_ASCIISTRING, ("unit %s has no original owner specified (obsolete map file)",pMapObj->getName().str()));
 			AsciiString originalOwner = pMapObj->getProperties()->getAsciiString(TheKey_originalOwner);
 			Team *team = ThePlayerList->validateTeam(originalOwner);
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 			if (!CoopCampaign::shouldCreateMapObjects(team->getControllingPlayer()))
 				continue;
+#endif
 
 			// create new object in the world
 			Object *obj = TheThingFactory->newObject( thingTemplate, team ); //, OBJECT_STATUS_LOADING_FROM_MAP );
@@ -2062,9 +2087,14 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 
 
+#if ENABLE_COOP_CAMPAIGN
+				// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 				// Coop maps already contain their own starting units.
 				if (!CoopCampaign::isActive())
 					placeNetworkBuildingsForPlayer(i, slot, player, pt);
+#else
+				placeNetworkBuildingsForPlayer(i, slot, player, pt);
+#endif
 			}
 
 			updateLoadProgress(progressCount++);
@@ -2109,7 +2139,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// Note - We construct the multiplayer start spot name manually here, so change this if you
 	//        change TheKey_Player_1_Start etc.  mdc
 	AsciiString startingCamName = TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition);
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 	if (TheGameInfo && !CoopCampaign::isActive()) // coop maps keep the map's initial camera position
+#else
+	if (TheGameInfo)
+#endif
 	{
 		GameSlot *slot = TheGameInfo->getSlot(localSlot);
 		DEBUG_ASSERTCRASH(slot, ("Starting a LAN game without ourselves!"));
@@ -3841,6 +3876,8 @@ void GameLogic::update()
 		processCommandList( TheCommandList );
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 	CoopDebug::update();
 	CoopPopup::update();
 
@@ -3853,6 +3890,7 @@ void GameLogic::update()
 		m_hasUpdated = TRUE;
 		return;
 	}
+#endif
 
 #ifdef ALLOW_NONSLEEPY_UPDATES
 	{

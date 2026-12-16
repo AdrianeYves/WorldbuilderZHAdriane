@@ -550,8 +550,13 @@ void PlayerList::assignSlotIndices(const GameInfo& gameInfo)
 		if (!slot || !slot->isOccupied())
 			continue;
 
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps have their own sides for the slots.
 		if (!CoopCampaign::getSideNameForSlot(gameInfo, i, playerName))
 			playerName.format("player%d", i);
+#else
+		playerName.format("player%d", i);
+#endif
 
 		if (Player* player = findPlayerWithNameKey(TheNameKeyGenerator->nameToKey(playerName)))
 		{

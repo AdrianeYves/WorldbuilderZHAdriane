@@ -28,6 +28,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Common/GameDefines.h"
 
 #include "Common/AsciiString.h"
 #include "Common/UnicodeString.h"
@@ -138,15 +139,24 @@ extern TechAndSupplyImages TheSupplyAndTechImageLocations;
 // TheSuperHackers @refactor xezon 28/11/2025 Refactors the map list population implementation
 // by breaking it into smaller pieces to make it more maintainable.
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 enum CoopMapFilter CPP_11(: Int)
 {
 	COOP_MAP_FILTER_NONE,				///< List all maps
 	COOP_MAP_FILTER_HIDE_COOP,	///< List all maps except the coop maps
 	COOP_MAP_FILTER_ONLY_COOP,	///< List the coop maps only
 };
+#endif
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString, CoopMapFilter coopMapFilter = COOP_MAP_FILTER_NONE );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
 Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString, CoopMapFilter coopMapFilter = COOP_MAP_FILTER_NONE );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
+#else
+Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
+Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect = AsciiString::TheEmptyString );		/// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
+#endif
 Bool isValidMap( AsciiString mapName, Bool isMultiplayer );						/// Validate a map
 Image *getMapPreviewImage( AsciiString mapName );
 AsciiString getDefaultMap( Bool isMultiplayer );											/// Find a valid map

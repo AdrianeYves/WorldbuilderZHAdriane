@@ -184,6 +184,7 @@ SinglePlayerLoadScreen::SinglePlayerLoadScreen()
 	m_videoStream = nullptr;
 	m_videoBuffer = nullptr;
 	m_objectiveWin = nullptr;
+	// TheSuperHackers @bugfix AdrianeYves 16/12/2026 Initialize the ambient loop handle, so the destructor never stops a random sound.
 	m_ambientLoopHandle = AHSV_NoSound;
 	for(Int i = 0; i < MAX_OBJECTIVE_LINES; ++i)
 		m_objectiveLines[i] = nullptr;
@@ -202,6 +203,8 @@ SinglePlayerLoadScreen::~SinglePlayerLoadScreen()
 	TheAudio->removeAudioEvent( m_ambientLoopHandle );
 }
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Lets the intro of coop missions change the movie and the mission text.
 Bool SinglePlayerLoadScreen::isMovieInterrupted()
 {
 	return GameClient::isMovieAbortRequested();
@@ -216,6 +219,7 @@ Bool SinglePlayerLoadScreen::showsMissionText() const
 #endif
 }
 
+#endif
 void SinglePlayerLoadScreen::moveWindows( Int frame )
 {
 	enum{
@@ -237,7 +241,12 @@ void SinglePlayerLoadScreen::moveWindows( Int frame )
 	if(frame < STATE_BEGIN || frame > STATE_END)
 		return;
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop missions can have no briefing voice.
 	if( frame == STATE_BEGIN_BRIEFING && !TheCampaignManager->getCurrentMission()->m_briefingVoice.getEventName().isEmpty())
+#else
+	if( frame == STATE_BEGIN_BRIEFING)
+#endif
 	{
 		// add sound support here
 		TheAudio->friend_forcePlayAudioEventRTS(&TheCampaignManager->getCurrentMission()->m_briefingVoice);
@@ -433,15 +442,25 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 		lineName.format("SinglePlayerLoadScreen.wnd:StaticTextCameoText%d",i);
 		m_unitDesc[i] = TheWindowManager->winGetWindowFromId( m_loadScreen,TheNameKeyGenerator->nameToKey( lineName ));
 		DEBUG_ASSERTCRASH(m_unitDesc[i], ("Can't initialize the m_objectiveLines[%d] for the single player loadscreen", i));
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop missions can leave the unit names empty.
 		if(mission->m_unitNames[i].isNotEmpty())
 			GadgetStaticTextSetText(m_unitDesc[i],TheGameText->fetch(mission->m_unitNames[i]));
+#else
+		GadgetStaticTextSetText(m_unitDesc[i],TheGameText->fetch(mission->m_unitNames[i]));
+#endif
 		m_unitDesc[i]->winHide(TRUE);
 	}
 	m_location = TheWindowManager->winGetWindowFromId( m_loadScreen,TheNameKeyGenerator->nameToKey( "SinglePlayerLoadScreen.wnd:StaticTextCameoText3" ));
 	DEBUG_ASSERTCRASH(m_location, ("Can't initialize the m_objectiveWin for the single player loadscreen"));
 	m_location->winHide(TRUE);
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop missions can leave the location empty.
 	if(mission->m_locationNameLabel.isNotEmpty())
 		GadgetStaticTextSetText(m_location, TheGameText->fetch(mission->m_locationNameLabel));
+#else
+	GadgetStaticTextSetText(m_location, TheGameText->fetch(mission->m_locationNameLabel));
+#endif
 
 
 
@@ -558,7 +577,12 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 		Int shiftedPercent = -FRAME_FUDGE_ADD + 1;
 		while (m_videoStream->frameIndex() < m_videoStream->frameCount() - 1 )
 		{
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 See isMovieInterrupted.
 			if (isMovieInterrupted())
+#else
+			if (GameClient::isMovieAbortRequested())
+#endif
 			{
 				break;
 			}
@@ -572,8 +596,15 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 			m_videoStream->frameDecompress();
 			m_videoStream->frameRender(m_videoBuffer);
 
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 16/12/2026 See showsMissionText.
 			if (showsMissionText())
 				moveWindows( m_videoStream->frameIndex());
+#else
+#if RTS_GENERALS
+			moveWindows( m_videoStream->frameIndex());
+#endif
+#endif
 
 			m_videoStream->frameNext();
 

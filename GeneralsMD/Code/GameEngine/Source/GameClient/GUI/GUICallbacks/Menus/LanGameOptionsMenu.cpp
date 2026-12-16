@@ -325,12 +325,15 @@ void StartPressed()
 			TheLAN->OnChat(L"SYSTEM", TheLAN->GetLocalIP(), text, LANAPI::LANCHAT_SYSTEM);
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are not transferred, so everybody must have them.
 	UnicodeString missingMapText;
 	if (CoopLobby::isPlayerMissingMap(*myGame, missingMapText))
 	{
 		TheLAN->RequestChat(missingMapText, LANAPIInterface::LANCHAT_SYSTEM);	// tells everybody
 		return;
 	}
+#endif
 
 	// see if everyone's accepted and count the number of players in the game
 	UnicodeString mapDisplayName;
@@ -639,6 +642,8 @@ static void handleStartingCashSelection()
   }
 }
 
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Difficulty of coop campaigns.
 static void handleCoopDifficultyChange()
 {
 	LANGameInfo *myGame = TheLAN->GetMyGame();
@@ -655,6 +660,7 @@ static void handleCoopDifficultyChange()
 		lanUpdateSlotList(); // Update the accepted button UI
 	}
 }
+#endif
 
 static void handleLimitSuperweaponsClick()
 {
@@ -692,8 +698,11 @@ void lanUpdateSlotList()
 		return;
 	UpdateSlotList( TheLAN->GetMyGame(), comboBoxPlayer, comboBoxColor,
 		comboBoxPlayerTemplate, comboBoxTeam, buttonAccept, buttonStart, buttonMapStartPosition);
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop lobby.
 	CoopLobby::updateCashDisplay(TheLAN->GetMyGame(), comboBoxStartingCash);
 	CoopDifficultySelector::update(TheLAN->GetMyGame(), comboBoxStartingCash);
+#endif
 
 	updateMapStartSpots(TheLAN->GetMyGame(), buttonMapStartPosition);
 }
@@ -898,7 +907,10 @@ void LanGameOptionsMenuInit( WindowLayout *layout, void *userData )
 		game->setMap(mapName);
     game->setStartingCash( pref.getStartingCash() );
     game->setSuperweaponRestriction( pref.getSuperweaponRestricted() ? 1 : 0 );
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Difficulty of coop campaigns.
 		CoopDifficultySelector::restore(*game, pref);
+#endif
 		if (mapData != nullptr)
 		{
 			TheLAN->GetMyGame()->getSlot(0)->setMapAvailability(true);
@@ -1192,10 +1204,13 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
         {
           handleStartingCashSelection();
         }
+#if ENABLE_COOP_CAMPAIGN
+				// TheSuperHackers @feature AdrianeYves 16/12/2026 Difficulty of coop campaigns.
 				else if (CoopDifficultySelector::handleSelection(control, TheLAN->GetMyGame()))
 				{
 					handleCoopDifficultyChange();
 				}
+#endif
         else
         {
 				  for (Int i = 0; i < MAX_SLOTS; i++)

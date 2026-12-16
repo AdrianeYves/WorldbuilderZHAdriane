@@ -2510,6 +2510,8 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 				pScriptAction->m_parms[2] = newInstance(Parameter)(Parameter::BOOLEAN, 1);
 			}
 			break;
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Votes of coop campaigns.
 		case COOP_CALL_VOTE:
 			// The first version had no options to pause the game, block the input and hide the background.
 			while (pScriptAction->m_numParms >= 4 && pScriptAction->m_numParms < 7)
@@ -2518,6 +2520,7 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 				pScriptAction->m_numParms++;
 			}
 			break;
+#endif
 		case SKIRMISH_BUILD_BASE_DEFENSE_FRONT:
 			if (pScriptAction->m_numParms == 1)
 			{

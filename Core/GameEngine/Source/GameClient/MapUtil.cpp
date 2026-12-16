@@ -231,8 +231,11 @@ static Bool loadMap( AsciiString filename )
 
 	m_waypoints = NEW WaypointMap;
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Reads the coop sides of the map for the map cache.
 	CoopMapInfo::reset();
 	file.registerParser( "SidesList", AsciiString::TheEmptyString, CoopMapInfo::parseSidesChunk );
+#endif
 	file.registerParser( "HeightMapData", AsciiString::TheEmptyString, ParseSizeOnlyInChunk );
 	file.registerParser( "WorldInfo", AsciiString::TheEmptyString, ParseWorldDictDataChunk );
 	file.registerParser( "ObjectsList", AsciiString::TheEmptyString, ParseObjectsDataChunk );
@@ -646,7 +649,10 @@ Bool MapCache::addMap(
 	md.m_waypoints.update();
 	md.m_numPlayers = md.m_waypoints.m_numStartSpots;
 	md.m_isMultiplayer = (md.m_numPlayers >= 2);
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps count as multiplayer maps.
 	CoopMapInfo::applyToMetaData(md);
+#endif
 	md.m_timestamp.m_highTimeStamp = fileInfo.timestampHigh;
 	md.m_timestamp.m_lowTimeStamp = fileInfo.timestampLow;
 	md.m_supplyPositions = m_supplyPositions;
@@ -765,7 +771,10 @@ struct MapListBoxData
 		, mapToSelect()
 		, selectionIndex(0) // always select *something*
 		, isMultiplayer(false)
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 		, coopMapFilter(COOP_MAP_FILTER_NONE)
+#endif
 	{
 	}
 
@@ -783,7 +792,10 @@ struct MapListBoxData
 	AsciiString mapToSelect;
 	Int selectionIndex;
 	Bool isMultiplayer;
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 	CoopMapFilter coopMapFilter;
+#endif
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -902,12 +914,15 @@ static Bool addMapCollectionToMapListbox(
 		}
 		*/
 
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 		if (lbData.coopMapFilter != COOP_MAP_FILTER_NONE)
 		{
 			const Bool wantsCoopMap = lbData.coopMapFilter == COOP_MAP_FILTER_ONLY_COOP;
 			if (CoopMapInfo::isCoopMap(mapCacheIt->second) != wantsCoopMap)
 				continue;
 		}
+#endif
 
 		const Bool ok = addMapToMapListbox(lbData, mapDir, mapCacheIt->first, mapCacheIt->second);
 
@@ -921,7 +936,12 @@ static Bool addMapCollectionToMapListbox(
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect, CoopMapFilter coopMapFilter )
+#else
+Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
+#endif
 {
 	if(!TheMapCache)
 		return -1;
@@ -935,7 +955,10 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 	lbData.numColumns = GadgetListBoxGetNumColumns( listbox );
 	lbData.mapToSelect = mapToSelect;
 	lbData.isMultiplayer = isMultiplayer;
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 	lbData.coopMapFilter = coopMapFilter;
+#endif
 
 	if (lbData.numColumns > 1)
 	{
@@ -1004,7 +1027,12 @@ Int populateMapListboxNoReset( GameWindow *listbox, Bool useSystemMaps, Bool isM
 //-------------------------------------------------------------------------------------------------
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
+#if ENABLE_COOP_CAMPAIGN
+// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect, CoopMapFilter coopMapFilter )
+#else
+Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect )
+#endif
 {
 	if(!TheMapCache)
 		return -1;
@@ -1015,7 +1043,12 @@ Int populateMapListbox( GameWindow *listbox, Bool useSystemMaps, Bool isMultipla
 	// reset the listbox content
 	GadgetListBoxReset( listbox );
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop maps are listed in their own category.
 	return populateMapListboxNoReset( listbox, useSystemMaps, isMultiplayer, mapToSelect, coopMapFilter );
+#else
+	return populateMapListboxNoReset( listbox, useSystemMaps, isMultiplayer, mapToSelect );
+#endif
 }
 
 
@@ -1045,7 +1078,12 @@ AsciiString getDefaultMap( Bool isMultiplayer )
 	MapCache::iterator it = TheMapCache->begin();
 	for (; it != TheMapCache->end(); ++it)
 	{
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 A coop map is never the default map.
 		if (isMultiplayer == it->second.m_isMultiplayer && !CoopMapInfo::isCoopMap(it->second))
+#else
+		if (isMultiplayer == it->second.m_isMultiplayer)
+#endif
 		{
 			return it->first;
 		}

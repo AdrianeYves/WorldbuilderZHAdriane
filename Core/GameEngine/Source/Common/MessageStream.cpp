@@ -648,8 +648,11 @@ const char *GameMessage::getCommandTypeAsString(GameMessage::Type t)
 	CASE_LABEL(MSG_LOGIC_CRC)
 	CASE_LABEL(MSG_SET_MINE_CLEARING_DETAIL)
 	CASE_LABEL(MSG_ENABLE_RETALIATION_MODE)
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Network messages of coop campaigns.
 	CASE_LABEL(MSG_COOP_DEBUG_CHEAT)
 	CASE_LABEL(MSG_COOP_VOTE)
+#endif
 	CASE_LABEL(MSG_BEGIN_DEBUG_NETWORK_MESSAGES)
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)

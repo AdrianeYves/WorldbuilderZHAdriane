@@ -28,6 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+#include "Common/GameDefines.h"
 
 #include "Common/GameType.h"
 #include "Common/GameMemory.h"
@@ -242,7 +243,10 @@ public:
 	virtual const ConditionTemplate *getConditionTemplate( Int ndx); ///< Get the template for a script Condition.
 	virtual void startEndGameTimer(); ///< Starts the end game timer after a mission is won or lost.
 	Bool isGameEnding() { return m_endGameTimer >= 0;	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 	void setEndGameTimer(Int frames) { m_endGameTimer = frames; }	///< Changes how long the end of the game is shown.
+#endif
 	virtual void startQuickEndGameTimer(); ///< Starts the quick end game timer after a campaign is won or lost.
 	virtual void startCloseWindowTimer(); ///< Starts the timer to close windows after a mission is won or lost.
 	virtual void runScript(const AsciiString& scriptName, Team *pThisTeam=nullptr); ///<  Runs a script.

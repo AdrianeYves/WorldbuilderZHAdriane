@@ -326,7 +326,10 @@ void GameInfo::reset()
 	m_mapSize = 0;
   m_superweaponRestriction = 0;
   m_startingCash = TheGlobalData->m_defaultStartingCash;
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Options of coop games.
 	m_coopOptions = CoopOptions();
+#endif
 
 	for (Int i=0; i<MAX_SLOTS; ++i)
 	{
@@ -997,6 +1000,8 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 		game.getStartingCash().countMoney(), game.oldFactionsOnly() ? 'Y' : 'N' );
 #endif
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Options of coop games.
 	// Only coop games have these, so the options of all other games stay compatible.
 	if (!game.getCoopOptions().isDefault())
 	{
@@ -1004,6 +1009,7 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 		optionsString.concat(game.getCoopOptions().toString());
 		optionsString.concat(';');
 	}
+#endif
 
 	//add player info for each slot
 	optionsString.concat(slotListID);
@@ -1129,7 +1135,10 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 	Int useStats = TRUE;
   Money startingCash = TheGlobalData->m_defaultStartingCash;
   UnsignedShort restriction = 0; // Always the default
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Options of coop games.
 	CoopOptions coopOptions;
+#endif
 
 	Bool sawMap = FALSE;
 	Bool sawMapCRC = FALSE;
@@ -1249,6 +1258,8 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
       oldFactionsOnly = ( val.compareNoCase( "Y" ) == 0 );
       sawOldFactions = TRUE;
     }
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Options of coop games.
 		else if (key.compare("CO") == 0)
 		{
 			if (!coopOptions.fromString(val.str()))
@@ -1257,6 +1268,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 				break;
 			}
 		}
+#endif
 		else if (key.getLength() == 1 && *key.str() == slotListID)
 		{
 			sawSlotlist = true;
@@ -1625,7 +1637,10 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		game->setSuperweaponRestriction(restriction);
 		game->setStartingCash(startingCash);
 		game->setOldFactionsOnly(oldFactionsOnly);
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 16/12/2026 Options of coop games.
 		game->setCoopOptions(coopOptions);
+#endif
 
 		return true;
 	}

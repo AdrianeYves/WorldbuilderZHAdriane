@@ -362,10 +362,13 @@ void VictoryConditions::cachePlayerPtrs()
 	if (!TheRecorder->isMultiplayer())
 		return;
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 	// Coop maps decide victory and defeat with their own scripts. The multiplayer rules would
 	// destroy every side that owns no buildings.
 	if (CoopCampaign::isActive())
 		return;
+#endif
 
 	Int playerCount = 0;
 	const PlayerTemplate *civTemplate = ThePlayerTemplateStore->findPlayerTemplate( NAMEKEY("FactionCivilian") );

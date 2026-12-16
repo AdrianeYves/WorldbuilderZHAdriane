@@ -5240,6 +5240,8 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 1;
 	curTemplate->m_uiStrings[0] = "Show Weather = ";
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Votes of coop campaigns.
 	curTemplate = &m_actionTemplates[ScriptAction::COOP_CALL_VOTE];
 	curTemplate->m_internalName = "COOP_CALL_VOTE";
 	curTemplate->m_uiName = "Coop_/Call a vote to set a flag.";
@@ -5273,6 +5275,7 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 2;
 	curTemplate->m_uiStrings[0] = "The vote on ";
 	curTemplate->m_uiStrings[1] = " is finished.";
+#endif
 
 	Int i;
 	for (i=0; i<Condition::NUM_ITEMS; i++) {
@@ -5309,8 +5312,11 @@ void ScriptEngine::reset()
 	if (TheScriptConditions) {
 		TheScriptConditions->reset();
 	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
 	CoopVote::reset();
 	CoopPopup::close();
+#endif
 	m_numCounters = 1;
 	m_numAttackInfo = 1;
 	m_numFlags = 1;
@@ -5565,7 +5571,10 @@ void ScriptEngine::update()
 		particleEditorUpdate();
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Votes of coop campaigns.
 	CoopVote::update();
+#endif
 
 	if (m_closeWindowTimer>0) {
 		m_closeWindowTimer--;
@@ -5586,9 +5595,12 @@ void ScriptEngine::update()
 		return;
 	}
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 16/12/2026 Votes of coop campaigns can pause the game.
 	if (CoopVote::isPausingGame()) {
 		return; // scripts and their timers wait for the vote
 	}
+#endif
 
 	if (m_fade!=FADE_NONE) {
 		updateFades();
