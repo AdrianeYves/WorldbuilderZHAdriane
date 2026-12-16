@@ -39,6 +39,9 @@ void applyToMap(const GameInfo& gameInfo);
 /// Returns the cash that a player gets if a script sets their cash to the given amount.
 Int scaleScriptCash(const Player& player, Int cash);
 
+/// Number of players after the first in the running coop game, which the enemy percents are multiplied with.
+Int getNumExtraPlayers();
+
 /// Returns the max health that the object gets instead of the given one. Only enemy buildings change.
 Real getBuildingMaxHealth(const Object* obj, Real maxHealth);
 

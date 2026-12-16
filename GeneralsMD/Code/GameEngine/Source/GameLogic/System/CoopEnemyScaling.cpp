@@ -200,6 +200,14 @@ Int scaleScriptCash(const Player& player, Int cash)
 }
 
 //-------------------------------------------------------------------------------------------------
+Int getNumExtraPlayers()
+{
+	if (!TheGameInfo || !CoopCampaign::isActive())
+		return 0;
+	return getNumExtraPlayers(*TheGameInfo);
+}
+
+//-------------------------------------------------------------------------------------------------
 Real getBuildingMaxHealth(const Object* obj, Real maxHealth)
 {
 	if (!TheGameInfo || !obj || maxHealth <= 0.0f || TheGameInfo->getCoopOptions().enemyBuildingHealthPercent <= 0)

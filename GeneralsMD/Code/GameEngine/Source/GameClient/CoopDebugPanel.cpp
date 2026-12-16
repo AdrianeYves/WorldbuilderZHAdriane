@@ -34,8 +34,10 @@
 #include "GameClient/KeyDefs.h"
 #include "GameClient/Shell.h"
 #include "GameLogic/CoopDebug.h"
+#include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameNetwork/GameInfo.h"
 
 namespace CoopDebugPanel
 {
@@ -45,6 +47,7 @@ enum View
 	VIEW_NONE,
 	VIEW_CHEATS,
 	VIEW_TEAMS,
+	VIEW_SETTINGS,	///< the coop options that the host sent
 };
 
 enum Filter
@@ -348,6 +351,72 @@ static void drawTeams(Int x, Int y, Int charWidth)
 }
 
 //-------------------------------------------------------------------------------------------------
+static void drawSetting(const char* name, const AsciiString& value, Int x, Int& y, Int charWidth)
+{
+	drawText(AsciiString(name), x, y, 26 * charWidth, PANEL_COLOR_DIM);
+	drawText(value, x + 27 * charWidth, y, 32 * charWidth, PANEL_COLOR_TEXT);
+	y += getRowHeight();
+}
+
+//-------------------------------------------------------------------------------------------------
+static AsciiString formatEnemyPercent(Int percentPerPlayer, Int numExtraPlayers)
+{
+	AsciiString text;
+	if (percentPerPlayer <= 0)
+		text = "off";
+	else
+		text.format("+%d%%  (%d%% x %d extra players)", percentPerPlayer * numExtraPlayers, percentPerPlayer, numExtraPlayers);
+	return text;
+}
+
+//-------------------------------------------------------------------------------------------------
+static void drawSettings(Int x, Int y, Int charWidth)
+{
+	const Int numLines = 12;
+	drawBackground(x, y, 60 * charWidth + 2 * MARGIN, numLines * getRowHeight() + 2 * MARGIN);
+	x += MARGIN;
+	y += MARGIN;
+
+	if (!TheGameInfo)
+	{
+		drawText(AsciiString("No game info"), x, y, 30 * charWidth, PANEL_COLOR_DIM);
+		return;
+	}
+
+	// These are the options that the host sent, so they are the same for everybody.
+	const CoopOptions& options = TheGameInfo->getCoopOptions();
+	const Int numExtraPlayers = CoopEnemyScaling::getNumExtraPlayers();
+	static const char* const difficultyNames[] = { "Easy", "Normal", "Hard" };
+	static_assert(ARRAY_SIZE(difficultyNames) == DIFFICULTY_COUNT, "Incorrect array size");
+	AsciiString text;
+
+	text = (options.difficulty >= 0 && options.difficulty < DIFFICULTY_COUNT) ? difficultyNames[options.difficulty] : "?";
+	drawSetting("Difficulty", text, x, y, charWidth);
+	text.format("%d", numExtraPlayers);
+	drawSetting("Extra players", text, x, y, charWidth);
+	drawSetting("Enemy units", formatEnemyPercent(options.enemyUnitsPercent, numExtraPlayers), x, y, charWidth);
+	drawSetting("Enemy money", formatEnemyPercent(options.enemyMoneyPercent, numExtraPlayers), x, y, charWidth);
+	drawSetting("Enemy build speed", formatEnemyPercent(options.enemyBuildSpeedPercent, numExtraPlayers), x, y, charWidth);
+	drawSetting("Enemy building health", formatEnemyPercent(options.enemyBuildingHealthPercent, numExtraPlayers), x, y, charWidth);
+	drawSetting("Disable money selector", AsciiString(options.isCashLocked ? "Yes" : "No"), x, y, charWidth);
+	drawSetting("On host leave", AsciiString(CoopOptions::OnHostLeaveNames[options.onHostLeave]), x, y, charWidth);
+	drawSetting("Share money", AsciiString(options.isMoneyShared ? "Yes" : "No"), x, y, charWidth);
+	drawSetting("Share tech bonuses", AsciiString(options.isTechShared ? "Yes" : "No"), x, y, charWidth);
+
+	text.clear();
+	for (Int coopIndex = 2; coopIndex <= MAX_SLOTS; ++coopIndex)
+	{
+		if ((options.removeIfEmptyMask & (1 << (coopIndex - 1))) == 0)
+			continue;
+		AsciiString name;
+		name.format(text.isEmpty() ? "%d" : ", %d", coopIndex);
+		text.concat(name);
+	}
+	drawSetting("Remove if empty (players)", text.isEmpty() ? AsciiString("none") : text, x, y, charWidth);
+	drawSetting("Options text", options.toString(), x, y, charWidth);
+}
+
+//-------------------------------------------------------------------------------------------------
 void draw()
 {
 	if (!CoopDebug::isEnabled())
@@ -376,16 +445,19 @@ void draw()
 
 	s_region.lo.x = x;
 	s_region.lo.y = y;
-	drawBackground(x, y, 46 * charWidth, rowHeight + 2);
+	drawBackground(x, y, 57 * charWidth, rowHeight + 2);
 	drawButton("Cheats", x + 2, y + 2, 10 * charWidth, ACTION_TOGGLE_VIEW, VIEW_CHEATS, s_view == VIEW_CHEATS);
 	drawButton("Enemy teams", x + 2 + 11 * charWidth, y + 2, 15 * charWidth, ACTION_TOGGLE_VIEW, VIEW_TEAMS, s_view == VIEW_TEAMS);
-	drawText("Ctrl+D: hide", x + 2 + 28 * charWidth, y + 4, 17 * charWidth, PANEL_COLOR_DIM);
+	drawButton("Settings", x + 2 + 27 * charWidth, y + 2, 11 * charWidth, ACTION_TOGGLE_VIEW, VIEW_SETTINGS, s_view == VIEW_SETTINGS);
+	drawText("Ctrl+D: hide", x + 2 + 39 * charWidth, y + 4, 17 * charWidth, PANEL_COLOR_DIM);
 	y += rowHeight + 4;
 
 	if (s_view == VIEW_CHEATS)
 		drawCheats(x, y, charWidth);
 	else if (s_view == VIEW_TEAMS)
 		drawTeams(x, y, charWidth);
+	else if (s_view == VIEW_SETTINGS)
+		drawSettings(x, y, charWidth);
 }
 
 //-------------------------------------------------------------------------------------------------
