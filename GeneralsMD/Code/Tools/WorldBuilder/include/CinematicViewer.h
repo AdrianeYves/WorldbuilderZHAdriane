@@ -93,6 +93,7 @@ protected:
 	afx_msg void OnPlay();
 	afx_msg void OnPlaySelected();
 	afx_msg void OnStop();
+	afx_msg void OnPreviewInGame();
 	afx_msg void OnTimer(UINT nIDEvent);
 	afx_msg void OnItemChanged(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnDblclkList(NMHDR* pNMHDR, LRESULT* pResult);

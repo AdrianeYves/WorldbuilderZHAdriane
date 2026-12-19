@@ -24,9 +24,12 @@
 #include "WorldBuilderDoc.h"
 #include "WHeightMapEdit.h"
 #include "wbview3d.h"
+#include "WBAudioManager.h"
+#include "Common/AudioEventRTS.h"
 #include "Common/GlobalData.h"
 #include "Common/MapObject.h"
 #include "Common/WellKnownKeys.h"
+#include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/TerrainLogic.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
@@ -286,16 +289,78 @@ static Bool doCameraAction(ScriptAction *pAction)
 	return true;
 }
 
+/// ScriptEngine::setFade and updateFades, which are protected there. Same code, same numbers.
+struct CinematicFade
+{
+	Int		m_fade;		///< ScriptEngine::TFade
+	Real	m_minFade, m_maxFade, m_curFadeValue;
+	Int		m_curFadeFrame, m_fadeFramesIncrease, m_fadeFramesHold, m_fadeFramesDecrease;
+
+	CinematicFade() : m_fade(ScriptEngine::FADE_NONE), m_minFade(0), m_maxFade(0), m_curFadeValue(0),
+		m_curFadeFrame(0), m_fadeFramesIncrease(0), m_fadeFramesHold(0), m_fadeFramesDecrease(0) {}
+
+	void setFade(ScriptAction *pAction)
+	{
+		switch (pAction->getActionType()) {
+			default:	m_fade = ScriptEngine::FADE_NONE; return;
+			case ScriptAction::CAMERA_FADE_ADD: m_fade = ScriptEngine::FADE_ADD; break;
+			case ScriptAction::CAMERA_FADE_SUBTRACT: m_fade = ScriptEngine::FADE_SUBTRACT; break;
+			case ScriptAction::CAMERA_FADE_SATURATE: m_fade = ScriptEngine::FADE_SATURATE; break;
+			case ScriptAction::CAMERA_FADE_MULTIPLY: m_fade = ScriptEngine::FADE_MULTIPLY; break;
+		}
+		m_curFadeFrame = 0;
+		m_minFade = getParmReal(pAction, 0);
+		m_maxFade = getParmReal(pAction, 1);
+		m_fadeFramesIncrease = getParmInt(pAction, 2);
+		m_fadeFramesHold = getParmInt(pAction, 3);
+		m_fadeFramesDecrease = getParmInt(pAction, 4);
+		m_curFadeValue = m_minFade;
+		if (m_fadeFramesIncrease == 0) {
+			updateFades();
+		}
+	}
+
+	void updateFades()
+	{
+		m_curFadeFrame++;
+		Int fade = m_curFadeFrame;
+		Real factor;
+		if (fade <= m_fadeFramesIncrease) {
+			factor = (Real)m_curFadeFrame/m_fadeFramesIncrease;
+			m_curFadeValue = m_minFade + factor*(m_maxFade-m_minFade);
+			return;
+		}
+		fade -= m_fadeFramesIncrease;
+		if (fade <= m_fadeFramesHold) {
+			m_curFadeValue = m_maxFade;
+			return;
+		}
+		fade -= m_fadeFramesHold;
+		if (fade <= m_fadeFramesDecrease) {
+			Int divisor = m_fadeFramesDecrease+1;
+			if (divisor == 0) divisor = 1;
+			factor = (Real)fade/divisor;
+			m_curFadeValue = m_maxFade + factor*(m_minFade-m_maxFade);
+			return;
+		}
+		// time is up.
+		m_fade = ScriptEngine::FADE_NONE;
+	}
+};
+
 //-------------------------------------------------------------------------------------------------
 /// One playback of a folder, frame by frame, like the script engine runs it.
 class CinematicRun
 {
 public:
 	CinematicRun(SidesList& sides, CinematicScriptVec& scripts, Bool record);
+	~CinematicRun();
+	void setSoundOn(Bool on) { m_soundOn = on; }	///< off while skipping ahead
 	Bool step();					///< one frame. Returns false when everything has run.
 	Bool hasFired(Int ndx) const { return m_fired[ndx]; }
 	Int getFrame() const { return m_frame; }
 	Bool isLetterboxed() const { return m_letterbox; }
+	const CinematicFade& getFade() const { return m_fade; }
 	AsciiString getMissing() const { return m_missing; }
 
 protected:
@@ -310,6 +375,11 @@ protected:
 	Int									m_frame;
 	Bool								m_letterbox;
 	AsciiString					m_missing;		///< waypoints and units that were not found
+	CinematicFade				m_fade;
+	Bool								m_soundOn;
+	Bool								m_playedSound;
+
+	Bool doSoundAction(ScriptAction *pAction);
 
 	Int findScript(const AsciiString& name);
 	Bool isEligible(Int ndx);
@@ -320,7 +390,8 @@ protected:
 };
 
 CinematicRun::CinematicRun(SidesList& sides, CinematicScriptVec& scripts, Bool record) :
-	m_sides(sides), m_scripts(scripts), m_record(record), m_frame(0), m_letterbox(false)
+	m_sides(sides), m_scripts(scripts), m_record(record), m_frame(0), m_letterbox(false),
+	m_soundOn(false), m_playedSound(false)
 {
 	m_fired.resize(scripts.size(), false);
 	m_enabled.resize(scripts.size(), false);
@@ -367,6 +438,37 @@ CinematicRun::CinematicRun(SidesList& sides, CinematicScriptVec& scripts, Bool r
 	s_camera->setZoomToDefault();
 	s_camera->lookAt(&pos);
 	s_camera->forceRedraw();
+}
+
+CinematicRun::~CinematicRun()
+{
+	if (m_playedSound && TheAudio != NULL) {
+		TheWBAudio()->stopEverything();
+	}
+}
+
+/// The sound actions, like doPlaySoundEffect, doSpeechPlay and doMusicTrackChange, always as 2D sounds.
+Bool CinematicRun::doSoundAction(ScriptAction *pAction)
+{
+	const Int type = pAction->getActionType();
+	if (type != ScriptAction::PLAY_SOUND_EFFECT && type != ScriptAction::PLAY_SOUND_EFFECT_AT
+		&& type != ScriptAction::SOUND_PLAY_NAMED && type != ScriptAction::SPEECH_PLAY
+		&& type != ScriptAction::MUSIC_SET_TRACK) {
+		return false;
+	}
+	if (!m_soundOn || TheAudio == NULL) return true;
+	AudioEventRTS event(getParmString(pAction, 0));
+	event.setAudioEventInfo(TheAudio->findAudioEventInfo(event.getEventName()));
+	if (event.getAudioEventInfo() == NULL) return true;
+	if (type == ScriptAction::MUSIC_SET_TRACK) {
+		TheWBAudio()->stopMusic(getParmInt(pAction, 1) != 0);
+		event.setShouldFade(getParmInt(pAction, 2) != 0);
+	} else if (type == ScriptAction::SPEECH_PLAY) {
+		event.setUninterruptable(getParmInt(pAction, 1) == 0);
+	}
+	TheWBAudio()->playScriptEvent(&event);
+	m_playedSound = true;
+	return true;
 }
 
 Int CinematicRun::findScript(const AsciiString& name)
@@ -474,7 +576,15 @@ void CinematicRun::runActions(Script *pScript, Int depth)
 			case ScriptAction::CAMERA_LETTERBOX_END:
 				m_letterbox = false;
 				break;
+			case ScriptAction::CAMERA_FADE_ADD:
+			case ScriptAction::CAMERA_FADE_SUBTRACT:
+			case ScriptAction::CAMERA_FADE_SATURATE:
+			case ScriptAction::CAMERA_FADE_MULTIPLY:
+				// WbView3d draws it like W3DStatusCircle does in the game.
+				m_fade.setFade(pAction);
+				break;
 			default:
+				if (doSoundAction(pAction)) break;
 				if (isCameraAction(pAction->getActionType()) && !doCameraAction(pAction)) {
 					if (strstr(m_missing.str(), name.str()) == NULL) {
 						if (m_missing.isNotEmpty()) m_missing.concat(", ");
@@ -523,6 +633,9 @@ Bool CinematicRun::step()
 
 	Bool moving = s_camera->updateCameraMovements();
 	s_camera->forceRedraw();	// the game does this in W3DView::update after a scripted movement
+	if (m_fade.m_fade != ScriptEngine::FADE_NONE) {
+		m_fade.updateFades();	// as ScriptEngine::update does every frame
+	}
 	m_frame++;
 
 	if (firedAny || moving || !s_camera->isCameraMovementFinished() || hasPendingTimer()) {
@@ -714,6 +827,7 @@ BEGIN_MESSAGE_MAP(CinematicsDialog, CDialog)
 	ON_BN_CLICKED(IDC_CINE_PLAY, OnPlay)
 	ON_BN_CLICKED(IDC_CINE_PLAYSEL, OnPlaySelected)
 	ON_BN_CLICKED(IDC_CINE_STOP, OnStop)
+	ON_BN_CLICKED(IDC_CINE_INGAME, OnPreviewInGame)
 	ON_WM_TIMER()
 	ON_WM_ACTIVATE()
 	ON_NOTIFY(LVN_ITEMCHANGED, IDC_CINE_LIST, OnItemChanged)
@@ -868,7 +982,7 @@ static void showCamera(CinematicRun *pRun)
 	CWorldBuilderDoc *pDoc = CWorldBuilderDoc::GetActiveDoc();
 	WbView3d *p3View = pDoc ? pDoc->Get3DView() : NULL;
 	if (p3View == NULL || s_camera == NULL) return;
-	p3View->setCinematicCamera(s_camera->get3DCamera(), pRun->isLetterboxed());
+	p3View->setCinematicCamera(s_camera->get3DCamera(), pRun->isLetterboxed(), pRun->getFade().m_fade, pRun->getFade().m_curFadeValue);
 	p3View->Invalidate(false);
 }
 
@@ -883,6 +997,7 @@ void CinematicsDialog::startPlayback(Int fromScript)
 		while (!m_run->hasFired(fromScript) && m_run->step()) {
 		}
 	}
+	m_run->setSoundOn(true);	// sounds from here on, not those that were skipped
 	showCamera(m_run);
 	showTime(m_run->getFrame());
 	SetTimer(PLAY_TIMER_ID, TheW3DFrameLengthInMsec, NULL);
@@ -950,6 +1065,61 @@ void CinematicsDialog::OnPlaySelected()
 void CinematicsDialog::OnStop()
 {
 	stopPlayback();
+}
+
+/// Starts the game on this map, so the cinematic runs with the real units, pathing, damage and sound.
+/// The game needs -file, which only builds with ENABLE_WORLDBUILDER_PREVIEW (or debug builds) accept.
+void CinematicsDialog::OnPreviewInGame()
+{
+	CWorldBuilderDoc *pDoc = CWorldBuilderDoc::GetActiveDoc();
+	if (pDoc == NULL) return;
+	if (pDoc->IsModified() || pDoc->getMapPath().IsEmpty()) {
+		if (AfxMessageBox("The game loads the saved map. Save it now?", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
+		if (!pDoc->DoFileSave()) return;
+	}
+
+	// The game turns Maps\Name.map into Maps\Name\Name.map (ConvertShortMapPathToLongMapPath),
+	// so give it the folder above the map folder.
+	char path[_MAX_PATH];
+	strncpy(path, pDoc->getMapPath(), _MAX_PATH-1);
+	path[_MAX_PATH-1] = 0;
+	char *fileName = strrchr(path, '\\');
+	if (fileName == NULL) return;
+	*fileName++ = 0;
+	char *folderName = strrchr(path, '\\');
+	AsciiString stem = fileName;
+	if (stem.endsWithNoCase(".map")) {
+		for (Int i = 0; i < 4; i++) stem.removeLastChar();
+	}
+	if (folderName == NULL || stem.compareNoCase(folderName+1) != 0) {
+		AfxMessageBox("The map has to be in a folder with the same name as the map, like Maps\\Name\\Name.map.", MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+	*folderName = 0;
+	AsciiString shortPath;
+	shortPath.format("%s\\%s", path, fileName);
+
+	// The game is next to WorldBuilder.
+	char exe[_MAX_PATH];
+	::GetModuleFileName(NULL, exe, _MAX_PATH);
+	char *slash = strrchr(exe, '\\');
+	if (slash) slash[1] = 0;
+	AsciiString exeDir = exe;
+	AsciiString exePath = exeDir;
+	exePath.concat("generalszh.exe");
+	if (::GetFileAttributes(exePath.str()) == 0xFFFFFFFF) {
+		AsciiString msg;
+		msg.format("generalszh.exe was not found next to WorldBuilder:\n%s", exeDir.str());
+		AfxMessageBox(msg.str(), MB_OK | MB_ICONEXCLAMATION);
+		return;
+	}
+	stopPlayback();
+
+	AsciiString args;
+	args.format("-win -file \"%s\"", shortPath.str());
+	if ((Int)::ShellExecute(GetSafeHwnd(), "open", exePath.str(), args.str(), exeDir.str(), SW_SHOWNORMAL) <= 32) {
+		AfxMessageBox("The game could not be started.", MB_OK | MB_ICONEXCLAMATION);
+	}
 }
 
 void CinematicsDialog::OnDblclkList(NMHDR* pNMHDR, LRESULT* pResult)

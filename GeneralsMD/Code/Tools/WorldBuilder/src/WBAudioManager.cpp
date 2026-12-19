@@ -170,3 +170,62 @@ void WBAudioManager::stopEverything()
 	stopAllAudioImmediately();
 	removeAllAudioRequests();
 }
+
+AudioHandle WBAudioManager::previewEvent( const AsciiString &eventName )
+{
+	if (getDevice() == NULL || eventName.isEmpty())
+	{
+		return 0;
+	}
+	const AudioEventInfo *info = findAudioEventInfo( eventName );
+	if (info == NULL)
+	{
+		return 0;
+	}
+	stopPreview();
+	// No owner and no position, so the engine plays it as a 2D sound (AudioEventRTS::isPositionalAudio).
+	AudioEventRTS event( eventName );
+	event.setAudioEventInfo( info );
+	m_previewHandle = playScriptEvent( &event );
+	return m_previewHandle;
+}
+
+AudioHandle WBAudioManager::playScriptEvent( const AudioEventRTS *event )
+{
+	AudioHandle handle = addAudioEvent( event );
+	if (handle < AHSV_FirstHandle)
+	{
+		handle = 0;
+	}
+	m_lastUpdateTime = 0;	// let the next update() run right away
+	return handle;
+}
+
+void WBAudioManager::stopMusic( Bool fade )
+{
+	if (getDevice() != NULL)
+	{
+		ScopedMilesLock lock;
+		removeAudioEvent( fade ? AHSV_StopTheMusicFade : AHSV_StopTheMusic );
+	}
+}
+
+void WBAudioManager::stopPreview()
+{
+	if (m_previewHandle != 0 && getDevice() != NULL)
+	{
+		ScopedMilesLock lock;
+		removeAudioEvent( m_previewHandle );
+	}
+	m_previewHandle = 0;
+}
+
+Bool WBAudioManager::isBusy()
+{
+	if (getDevice() == NULL)
+	{
+		return FALSE;
+	}
+	ScopedMilesLock lock;
+	return !m_audioRequests.empty() || !m_playingSounds.empty() || !m_playing3DSounds.empty() || !m_playingStreams.empty();
+}
