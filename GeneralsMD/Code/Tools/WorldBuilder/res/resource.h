@@ -718,6 +718,7 @@
 #define IDC_CINE_STOP                   1435
 #define IDC_CINE_TIME                   1436
 #define IDC_CINE_INFO                   1437
+#define IDC_CINE_INGAME                 1438
 #define ID_BRUSH_TOOL                   32771
 #define IDM_ShowGrid                    32772
 #define ID_FEATHERTOOL                  32791

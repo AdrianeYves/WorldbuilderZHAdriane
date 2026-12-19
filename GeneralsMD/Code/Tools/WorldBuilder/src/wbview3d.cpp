@@ -91,6 +91,7 @@
 #include "WorldBuilder.h"
 #include "WaveEditorTool.h"	// WaveEditorTool::isEditorActive() gates the wave-track flush()
 #include "wbview3d.h"
+#include "GameLogic/ScriptEngine.h"
 #include "Common/Debug.h"
 #include "Common/ThingFactory.h"
 #include "GameClient/Water.h"
@@ -1111,8 +1112,10 @@ void WbView3d::setupCamera()
 }
 
 // ----------------------------------------------------------------------------
-void WbView3d::setCinematicCamera(const CameraClass *gameCamera, Bool letterbox)
+void WbView3d::setCinematicCamera(const CameraClass *gameCamera, Bool letterbox, Int fade, Real fadeValue)
 {
+	m_cinematicFade = gameCamera ? fade : ScriptEngine::FADE_NONE;
+	m_cinematicFadeValue = fadeValue;
 	if (gameCamera == NULL) {
 		if (m_cinematicActive && m_camera) {
 			m_camera->Set_View_Plane(m_savedViewMin, m_savedViewMax);
@@ -3153,6 +3156,95 @@ void WbView3d::redraw(void)
 }
 
 // ----------------------------------------------------------------------------
+// Shader of the fade, as SC_ADD of W3DStatusCircle.cpp but without culling.
+#define SC_SCRIPT_FADE ( SHADE_CNST(ShaderClass::PASS_ALWAYS, ShaderClass::DEPTH_WRITE_DISABLE, ShaderClass::COLOR_WRITE_ENABLE, ShaderClass::SRCBLEND_ONE, \
+	ShaderClass::DSTBLEND_ONE, ShaderClass::FOG_DISABLE, ShaderClass::GRADIENT_DISABLE, ShaderClass::SECONDARY_GRADIENT_DISABLE, ShaderClass::TEXTURING_ENABLE, \
+	ShaderClass::ALPHATEST_DISABLE, ShaderClass::CULL_MODE_DISABLE, \
+	ShaderClass::DETAILCOLOR_DISABLE, ShaderClass::DETAILALPHA_DISABLE) )
+
+/// The fade of a cinematic (CAMERA_FADE_* actions), drawn over the whole view the way
+/// W3DStatusCircle::Render draws the fade of the script engine in the game.
+static void drawScriptFade(Int fade, Real intensity)
+{
+	if (fade == ScriptEngine::FADE_NONE) return;
+
+	Int clr = 255*intensity;
+	Int diffuse = (0xff<<24)|(clr<<16)|(clr<<8)|clr;	 // b g<<8 r<<16 a<<24.
+
+	DynamicVBAccessClass vb_access(BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, 4);
+	{
+		DynamicVBAccessClass::WriteLockClass lock(&vb_access);
+		VertexFormatXYZNDUV2 *vb = lock.Get_Formatted_Vertex_Array();
+		if (vb == NULL) return;
+		static const Real corners[4][2] = { {-1,-1}, {1,-1}, {1,1}, {-1,1} };
+		for (Int i = 0; i < 4; i++) {
+			vb[i].x = corners[i][0];
+			vb[i].y = corners[i][1];
+			vb[i].z = 0;
+			vb[i].nx = 0;
+			vb[i].ny = 0;
+			vb[i].nz = 1;
+			vb[i].diffuse = diffuse;
+			vb[i].u1 = 0;
+			vb[i].v1 = 0;
+			vb[i].u2 = 0;
+			vb[i].v2 = 0;
+		}
+	}
+	DynamicIBAccessClass ib_access(BUFFER_TYPE_DYNAMIC_DX8, 6);
+	{
+		DynamicIBAccessClass::WriteLockClass lockib(&ib_access);
+		UnsignedShort *ib = lockib.Get_Index_Array();
+		if (ib == NULL) return;
+		ib[0] = 0; ib[1] = 1; ib[2] = 2;
+		ib[3] = 0; ib[4] = 2; ib[5] = 3;
+	}
+
+	// The corners are in screen space already.
+	Matrix4x4 savedView, savedProjection;
+	DX8Wrapper::Get_Transform(D3DTS_VIEW, savedView);
+	DX8Wrapper::Get_Transform(D3DTS_PROJECTION, savedProjection);
+	Matrix4x4 identity(true);
+	DX8Wrapper::Set_Transform(D3DTS_WORLD, identity);
+	DX8Wrapper::Set_Transform(D3DTS_VIEW, identity);
+	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, identity);
+
+	DX8Wrapper::Set_Material(VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE));
+	DX8Wrapper::Set_Texture(0, NULL);
+	DX8Wrapper::Set_Shader(ShaderClass(SC_SCRIPT_FADE));
+	DX8Wrapper::Set_Vertex_Buffer(vb_access);
+	DX8Wrapper::Set_Index_Buffer(ib_access, 0);
+	DX8Wrapper::Apply_Render_State_Changes();
+	switch (fade) {
+		default:
+		case ScriptEngine::FADE_ADD:
+			DX8Wrapper::Draw_Triangles(0, 2, 0, 4);
+			break;
+		case ScriptEngine::FADE_SUBTRACT:
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_BLENDOP, D3DBLENDOP_REVSUBTRACT);
+			DX8Wrapper::Draw_Triangles(0, 2, 0, 4);
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+			break;
+		case ScriptEngine::FADE_SATURATE:
+			// 4x multiply
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
+			DX8Wrapper::Draw_Triangles(0, 2, 0, 4);
+			DX8Wrapper::Draw_Triangles(0, 2, 0, 4);
+			break;
+		case ScriptEngine::FADE_MULTIPLY:
+			// Straight multiply
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ZERO);
+			DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
+			DX8Wrapper::Draw_Triangles(0, 2, 0, 4);
+			break;
+	}
+	ShaderClass::Invalidate();
+	DX8Wrapper::Set_Transform(D3DTS_VIEW, savedView);
+	DX8Wrapper::Set_Transform(D3DTS_PROJECTION, savedProjection);
+}
+
+// ----------------------------------------------------------------------------
 void WbView3d::render()
 {
 	++m_updateCount;
@@ -3329,6 +3421,10 @@ void WbView3d::render()
 		// 	TheWaterTracksRenderSystem->flush(rinfo);
 		// 	TheWritableGlobalData->m_showSoftWaterEdge = savedSoftWater;
 		// }
+
+		if (m_cinematicActive) {
+			drawScriptFade(m_cinematicFade, m_cinematicFadeValue);	// over the world, like the game, but under the icons and the letterbox
+		}
 
 		// Draw the 3d obj icons on top of the rest of the data.
 		WW3D::Render(m_overlayScene,m_camera);	
@@ -4657,6 +4753,14 @@ void WbView3d::OnTimer(UINT nIDEvent)
 		inListenTick = true;
 		TheAudio->update();		// first, so the sweep culls against the current camera position
 		startListenSounds();
+		inListenTick = false;
+	}
+	else if (m_listenMode == WB_LISTEN_NONE && TheAudio != NULL && !inListenTick && !ScopedListenSuspend::isActive()
+		&& TheWBAudio()->isBusy())
+	{
+		// Sound previews (script editor, object list, cinematics) only play while update() runs.
+		inListenTick = true;
+		TheAudio->update();
 		inListenTick = false;
 	}
 	updateGlide();

@@ -41,6 +41,7 @@
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameAudio.h"
+#include "WBAudioManager.h"
 #include "Common/Player.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/Radar.h"
@@ -2415,15 +2416,8 @@ void EditParameter::OnPreviewSound()
 		pCombo->GetWindowText(txt);
 		comboText = AsciiString(txt);
 
-		//acquire and play song based on the string in the combo box
-		AudioEventRTS event;
-		event.setEventName(comboText);
-		event.setAudioEventInfo(TheAudio->findAudioEventInfo(comboText));
-		event.generateFilename();
-		
-		if (!event.getFilename().isEmpty()) {
-			PlaySound(event.getFilename().str(), NULL, SND_ASYNC | SND_FILENAME | SND_PURGE);
-		}
+		// play it like the game does, straight from the .big files
+		TheWBAudio()->previewEvent(comboText);
 	}
 }
 
@@ -2452,13 +2446,7 @@ void EditParameter::OnComboSelChange()
 		pCombo->GetLBText(sel, txt);
 		AsciiString comboText(txt);
 
-		AudioEventRTS event;
-		event.setEventName(comboText);
-		event.setAudioEventInfo(TheAudio->findAudioEventInfo(comboText));
-		event.generateFilename();
-		if (!event.getFilename().isEmpty()) {
-			PlaySound(event.getFilename().str(), NULL, SND_ASYNC | SND_FILENAME | SND_PURGE);
-		}
+		TheWBAudio()->previewEvent(comboText);
 	}
 }
 

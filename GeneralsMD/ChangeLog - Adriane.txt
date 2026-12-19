@@ -596,3 +596,22 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - Stop or Close gives the 3D view its own camera back
 - Reloads by itself when the scripts are saved or another map is opened
 - Look toward unit and follow unit use the placed spot of the unit, since units don't move here
+
+12/19/2026 -- Cinematics sound, fades and preview in game
+======================================================
+== Cinematics ==
+- Music, speech and sound effects of the scripts now play during playback
+    > Music fade out and fade in, and speech that can't be interrupted, work like in the game
+    > Play from selected skips the sounds of the part it jumps over
+    > Stop or Close silences them
+- Camera fades (add, subtract, saturate, multiply) now show in the 3D view
+    > Same timing and blending as the game
+- New Preview in Game button - starts the game on the saved map
+    > Asks to save the map first if it has changes
+    > The game has to be next to WorldBuilder
+    > Needs a game build that accepts -file, other builds just open the main menu
+
+== Sound Preview ==
+- The sound preview of the script editor and the object list now plays straight from the .big files
+    > No need to extract the sounds into the game folder anymore
+    > Plays like the game does, also music and speech

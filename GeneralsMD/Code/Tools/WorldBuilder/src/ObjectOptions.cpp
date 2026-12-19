@@ -25,6 +25,7 @@
 #include "resource.h"
 #include "Lib/BaseType.h"
 #include "ObjectOptions.h"
+#include "WBAudioManager.h"
 #include "WHeightMapEdit.h"
 #include "addplayerdialog.h"
 #include "WorldBuilderDoc.h"
@@ -718,16 +719,8 @@ BOOL ObjectOptions::OnNotify(WPARAM wParam, LPARAM lParam, LRESULT* pResult)
 							}
 			
 							if (audioInfo) {
-								AudioEventRTS eventToPlay;
-								eventToPlay.setEventName(event->getEventName());
-								eventToPlay.setAudioEventInfo(audioInfo);
-								eventToPlay.generateFilename();
-
-								DEBUG_LOG(("String Event %s\n",eventToPlay.getFilename().str()));
-			
-								if (!eventToPlay.getFilename().isEmpty()) {
-									PlaySound(eventToPlay.getFilename().str(), NULL, SND_ASYNC | SND_FILENAME | SND_PURGE);
-								}
+								// play it like the game does, straight from the .big files
+								TheWBAudio()->previewEvent(event->getEventName());
 							}
 						}
 					}

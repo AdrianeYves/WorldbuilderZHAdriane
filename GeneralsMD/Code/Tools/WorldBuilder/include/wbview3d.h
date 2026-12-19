@@ -532,13 +532,16 @@ public:
 	Bool getShowLetterbox(void) { return m_showLetterbox;}
 
 	/// Shows the view of a game camera (see CinematicViewer) instead of the own one, NULL goes back.
-	void setCinematicCamera(const CameraClass *gameCamera, Bool letterbox);
+	/// fade and fadeValue: the ScriptEngine::TFade and its strength, as the script engine has them.
+	void setCinematicCamera(const CameraClass *gameCamera, Bool letterbox, Int fade = 0, Real fadeValue = 0.0f);
 
 protected:
 	Bool			m_cinematicActive;
 	Matrix3D	m_cinematicTransform;
 	Vector2		m_cinematicViewMin, m_cinematicViewMax;
 	Real			m_cinematicNear, m_cinematicFar;
+	Int				m_cinematicFade;
+	Real			m_cinematicFadeValue;
 	Vector2		m_savedViewMin, m_savedViewMax;		///< own view plane, the WB aspect hack keeps its height
 	Bool			m_savedLetterbox;
 };
