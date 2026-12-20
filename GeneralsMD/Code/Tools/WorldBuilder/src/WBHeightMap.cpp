@@ -40,6 +40,9 @@
 //         Includes                                                      
 //-----------------------------------------------------------------------------
 #include "WBHeightMap.h"
+#include "W3DDevice/GameClient/W3DRoadBuffer.h"
+#include "W3DDevice/GameClient/W3DBridgeBuffer.h"
+#include "WW3D2/dx8wrapper.h"
 #include "Common/GlobalData.h"
 #include <tri.h>
 #include <colmath.h>
@@ -314,4 +317,37 @@ void WBHeightMap::Render(RenderInfoClass & rinfo)
 #endif 
 }
 
+//=============================================================================
+/** The two halves of BaseHeightMapRenderObjClass::loadRoadsAndBridges, so moving a
+	road point doesn't reload every bridge model, and the other way around. */
+//=============================================================================
+void WBHeightMap::loadRoadsOnly(Bool reuseMeshes)
+{
+	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
+		return;	//device not ready to render anything
+	if (m_roadBuffer) {
+		// Pieces whose corners didn't move keep their mesh, so only the ones around a
+		// dragged point are built again. Any other load builds them all anew (and
+		// remembers them), since the terrain under them may have changed.
+		W3DRoadBuffer::setGeometryCacheMode(reuseMeshes ? W3DRoadBuffer::GEOMETRY_CACHE_REUSE : W3DRoadBuffer::GEOMETRY_CACHE_STORE);
+		m_roadBuffer->loadRoads();
+		W3DRoadBuffer::setGeometryCacheMode(W3DRoadBuffer::GEOMETRY_CACHE_STORE);
+	}
+}
 
+void WBHeightMap::loadBridgesOnly(void)
+{
+	if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
+		return;	//device not ready to render anything
+	if (m_bridgeBuffer) {
+		m_bridgeBuffer->loadBridges(NULL, FALSE);
+	}
+}
+
+void WBHeightMap::getRoadBuildStatsText(char *buf, Int size)
+{
+	const W3DRoadBuffer::BuildStats &rs = W3DRoadBuffer::getBuildStats();
+	_snprintf(buf, size, "Last rebuild: logic %.1f, meshes %.1f, lighting %.1f, upload %.1f ms   %d pieces, %d reused, %d vertices",
+		rs.logicMs, rs.meshMs, rs.lightMs, rs.uploadMs, rs.numRoads, rs.cacheHits, rs.numVertices);
+	buf[size-1] = 0;
+}

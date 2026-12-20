@@ -67,6 +67,8 @@
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
+#include <map>
+#include <vector>
 
 static const Real TEE_WIDTH_ADJUSTMENT = 1.03f;
 
@@ -126,6 +128,56 @@ static Int xpSign(const Vector2 &v1, const Vector2 &v2) {
 }
 
 static Bool s_dynamic = false;
+
+//-----------------------------------------------------------------------------
+// Mesh cache of the road pieces (see W3DRoadBuffer::setGeometryCacheMode).
+// A piece's mesh only depends on the inputs of loadFloat4PtSection and the
+// terrain under it, so while the terrain stays the same a piece with the same
+// corners gets the same mesh. Moving one road point then only re-meshes the
+// few pieces around it instead of every road of the map.
+//-----------------------------------------------------------------------------
+struct RoadGeometryKey
+{
+	Real v[18];
+	bool operator<(const RoadGeometryKey &other) const { return memcmp(v, other.v, sizeof(v)) < 0; }
+};
+struct RoadGeometryEntry
+{
+	std::vector<VertexFormatXYZDUV1>	vb;
+	std::vector<UnsignedShort>				ib;
+	Int																generation;
+};
+typedef std::map<RoadGeometryKey, RoadGeometryEntry> RoadGeometryCache;
+static RoadGeometryCache s_geometryCache;
+static W3DRoadBuffer::GeometryCacheMode s_geometryCacheMode = W3DRoadBuffer::GEOMETRY_CACHE_OFF;
+static Int s_geometryGeneration = 0;
+static W3DRoadBuffer::BuildStats s_buildStats;
+
+static double roadPreciseMsec(void)
+{
+	static LARGE_INTEGER s_freq;
+	static Bool s_init = false;
+	if (!s_init) {
+		QueryPerformanceFrequency(&s_freq);
+		s_init = true;
+	}
+	LARGE_INTEGER now;
+	QueryPerformanceCounter(&now);
+	return (double)now.QuadPart * 1000.0 / (double)s_freq.QuadPart;
+}
+
+const W3DRoadBuffer::BuildStats &W3DRoadBuffer::getBuildStats(void)
+{
+	return s_buildStats;
+}
+
+void W3DRoadBuffer::setGeometryCacheMode(GeometryCacheMode mode)
+{
+	s_geometryCacheMode = mode;
+	if (mode == GEOMETRY_CACHE_OFF) {
+		s_geometryCache.clear();
+	}
+}
 
 //-----------------------------------------------------------------------------
 //         Private Class                                               
@@ -590,6 +642,29 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment *pRoad, Vector2 loc,
 	info.scale = uScale;
 	pRoad->SetRoadSegInfo(&info);
 
+	RoadGeometryKey cacheKey;
+	if (s_geometryCacheMode != GEOMETRY_CACHE_OFF) {
+		Real *k = cacheKey.v;
+		*k++ = loc.X; *k++ = loc.Y;
+		*k++ = roadNormal.X; *k++ = roadNormal.Y;
+		*k++ = roadVector.X; *k++ = roadVector.Y;
+		for (Int c=0; c<4; c++) {
+			*k++ = cornersP[c].X; *k++ = cornersP[c].Y;
+		}
+		*k++ = uOffset; *k++ = vOffset; *k++ = uScale; *k++ = vScale;
+		if (s_geometryCacheMode == GEOMETRY_CACHE_REUSE) {
+			RoadGeometryCache::iterator it = s_geometryCache.find(cacheKey);
+			if (it != s_geometryCache.end()) {
+				RoadGeometryEntry &entry = it->second;
+				entry.generation = s_geometryGeneration;
+				s_buildStats.cacheHits++;
+				pRoad->SetVertexBuffer(entry.vb.empty() ? NULL : &entry.vb[0], entry.vb.size());
+				pRoad->SetIndexBuffer(entry.ib.empty() ? NULL : &entry.ib[0], entry.ib.size());
+				return;
+			}
+		}
+	}
+
 
 
 	Real roadLen = roadVector.Length();
@@ -775,6 +850,13 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment *pRoad, Vector2 loc,
 	}
 	pRoad->SetVertexBuffer(vb, numRoadVertices);
 	pRoad->SetIndexBuffer(ib, numRoadIndices);
+
+	if (s_geometryCacheMode != GEOMETRY_CACHE_OFF) {
+		RoadGeometryEntry &entry = s_geometryCache[cacheKey];
+		entry.vb.assign(vb, vb+numRoadVertices);
+		entry.ib.assign(ib, ib+numRoadIndices);
+		entry.generation = s_geometryGeneration;
+	}
 }
 
 //=============================================================================
@@ -1216,7 +1298,9 @@ void W3DRoadBuffer::preloadRoadsInVertexAndIndexBuffers()
 				 m_roads[curRoad].m_scale);
 		}
 	}
+	double lightStart = roadPreciseMsec();
 	updateLighting();
+	s_buildStats.lightMs = roadPreciseMsec() - lightStart;
 }
 
 //=============================================================================
@@ -3203,14 +3287,39 @@ void W3DRoadBuffer::loadRoads()
 	}
 	// Free any existing road segments.
 	clearAllRoads();
+	s_geometryGeneration++;
+	if (s_geometryCacheMode == GEOMETRY_CACHE_STORE) {
+		s_geometryCache.clear();	// the terrain may have changed, so build every piece anew
+	}
 	//Int ticks = ::GetTickCount();
+	double start = roadPreciseMsec();
+	s_buildStats.cacheHits = 0;
 	addMapObjects();
 	updateCountsAndFlags();
 	insertTeeIntersections();
 	insertCurveSegments();
 	insertCrossTypeJoins();
+	double logicEnd = roadPreciseMsec();
 	preloadRoadsInVertexAndIndexBuffers();
+	s_buildStats.logicMs = logicEnd - start;
+	s_buildStats.meshMs = roadPreciseMsec() - logicEnd - s_buildStats.lightMs;
+	s_buildStats.numRoads = m_numRoads;
+	s_buildStats.numVertices = 0;
+	for (Int r=0; r<m_numRoads; r++) {
+		s_buildStats.numVertices += m_roads[r].GetNumVertex();
+	}
 	m_updateBuffers = true;
+	if (s_geometryCacheMode == GEOMETRY_CACHE_REUSE) {
+		// Drop the meshes no piece used this time (the old spots of the dragged pieces).
+		RoadGeometryCache::iterator it = s_geometryCache.begin();
+		while (it != s_geometryCache.end()) {
+			if (it->second.generation != s_geometryGeneration) {
+				s_geometryCache.erase(it++);
+			} else {
+				++it;
+			}
+		}
+	}
 	//ticks = ::GetTickCount() - ticks;
 	//char buf[256];
 	//sprintf(buf, "%d road segs, %d milisec.\n", m_numRoads, ticks);
@@ -3327,6 +3436,7 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 		}
 	}
 	m_updateBuffers = false;
+	double uploadMs = 0;
 
 	for (stacking=0; stacking <= maxStacking; stacking++) {
 		for (i=0; i<m_maxRoadTypes; i++) {
@@ -3335,7 +3445,11 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 			}
 			m_curUniqueID = m_roadTypes[i].getUniqueID();
 			m_curRoadType = i;
-			if (loadBuffers) loadRoadsInVertexAndIndexBuffers();
+			if (loadBuffers) {
+				double uploadStart = roadPreciseMsec();
+				loadRoadsInVertexAndIndexBuffers();
+				uploadMs += roadPreciseMsec() - uploadStart;
+			}
 			if (m_roadTypes[i].getNumIndices() == 0) continue;
 			if (wireframe) {
 				m_roadTypes[i].applyTexture();
@@ -3393,6 +3507,9 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	}
 #endif
 	m_curRoadType = 0;
+	if (loadBuffers) {
+		s_buildStats.uploadMs = uploadMs;
+	}
 }
 
 

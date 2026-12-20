@@ -153,6 +153,8 @@ protected:
 	afx_msg void OnUpdateViewShowshadows(CCmdUI* pCmdUI);
 	afx_msg void OnViewShowSoftWater();
 	afx_msg void OnUpdateViewShowSoftWater(CCmdUI* pCmdUI);
+	afx_msg void OnViewShowFps();
+	afx_msg void OnUpdateViewShowFps(CCmdUI* pCmdUI);
 	afx_msg void OnViewExtraBlends();
 	afx_msg void OnUpdateViewShowExtraBlends(CCmdUI* pCmdUI);
 	afx_msg void OnEditShadows();
@@ -302,6 +304,24 @@ private:
 	Bool										m_showSelectionOverlay;	///< true => tint selected objects with a highlight color
 	Bool										m_ww3dInited;
 	Bool										m_needToLoadRoads;
+	Bool										m_needToLoadBridges;
+	double									m_lastRoadLoadTime;		///< ms (WbView3d precise clock) of the last road rebuild
+	double									m_roadLoadMsec;			///< how long it took
+	Bool										m_roadsNeedFullLoad;	///< not only moved road points: no mesh reuse
+	Bool										m_roadsReusedMeshes;	///< roads were built during a drag; build them all anew after it
+
+	// View > Show FPS: stats of the last second, drawn in the top left corner.
+	Bool										m_showFps;
+	double									m_fpsPeriodStart;			///< ms, start of the current second
+	Int											m_fpsFrames;					///< frames drawn in it so far
+	double									m_fpsWorstFrame;			///< ms, slowest frame in it
+	double									m_fpsFrameTotal;			///< ms, time spent in frames
+	Int											m_fpsRoadLoads;				///< road rebuilds in it
+	double									m_fpsRoadTotal;				///< ms spent rebuilding roads
+	double									m_fpsRoadWorst;
+	Bool										m_fpsRoadReused;			///< the last rebuild reused meshes
+	char										m_fpsText[3][160];		///< what is shown: the stats of the previous second
+	void drawFps(void);
 	LightClass							*m_globalLight[MAX_GLOBAL_LIGHTS];
 	RenderObjClass						*m_lightFeedbackMesh[MAX_GLOBAL_LIGHTS];
 
@@ -464,6 +484,7 @@ public:
 
 //	void init(CWorldBuilderView *pMainView, HINSTANCE hInstance, CWnd* parent);
 	void redraw();
+	void redrawFrame();
 
 	virtual void setCenterInView(Real x, Real y);
 

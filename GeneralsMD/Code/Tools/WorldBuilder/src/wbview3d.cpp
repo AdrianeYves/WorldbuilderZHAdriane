@@ -137,6 +137,20 @@ class SkeletonSceneClass;
 #define WINDOW_HEIGHT				480
 #define GLIDE_TIME					500  /* milliseconds a camera glide takes */
 #define UPDATE_TIME					16  /* 10 frames a second */
+
+/// Milliseconds from a precise clock (GetTickCount only moves every ~16 ms).
+static double preciseMsec(void)
+{
+	static LARGE_INTEGER s_freq;
+	static Bool s_init = false;
+	if (!s_init) {
+		::QueryPerformanceFrequency(&s_freq);
+		s_init = true;
+	}
+	LARGE_INTEGER now;
+	::QueryPerformanceCounter(&now);
+	return (double)now.QuadPart * 1000.0 / (double)s_freq.QuadPart;
+}
 #define MOUSE_WHEEL_FACTOR	32
 
 #define ICON_COLOR_SECTION "EntityIconColor"
@@ -656,6 +670,20 @@ WbView3d::WbView3d() :
 	m_time(0),
 	m_updateCount(0),
 	m_needToLoadRoads(0),
+	m_needToLoadBridges(0),
+	m_lastRoadLoadTime(0),
+	m_roadLoadMsec(0),
+	m_roadsNeedFullLoad(false),
+	m_roadsReusedMeshes(false),
+	m_showFps(false),
+	m_fpsPeriodStart(0),
+	m_fpsFrames(0),
+	m_fpsWorstFrame(0),
+	m_fpsFrameTotal(0),
+	m_fpsRoadLoads(0),
+	m_fpsRoadTotal(0),
+	m_fpsRoadWorst(0),
+	m_fpsRoadReused(false),
 	m_listenMode(WB_LISTEN_NONE),
 	m_lastListenSweepTime(0),
 	m_timer(NULL),
@@ -722,6 +750,8 @@ WbView3d::WbView3d() :
 	TheWritableGlobalData->m_useShadowDecals = m_showShadows;
 	TheWritableGlobalData->m_useShadowVolumes = m_showShadows;
 	TheWritableGlobalData->m_showSoftWaterEdge = (::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowSoftWater", 1) != 0);
+	m_showFps = (::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowFps", 0) != 0);
+	m_fpsText[0][0] = m_fpsText[1][0] = m_fpsText[2][0] = 0;
 	TheWritableGlobalData->m_use3WayTerrainBlends = (::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowExtraBlends", 1) > 1 ? 2 : 1);
 	setShowModels(::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowModels", 1) != 0);
 	setShowBoundingBoxes(::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "ShowBoundingBoxes", 0) != 0);
@@ -1228,6 +1258,8 @@ void WbView3d::resetRenderObjects()
 	}
 
 	m_needToLoadRoads = true; // load roads next time we redraw.
+	m_needToLoadBridges = true;
+	m_roadsNeedFullLoad = true;
 
 	if (TheW3DShadowManager)
 		TheW3DShadowManager->Reset();
@@ -1289,6 +1321,8 @@ void WbView3d::setLighting(const GlobalData::TerrainLighting *tl, Int whichLight
 		TheW3DShadowManager->setTimeOfDay(TheGlobalData->m_timeOfDay);
 	}
 	m_needToLoadRoads = true; // load roads next time we redraw.
+	m_needToLoadBridges = true;
+	m_roadsNeedFullLoad = true;
 	Invalidate(false);
 }
 
@@ -1958,6 +1992,7 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 	}
 	Bool found = false;
 	Bool isRoad = false;
+	Bool isBridge = false;
 	Bool isLight = false;
 	Bool isScorch = false;
 	if (pMapObjIn == NULL)
@@ -1972,7 +2007,8 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 			continue;
 		}
 		if (pMapObj->getFlags() & (FLAG_ROAD_FLAGS|FLAG_BRIDGE_FLAGS)) {
-			isRoad = true;
+			if (pMapObj->getFlags() & FLAG_ROAD_FLAGS) isRoad = true;
+			if (pMapObj->getFlags() & FLAG_BRIDGE_FLAGS) isBridge = true;
 			continue; // Roads don't create drawable objects.
 		}
 		if (pMapObj->isLight() ) {
@@ -2375,9 +2411,8 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 		forgetListenSound(pMapObjIn);
 	}
 	if (!found && pMapObjIn) {
-		if (pMapObjIn->getFlags() & (FLAG_ROAD_FLAGS|FLAG_BRIDGE_FLAGS)) {
-			isRoad = true;
-		}
+		if (pMapObjIn->getFlags() & FLAG_ROAD_FLAGS) isRoad = true;
+		if (pMapObjIn->getFlags() & FLAG_BRIDGE_FLAGS) isBridge = true;
 		const ThingTemplate *tTemplate = pMapObjIn->getThingTemplate();
 		if (tTemplate && tTemplate->isKindOf(KINDOF_OPTIMIZED_TREE)) {
 			updateAllTrees = true;
@@ -2394,11 +2429,14 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 		pMapObjIn->setRenderObj(NULL);
 	}
 
-	if (isRoad) {
+	if (isRoad || isBridge) {
 		if(!m_showRoads){
 			TheTerrainRenderObject->removeAllRoads();
 		} else {
-			m_needToLoadRoads = true; // load roads next time we redraw.
+			// Only what changed: a bridge rebuild reloads every bridge model.
+			if (isRoad) m_needToLoadRoads = true; // load roads next time we redraw.
+			if (isRoad && pMapObjIn == NULL) m_roadsNeedFullLoad = true;
+			if (isBridge) m_needToLoadBridges = true;
 		}
 	}
 	if (updateAllTrees) {
@@ -3067,7 +3105,52 @@ Int WbView3d::parseHexColorFromProfile(const char* section, const char* key, con
 // }
 
 // ----------------------------------------------------------------------------
-void WbView3d::redraw(void) 
+void WbView3d::redraw(void)
+{
+	if (!m_showFps) {
+		redrawFrame();
+		return;
+	}
+	Int framesBefore = m_fpsFrames;
+	double start = preciseMsec();
+	redrawFrame();
+	double end = preciseMsec();
+	if (m_fpsFrames != framesBefore) {	// a frame was drawn
+		double took = end - start;
+		m_fpsFrameTotal += took;
+		if (took > m_fpsWorstFrame) m_fpsWorstFrame = took;
+	}
+	if (m_fpsPeriodStart == 0) {
+		m_fpsPeriodStart = end;
+		m_fpsFrames = 0;
+		m_fpsFrameTotal = m_fpsWorstFrame = 0;
+		m_fpsRoadLoads = 0;
+		m_fpsRoadTotal = m_fpsRoadWorst = 0;
+		strcpy(m_fpsText[0], "FPS: ...");
+		return;
+	}
+	double period = end - m_fpsPeriodStart;
+	if (period >= 1000.0) {
+		Real fps = m_fpsFrames * 1000.0 / period;
+		Real avg = m_fpsFrames ? m_fpsFrameTotal / m_fpsFrames : 0;
+		sprintf(m_fpsText[0], "FPS: %.0f   frame avg %.1f ms, worst %.1f ms", fps, avg, m_fpsWorstFrame);
+		if (m_fpsRoadLoads > 0) {
+			sprintf(m_fpsText[1], "Road rebuilds: %d/s   avg %.1f ms, worst %.1f ms%s", m_fpsRoadLoads,
+				m_fpsRoadTotal / m_fpsRoadLoads, m_fpsRoadWorst, m_fpsRoadReused ? "   (reusing meshes)" : "");
+			WBHeightMap::getRoadBuildStatsText(m_fpsText[2], sizeof(m_fpsText[2]));
+		} else {
+			m_fpsText[1][0] = 0;
+			m_fpsText[2][0] = 0;
+		}
+		m_fpsPeriodStart = end;
+		m_fpsFrames = 0;
+		m_fpsFrameTotal = m_fpsWorstFrame = 0;
+		m_fpsRoadLoads = 0;
+		m_fpsRoadTotal = m_fpsRoadWorst = 0;
+	}
+}
+
+void WbView3d::redrawFrame(void)
 {
 	if (m_updateCount > 0) {
 		return;
@@ -3086,10 +3169,36 @@ void WbView3d::redraw(void)
 
 	DEBUG_ASSERTCRASH((m_heightMapRenderObj),("oops"));
 	if (m_heightMapRenderObj) {
-		if (m_needToLoadRoads && m_showRoads) {
-			m_heightMapRenderObj->loadRoadsAndBridges(NULL,FALSE);
-			// m_heightMapRenderObj->worldBuilderUpdateBridgeTowers( m_assetManager, m_scene );
-			m_needToLoadRoads = false;
+		Bool dragging = (::GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+		if (!dragging && m_roadsReusedMeshes) {
+			m_needToLoadRoads = true;	// the drag is over: build every road against the current terrain
+		}
+		if ((m_needToLoadRoads || m_needToLoadBridges) && m_showRoads) {
+			// While a road point is dragged, the pieces that didn't move keep their mesh,
+			// so a rebuild is cheap. If it still takes long, it is spaced out by its own
+			// time; the flag stays set, so the timer's next repaint builds the last spot.
+			double now = preciseMsec();
+			if (!dragging || now - m_lastRoadLoadTime >= m_roadLoadMsec) {
+				if (m_needToLoadRoads) {
+					Bool reuse = dragging && !m_roadsNeedFullLoad;
+					m_heightMapRenderObj->loadRoadsOnly(reuse);
+					m_roadsReusedMeshes = reuse;
+					m_roadsNeedFullLoad = false;
+					m_fpsRoadReused = reuse;
+				}
+				if (m_needToLoadBridges) {
+					m_heightMapRenderObj->loadBridgesOnly();
+				}
+				// m_heightMapRenderObj->worldBuilderUpdateBridgeTowers( m_assetManager, m_scene );
+				m_needToLoadRoads = false;
+				m_needToLoadBridges = false;
+				double after = preciseMsec();
+				m_roadLoadMsec = after - now;
+				m_lastRoadLoadTime = after;
+				m_fpsRoadLoads++;
+				m_fpsRoadTotal += m_roadLoadMsec;
+				if (m_roadLoadMsec > m_fpsRoadWorst) m_fpsRoadWorst = m_roadLoadMsec;
+			}
 		}
 		++m_updateCount;
 		Int curTicks = GetTickCount();
@@ -3433,6 +3542,10 @@ void WbView3d::render()
 		if (m3DFont) {
 			drawLabels(NULL);
 		}
+		if (m_showFps) {
+			m_fpsFrames++;
+			drawFps();
+		}
 
 
 		WW3D::End_Render();
@@ -3473,6 +3586,8 @@ BEGIN_MESSAGE_MAP(WbView3d, WbView)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOWMACROTEXTURE, OnUpdateViewShowmacrotexture)
 	ON_COMMAND(ID_EDIT_SELECTMACROTEXTURE, OnEditSelectmacrotexture)
 	ON_COMMAND(ID_VIEW_SHOWSOFTWATER, OnViewShowSoftWater)
+	ON_COMMAND(ID_VIEW_SHOWFPS, OnViewShowFps)
+	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOWFPS, OnUpdateViewShowFps)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOWEXTRABLENDS, OnUpdateViewShowExtraBlends)
 	ON_COMMAND(ID_VIEW_SHOWEXTRABLENDS, OnViewExtraBlends)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOWSOFTWATER, OnUpdateViewShowSoftWater)
@@ -4981,6 +5096,38 @@ void WbView3d::OnViewShowSoftWater()
 	}
 
 	::AfxGetApp()->WriteProfileInt(MAIN_FRAME_SECTION, "ShowSoftWater", TheGlobalData->m_showSoftWaterEdge ? 1 : 0);
+}
+
+void WbView3d::OnViewShowFps()
+{
+	m_showFps = !m_showFps;
+	::AfxGetApp()->WriteProfileInt(MAIN_FRAME_SECTION, "ShowFps", m_showFps ? 1 : 0);
+	m_fpsPeriodStart = 0;
+	m_fpsText[0][0] = m_fpsText[1][0] = m_fpsText[2][0] = 0;
+	Invalidate(false);
+}
+
+void WbView3d::OnUpdateViewShowFps(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetCheck(m_showFps ? 1 : 0);
+}
+
+// ----------------------------------------------------------------------------
+/// View > Show FPS: frames per second, and how long frames and road rebuilds took,
+/// over the last second. The view redraws on a 16 ms timer, so ~60 is the top.
+void WbView3d::drawFps(void)
+{
+	if (!m3DFont) return;
+	RECT rct = { 8, 6, 8, 6 };
+	for (Int i = 0; i < 3; i++) {
+		const char *text = m_fpsText[i];
+		if (!text[0]) continue;
+		RECT shadow = { rct.left+1, rct.top+1, rct.left+1, rct.top+1 };
+		m3DFont->DrawText(text, strlen(text), &shadow, DT_LEFT | DT_NOCLIP | DT_TOP | DT_SINGLELINE, 0xFF000000);
+		m3DFont->DrawText(text, strlen(text), &rct, DT_LEFT | DT_NOCLIP | DT_TOP | DT_SINGLELINE, 0xFFFFFF40);
+		rct.top += 16;
+		rct.bottom += 16;
+	}
 }
 
 void WbView3d::OnUpdateViewShowSoftWater(CCmdUI* pCmdUI)

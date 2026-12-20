@@ -664,3 +664,17 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 == Cinematics ==
 - Fades now cover the water too, it no longer shows through a fade to black
     > Icons and the letterbox still stay on top of the fade
+
+12/20/2026 -- Faster road dragging and FPS display
+======================================================
+== Roads ==
+- Moving a road point is smoother on maps with many roads
+    > Road pieces that didn't move keep their mesh, only the ones around the moved point are built again
+    > All roads are built again once the mouse is let go, so they follow the current terrain
+    > Bridges are only reloaded when a bridge point is moved
+    > While dragging, a slow rebuild is spaced out by its own time instead of a fixed wait
+
+== View ==
+- New Show FPS option in the View menu - shows the frames per second in the 3D view
+    > Also the average and slowest frame of the last second
+    > While roads are rebuilt, how often and how long, split into logic, meshes, lighting and upload
