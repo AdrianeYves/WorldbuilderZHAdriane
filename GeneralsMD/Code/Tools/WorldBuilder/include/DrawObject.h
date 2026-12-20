@@ -107,6 +107,9 @@ public:
 	static Bool getDoWaveFeedback(void) { return m_waveFeedback; }
 	static void setShowShoreline(Bool val) { m_showShoreline = val; m_shorelineDirty = true; }
 	static Bool getShowShoreline(void) { return m_showShoreline; }
+	/// Fade of a playing cinematic (ScriptEngine::TFade, FADE_NONE when off). It is drawn
+	/// right after the water, so the water fades too, and the icons stay on top.
+	static void setScriptFade(Int fade, Real value) { m_scriptFade = fade; m_scriptFadeValue = value; }
 	/// Force the cached shoreline geometry to be rebuilt on the next draw (call after terrain/water edits).
 	static void invalidateShoreline(void) { m_shorelineDirty = true; }
 	/// Ensure the water/land boundary cache is current and hand it back for the wave
@@ -232,6 +235,8 @@ protected: // static state vars.
 	static Bool								m_boundaryFeedback;
 	static Bool								m_waveFeedback;		///< draw wave start->end overlay lines
 	static Bool								m_showShoreline;	///< draw the red water/land boundary line (wave editor aid)
+	static Int								m_scriptFade;			///< fade of a playing cinematic, ScriptEngine::TFade
+	static Real								m_scriptFadeValue;
 	// Cached shoreline geometry. The marching-squares scan over the whole heightmap is
 	// expensive, so we only run it when m_shorelineDirty is set (toggle on / explicit
 	// invalidate) and otherwise just re-expand these cached segments into the shared VB.
@@ -274,6 +279,7 @@ protected:
 	void updateForWater(void);
 	void updateBoundaryVB(void);
 	void updateWaveVB(void);
+	void renderWaterPass(RenderInfoClass & rinfo);
 	static void rebuildShorelineCache(void);	///< (expensive) rescan the heightmap into m_shorelineSeg; only when dirty (static: touches only static cache + globals)
 	void updateShorelineVB(void);	///< expand cached shoreline segments into the shared feedback VB
 	void updateTerrainPasteVB(void);

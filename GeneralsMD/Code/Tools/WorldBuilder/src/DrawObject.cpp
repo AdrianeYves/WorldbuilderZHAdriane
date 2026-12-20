@@ -48,6 +48,7 @@
 #include "Common/MapObject.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/SidesList.h"
+#include "GameLogic/ScriptEngine.h"
 #include "resource.h"
 #include "wbview3d.h"
 #include "WorldBuilderDoc.h"
@@ -122,6 +123,10 @@ Bool	DrawObject::m_boundaryFeedback = false;
 Bool	DrawObject::m_waveFeedback = true;	///< wave overlay lines on by default
 Bool	DrawObject::m_showShoreline = true;	///< red water/land boundary on by default (wave editor aid)
 Bool	DrawObject::m_shorelineDirty = true;	///< force a rebuild of the cached shoreline on first draw
+Int		DrawObject::m_scriptFade = ScriptEngine::FADE_NONE;
+Real	DrawObject::m_scriptFadeValue = 0;
+
+void drawScriptFade(Int fade, Real intensity);	// wbview3d.cpp
 Int		DrawObject::m_shorelineSegCount = 0;
 float	*DrawObject::m_shorelineSeg = NULL;
 Bool	DrawObject::m_rulerGridFeedback = true;
@@ -3247,6 +3252,33 @@ void DrawObject::setRampFeedbackParms(const Coord3D *start, const Coord3D *end, 
 
 bool _skip_drawobject_render = false;
 
+/** Water areas and the water-track waves. */
+void DrawObject::renderWaterPass(RenderInfoClass & rinfo)
+{
+	DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
+	DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferWater);
+
+	if (m_waterDrawObject && m_showWater) {
+		m_waterDrawObject->renderWater();
+	}
+
+	if (TheWaterTracksRenderSystem) {
+		Bool savedSoftWater = TheGlobalData->m_showSoftWaterEdge;
+		TheWritableGlobalData->m_showSoftWaterEdge = true;
+
+		// renderWater()/shroud passes and the overlay code elsewhere in this function
+		// poke render states directly (bypassing Set_Shader), which can desync
+		// ShaderClass's own "current shader" cache and cause Set_Shader() to skip
+		// re-applying blend state. Force both caches to resync before/after tracks
+		// draw so the alpha-blended fade actually takes effect.
+		DX8Wrapper::Invalidate_Cached_Render_States();
+		ShaderClass::Invalidate();
+
+		TheWaterTracksRenderSystem->flush(rinfo);
+		TheWritableGlobalData->m_showSoftWaterEdge = savedSoftWater;
+	}
+}
+
 /** Render draws into the current 3d context. */
 void DrawObject::Render(RenderInfoClass & rinfo)
 {
@@ -3291,6 +3323,22 @@ if (_skip_drawobject_render) {
 		s_lastWaterUpdateTick = nowTick;
 		m_waterDrawObject->update();
 	}
+
+	// The water is part of the world, so a cinematic fade has to cover it: draw it first
+	// and the fade right after, under the icons drawn below.
+	Bool waterDrawn = false;
+	if (m_scriptFade != ScriptEngine::FADE_NONE) {
+		renderWaterPass(rinfo);
+		waterDrawn = true;
+		drawScriptFade(m_scriptFade, m_scriptFadeValue);
+		DX8Wrapper::Invalidate_Cached_Render_States();
+		DX8Wrapper::Set_Material(m_vertexMaterialClass);
+		DX8Wrapper::Set_Shader(m_shaderClass);
+		DX8Wrapper::Set_Texture(0, NULL);
+		DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
+		DX8Wrapper::Apply_Render_State_Changes();
+	}
+
 	DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile1);
   if (m_drawObjects || m_drawWaypoints || m_drawBoundingBoxes || m_drawSightRanges || m_drawWeaponRanges || m_drawSoundRanges || m_drawTestArtHighlight || m_drawObjectsSelected) {
 		//Apply the shader and material
@@ -3872,27 +3920,8 @@ if (_skip_drawobject_render) {
 		}
 	}
 
-    DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
- 	DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferWater);
-
-	if (m_waterDrawObject && m_showWater) {
-		m_waterDrawObject->renderWater();
-	}
-
-	if (TheWaterTracksRenderSystem) {
-		Bool savedSoftWater = TheGlobalData->m_showSoftWaterEdge;
-		TheWritableGlobalData->m_showSoftWaterEdge = true;
-
-		// renderWater()/shroud passes and the overlay code elsewhere in this function
-		// poke render states directly (bypassing Set_Shader), which can desync
-		// ShaderClass's own "current shader" cache and cause Set_Shader() to skip
-		// re-applying blend state. Force both caches to resync before/after tracks
-		// draw so the alpha-blended fade actually takes effect.
-		DX8Wrapper::Invalidate_Cached_Render_States();
-		ShaderClass::Invalidate();
-
-		TheWaterTracksRenderSystem->flush(rinfo);
-		TheWritableGlobalData->m_showSoftWaterEdge = savedSoftWater;
+	if (!waterDrawn) {
+		renderWaterPass(rinfo);
 	}
 
 // Draw the wave overlay only while the wave editor is the active tool -- this gate

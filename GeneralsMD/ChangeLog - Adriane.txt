@@ -658,3 +658,9 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - The sound preview of the script editor and the object list now plays straight from the .big files
     > No need to extract the sounds into the game folder anymore
     > Plays like the game does, also music and speech
+
+12/20/2026 -- Fade to black covers the water
+======================================================
+== Cinematics ==
+- Fades now cover the water too, it no longer shows through a fade to black
+    > Icons and the letterbox still stay on top of the fade

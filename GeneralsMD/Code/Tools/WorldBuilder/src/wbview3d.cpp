@@ -3164,7 +3164,8 @@ void WbView3d::redraw(void)
 
 /// The fade of a cinematic (CAMERA_FADE_* actions), drawn over the whole view the way
 /// W3DStatusCircle::Render draws the fade of the script engine in the game.
-static void drawScriptFade(Int fade, Real intensity)
+/// Called by DrawObject::Render, right after the water.
+void drawScriptFade(Int fade, Real intensity)
 {
 	if (fade == ScriptEngine::FADE_NONE) return;
 
@@ -3422,12 +3423,12 @@ void WbView3d::render()
 		// 	TheWritableGlobalData->m_showSoftWaterEdge = savedSoftWater;
 		// }
 
-		if (m_cinematicActive) {
-			drawScriptFade(m_cinematicFade, m_cinematicFadeValue);	// over the world, like the game, but under the icons and the letterbox
-		}
+		// The fade of a cinematic is drawn by DrawObject, over the world and the water
+		// (which DrawObject draws), but under the icons and the letterbox.
+		DrawObject::setScriptFade(m_cinematicActive ? m_cinematicFade : ScriptEngine::FADE_NONE, m_cinematicFadeValue);
 
 		// Draw the 3d obj icons on top of the rest of the data.
-		WW3D::Render(m_overlayScene,m_camera);	
+		WW3D::Render(m_overlayScene,m_camera);
 		//if (mytext) mytext->Render();
 		if (m3DFont) {
 			drawLabels(NULL);
