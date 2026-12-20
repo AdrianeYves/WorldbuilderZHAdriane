@@ -27,6 +27,7 @@
 
 #include "Common/PlayerList.h"
 #include "Common/Recorder.h"
+#include "GameClient/CoopMapInfo.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
 #include "GameClient/DisplayStringManager.h"
@@ -373,9 +374,26 @@ static AsciiString formatEnemyPercent(Int percentPerPlayer, Int numExtraPlayers)
 }
 
 //-------------------------------------------------------------------------------------------------
+static AsciiString formatPlayerMask(Int mask)
+{
+	AsciiString text;
+	for (Int coopIndex = 1; coopIndex <= MAX_SLOTS; ++coopIndex)
+	{
+		if ((mask & (1 << (coopIndex - 1))) == 0)
+			continue;
+		AsciiString name;
+		name.format(text.isEmpty() ? "%d" : ", %d", coopIndex);
+		text.concat(name);
+	}
+	if (text.isEmpty())
+		text = "none";
+	return text;
+}
+
+//-------------------------------------------------------------------------------------------------
 static void drawSettings(Int x, Int y, Int charWidth)
 {
-	const Int numLines = 12;
+	const Int numLines = 13;
 	drawBackground(x, y, 60 * charWidth + 2 * MARGIN, numLines * getRowHeight() + 2 * MARGIN);
 	x += MARGIN;
 	y += MARGIN;
@@ -406,16 +424,17 @@ static void drawSettings(Int x, Int y, Int charWidth)
 	drawSetting("Share money", AsciiString(options.isMoneyShared ? "Yes" : "No"), x, y, charWidth);
 	drawSetting("Share tech bonuses", AsciiString(options.isTechShared ? "Yes" : "No"), x, y, charWidth);
 
-	text.clear();
-	for (Int coopIndex = 2; coopIndex <= MAX_SLOTS; ++coopIndex)
+	drawSetting("Remove if empty (players)", formatPlayerMask(options.removeIfEmptyMask), x, y, charWidth);
+
+	// Players with the waypoint Coop_Player_N get a starting base and can choose its faction.
+	Int startWaypointMask = 0;
+	for (Int sideIndex = 0; sideIndex < MAX_SLOTS; ++sideIndex)
 	{
-		if ((options.removeIfEmptyMask & (1 << (coopIndex - 1))) == 0)
-			continue;
-		AsciiString name;
-		name.format(text.isEmpty() ? "%d" : ", %d", coopIndex);
-		text.concat(name);
+		const CoopMapInfo::SideInfo* side = CoopMapInfo::getSide(TheGameInfo->getMap(), sideIndex);
+		if (side && side->hasStartWaypoint)
+			startWaypointMask |= 1 << sideIndex;
 	}
-	drawSetting("Remove if empty (players)", text.isEmpty() ? AsciiString("none") : text, x, y, charWidth);
+	drawSetting("Faction choice (players)", formatPlayerMask(startWaypointMask), x, y, charWidth);
 	drawSetting("Options text", options.toString(), x, y, charWidth);
 }
 

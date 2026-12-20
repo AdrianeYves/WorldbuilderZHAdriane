@@ -90,6 +90,15 @@ Int getSideIndexForSlot(const GameInfo& game, Int slotIndex, Int numSides)
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool isFactionChoiceAllowed(const GameInfo& game, const GameSlot& slot, Int sideIndex)
+{
+	if (!slot.isHuman())
+		return FALSE;
+	const CoopMapInfo::SideInfo* side = CoopMapInfo::getSide(game.getMap(), sideIndex);
+	return side && side->hasStartWaypoint;
+}
+
+//-------------------------------------------------------------------------------------------------
 static const PlayerTemplate* findFaction(const CoopMapInfo::SideInfo& side)
 {
 	// Also resolves the outdated faction names that the original campaign maps use.
@@ -105,6 +114,17 @@ static Int findFactionIndex(const PlayerTemplate* faction)
 			return i;
 	}
 	return PLAYERTEMPLATE_RANDOM;
+}
+
+//-------------------------------------------------------------------------------------------------
+// The faction that the player chose, or the one of the map. Random stands for the one of the map, so
+// that it is the default and can always be selected again, even if the combo box does not list it.
+static const PlayerTemplate* findFactionForSlot(const GameInfo& game, const GameSlot& slot, const CoopMapInfo::SideInfo& side, Int sideIndex)
+{
+	const PlayerTemplate* chosen = nullptr;
+	if (isFactionChoiceAllowed(game, slot, sideIndex))
+		chosen = ThePlayerTemplateStore->getNthPlayerTemplate(slot.getPlayerTemplate());
+	return chosen ? chosen : findFaction(side);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -185,7 +205,8 @@ void enforceSlots(GameInfo* game)
 	for (i = 0; i < MAX_SLOTS; ++i)
 	{
 		GameSlot* slot = game->getSlot(i);
-		const CoopMapInfo::SideInfo* side = CoopMapInfo::getSide(game->getMap(), getSideIndexForSlot(*game, i, numSides));
+		const Int sideIndex = getSideIndexForSlot(*game, i, numSides);
+		const CoopMapInfo::SideInfo* side = CoopMapInfo::getSide(game->getMap(), sideIndex);
 		if (!slot->isOccupied())
 		{
 			if (!side && slot->getState() != SLOT_CLOSED)
@@ -195,7 +216,7 @@ void enforceSlots(GameInfo* game)
 
 		if (side)
 		{
-			const PlayerTemplate* faction = findFaction(*side);
+			const PlayerTemplate* faction = findFactionForSlot(*game, *slot, *side, sideIndex);
 			slot->setPlayerTemplate(findFactionIndex(faction));
 			slot->setColor(findNearestColorIndex(getSideColor(*side, faction)));
 		}
@@ -245,13 +266,18 @@ static void disableCombo(GameWindow* combo)
 void lockSlotControls(GameInfo* game, GameWindow* comboColor[], GameWindow* comboPlayerTemplate[],
 	GameWindow* comboTeam[], GameWindow* buttonMapStartPosition[])
 {
-	if (!game || CoopMapInfo::getNumSides(game->getMap()) == 0)
+	if (!game)
+		return;
+
+	const Int numSides = CoopMapInfo::getNumSides(game->getMap());
+	if (numSides == 0)
 		return;
 
 	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
 		disableCombo(comboColor[i]);
-		disableCombo(comboPlayerTemplate[i]);
+		if (!isFactionChoiceAllowed(*game, *game->getConstSlot(i), getSideIndexForSlot(*game, i, numSides)))
+			disableCombo(comboPlayerTemplate[i]);
 		disableCombo(comboTeam[i]);
 		if (buttonMapStartPosition[i])
 			buttonMapStartPosition[i]->winEnable(FALSE);
@@ -299,8 +325,12 @@ void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* co
 	{
 		const GameSlot* slot = game->getConstSlot(i);
 		const CoopMapInfo::SideInfo* side = nullptr;
+		Int sideIndex = -1;
 		if (numSides > 0)
-			side = CoopMapInfo::getSide(game->getMap(), getSideIndexForSlot(*game, i, numSides));
+		{
+			sideIndex = getSideIndexForSlot(*game, i, numSides);
+			side = CoopMapInfo::getSide(game->getMap(), sideIndex);
+		}
 
 		// Slot 0 is the host, who never has a usable player combo box. Slots of human players stay
 		// enabled, so that the host can still remove them.
@@ -317,7 +347,7 @@ void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* co
 
 		if (side)
 		{
-			const PlayerTemplate* faction = findFaction(*side);
+			const PlayerTemplate* faction = findFactionForSlot(*game, *slot, *side, sideIndex);
 			const UnicodeString factionText = getFactionText(faction);
 			showDisabledText(comboPlayerTemplate[i], GameMakeColor(255, 255, 255, 255), &factionText);
 

@@ -48,6 +48,9 @@ static UnsignedInt s_lookupMapCRC = 0;
 static Int s_lookupNumSides = 0;
 static SideInfo s_lookupSides[MAX_SLOTS];
 
+// Bit N-1 is set if the map that is being looked up has the waypoint Coop_Player_N.
+static Int s_startWaypointMask = 0;
+
 // Same value as K_SIDES_DATA_VERSION_3 in SidesList.cpp (the version that added build list script data).
 static const Int SIDES_DATA_VERSION_WITH_BUILDLIST_SCRIPTS = 3;
 
@@ -55,6 +58,13 @@ static const Int SIDES_DATA_VERSION_WITH_BUILDLIST_SCRIPTS = 3;
 void makeSideName(Int coopIndex, AsciiString& sideName)
 {
 	sideName.format("CoopPlayer%d", coopIndex);
+}
+
+//-------------------------------------------------------------------------------------------------
+void makeStartWaypointNames(Int coopIndex, AsciiString& startName, AsciiString& rallyName)
+{
+	startName.format("Coop_Player_%d", coopIndex);
+	rallyName.format("Coop_Player_%d_Rally", coopIndex);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -157,6 +167,43 @@ Bool parseSidesChunk(DataChunkInput& file, DataChunkInfo* info, void* /*userData
 }
 
 //-------------------------------------------------------------------------------------------------
+// Mirrors the layout read by ParseObjectDataChunk in MapUtil.cpp, but only looks for Coop_Player_N waypoints.
+static Bool parseObjectChunk(DataChunkInput& file, DataChunkInfo* info, void* /*userData*/)
+{
+	file.readReal();	// x
+	file.readReal();	// y
+	file.readReal();	// z
+	file.readReal();	// angle
+	file.readInt();		// flags
+	file.readAsciiString();	// template name
+	if (info->version < K_OBJECTS_VERSION_2)
+		return TRUE;
+
+	const Dict d = file.readDict();
+	if (d.getType(TheKey_waypointID) != Dict::DICT_INT)
+		return TRUE;
+
+	const AsciiString waypointName = d.getAsciiString(TheKey_waypointName);
+	AsciiString startName;
+	AsciiString rallyName;
+	for (Int coopIndex = 1; coopIndex <= MAX_SLOTS; ++coopIndex)
+	{
+		makeStartWaypointNames(coopIndex, startName, rallyName);
+		if (waypointName == startName)
+			s_startWaypointMask |= 1 << (coopIndex - 1);
+	}
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool parseObjectsChunk(DataChunkInput& file, DataChunkInfo* info, void* userData)
+{
+	file.m_currentObject = nullptr;
+	file.registerParser("Object", info->label, parseObjectChunk);
+	return file.parse(userData);
+}
+
+//-------------------------------------------------------------------------------------------------
 static void lookUpMap(const AsciiString& mapName)
 {
 	const MapMetaData* md = TheMapCache ? TheMapCache->findMap(mapName) : nullptr;
@@ -179,14 +226,19 @@ static void lookUpMap(const AsciiString& mapName)
 		return;
 
 	reset();
+	s_startWaypointMask = 0;
 	DataChunkInput file(&stream);
 	file.registerParser("SidesList", AsciiString::TheEmptyString, parseSidesChunk);
+	file.registerParser("ObjectsList", AsciiString::TheEmptyString, parseObjectsChunk);
 	if (!file.parse(nullptr) || s_numCoopSides < 2)
 		return;
 
 	s_lookupNumSides = s_numCoopSides;
 	for (Int i = 0; i < s_lookupNumSides; ++i)
+	{
 		s_lookupSides[i] = s_coopSides[i];
+		s_lookupSides[i].hasStartWaypoint = (s_startWaypointMask & (1 << i)) != 0;
+	}
 }
 
 //-------------------------------------------------------------------------------------------------

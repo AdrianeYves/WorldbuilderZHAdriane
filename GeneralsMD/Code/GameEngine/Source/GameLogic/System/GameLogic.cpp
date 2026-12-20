@@ -547,6 +547,11 @@ static void placeNetworkBuildingsForPlayer(Int slotNum, const GameSlot *pSlot, P
 	AsciiString rallyWaypointName;
 	rallyWaypointName.format("Player_%d_Rally", startPos+1); // start pos waypoints are 1-based
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 21/12/2026 Coop maps place the starting base at Coop_Player_N instead.
+	CoopCampaign::getStartWaypointNames(*TheGameInfo, slotNum, waypointName, rallyWaypointName);
+#endif
+
 	Waypoint *waypoint = findNamedWaypoint(waypointName);
 	Waypoint *rallyWaypoint = findNamedWaypoint(rallyWaypointName);
 	DEBUG_ASSERTCRASH(waypoint, ("Player %d has no starting waypoint (Player_%d_Start)", slotNum, startPos));
@@ -2089,9 +2094,15 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 #if ENABLE_COOP_CAMPAIGN
 				// TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
-				// Coop maps already contain their own starting units.
+				// Coop maps already contain their own starting units, unless they have the waypoint Coop_Player_N.
+				// The player then gets the base of the faction of their side, like in skirmish.
+				AsciiString coopStartName;
+				AsciiString coopRallyName;
 				if (!CoopCampaign::isActive())
 					placeNetworkBuildingsForPlayer(i, slot, player, pt);
+				else if (player && player->getPlayerTemplate() && player->getPlayerTemplate()->getStartingBuilding().isNotEmpty()
+					&& CoopCampaign::getStartWaypointNames(*TheGameInfo, i, coopStartName, coopRallyName))
+					placeNetworkBuildingsForPlayer(i, slot, player, player->getPlayerTemplate());
 #else
 				placeNetworkBuildingsForPlayer(i, slot, player, pt);
 #endif

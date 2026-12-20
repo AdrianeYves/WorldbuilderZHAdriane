@@ -29,6 +29,7 @@
 // TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns: maps with CoopPlayerN sides played together in LAN games.
 
 class GameInfo;
+class GameSlot;
 class GameWindow;
 class UnicodeString;
 
@@ -39,8 +40,12 @@ namespace CoopLobby
 /// side N. A player sitting in a slot that the map does not have gets the first side without a player.
 Int getSideIndexForSlot(const GameInfo& game, Int slotIndex, Int numSides);
 
+/// TRUE if the player who controls the side can choose a faction, because the map has the waypoint
+/// Coop_Player_N where the player gets the starting base of that faction. Computer players never can.
+Bool isFactionChoiceAllowed(const GameInfo& game, const GameSlot& slot, Int sideIndex);
+
 /// Host only: closes the slots that the map does not have, gives every player the faction and color of
-/// the side they will control and applies the settings of the coop campaign that the map belongs to.
+/// the side they will control, unless they can choose the faction, and applies the settings of the coop campaign that the map belongs to.
 void enforceSlots(GameInfo* game);
 
 /// Coop maps are never sent to other players, because their campaign files would be missing. Everybody has
@@ -52,10 +57,11 @@ Bool isMapTransferAllowed(const GameInfo& game);
 Bool isPlayerMissingMap(const GameInfo& game, UnicodeString& text);
 
 /// Disables the color, faction, team and start position controls, because the map defines all of them.
+/// The faction stays available for players who can choose it.
 void lockSlotControls(GameInfo* game, GameWindow* comboColor[], GameWindow* comboPlayerTemplate[],
 	GameWindow* comboTeam[], GameWindow* buttonMapStartPosition[]);
 
-/// Shows the faction and color of the map for each slot and grays out the slots that the map does not have.
+/// Shows the faction and color that each slot will play with and grays out the slots that the map does not have.
 void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* comboColor[],
 	GameWindow* comboPlayerTemplate[], GameWindow* comboTeam[]);
 

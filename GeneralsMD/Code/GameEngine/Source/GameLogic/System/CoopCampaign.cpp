@@ -30,6 +30,7 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/PlayerTemplate.h"
 #include "GameClient/CoopMapInfo.h"
 #include "GameClient/CoopPopup.h"
 #include "GameClient/GameText.h"
@@ -41,6 +42,7 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/SidesList.h"
+#include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/CoopLobby.h"
 #include "GameNetwork/GameInfo.h"
 
@@ -68,14 +70,15 @@ Bool isActive()
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& sideName)
+static Int getSideIndexForSlot(const GameInfo& gameInfo, Int slotIndex)
 {
 	if (!isActive())
-		return FALSE;
+		return -1;
 
 	if (!isControllingSlot(gameInfo.getConstSlot(slotIndex)))
-		return FALSE;
+		return -1;
 
+	AsciiString sideName;
 	Int numSides = 0;
 	for (; numSides < MAX_SLOTS; ++numSides)
 	{
@@ -86,7 +89,13 @@ Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& si
 
 	// Same mapping as shown in the lobby. It only depends on the slots, which are identical on every
 	// machine, so all clients agree on it.
-	const Int sideIndex = CoopLobby::getSideIndexForSlot(gameInfo, slotIndex, numSides);
+	return CoopLobby::getSideIndexForSlot(gameInfo, slotIndex, numSides);
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& sideName)
+{
+	const Int sideIndex = getSideIndexForSlot(gameInfo, slotIndex);
 	if (sideIndex < 0)
 		return FALSE;
 
@@ -108,7 +117,35 @@ Bool assignSlotToSide(const GameInfo& gameInfo, Int slotIndex)
 	d->setUnicodeString(TheKey_playerDisplayName, slot->getName());
 	d->setBool(TheKey_multiplayerIsLocal, slot->isHuman() && slotIndex == gameInfo.getLocalSlotNum());
 
+	if (CoopLobby::isFactionChoiceAllowed(gameInfo, *slot, getSideIndexForSlot(gameInfo, slotIndex)))
+	{
+		if (const PlayerTemplate* faction = ThePlayerTemplateStore->getNthPlayerTemplate(slot->getPlayerTemplate()))
+			d->setAsciiString(TheKey_playerFaction, KEYNAME(faction->getNameKey()));
+	}
+
 	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool getStartWaypointNames(const GameInfo& gameInfo, Int slotIndex, AsciiString& startName, AsciiString& rallyName)
+{
+	const Int sideIndex = getSideIndexForSlot(gameInfo, slotIndex);
+	if (sideIndex < 0)
+		return FALSE;
+
+	AsciiString start;
+	AsciiString rally;
+	CoopMapInfo::makeStartWaypointNames(sideIndex + 1, start, rally);
+	for (Waypoint* way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext())
+	{
+		if (way->getName() == start)
+		{
+			startName = start;
+			rallyName = rally;
+			return TRUE;
+		}
+	}
+	return FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -40,15 +40,20 @@ namespace CoopMapInfo
 /// What the map file defines for one CoopPlayerN side.
 struct SideInfo
 {
-	SideInfo() : hasColor(FALSE), color(0) {}
+	SideInfo() : hasColor(FALSE), color(0), hasStartWaypoint(FALSE) {}
 
 	AsciiString faction;	///< player template name
 	Bool hasColor;				///< FALSE if the side uses the preferred color of its faction
 	Int color;						///< 0xRRGGBB, only valid if hasColor is set
+	Bool hasStartWaypoint;	///< the map has the waypoint Coop_Player_N, so the player gets a starting base there
 };
 
 /// Name of the map side that the Nth (1-based) coop player controls: "CoopPlayerN".
 void makeSideName(Int coopIndex, AsciiString& sideName);
+
+/// Waypoints of the Nth (1-based) coop player: "Coop_Player_N" for the command center and the
+/// optional "Coop_Player_N_Rally" for the starting units, like Player_N_Start and Player_N_Rally.
+void makeStartWaypointNames(Int coopIndex, AsciiString& startName, AsciiString& rallyName);
 
 /// Forget the result of the previous map.
 void reset();

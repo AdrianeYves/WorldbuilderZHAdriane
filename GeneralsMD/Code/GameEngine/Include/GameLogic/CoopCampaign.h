@@ -51,6 +51,12 @@ Bool assignSlotToSide(const GameInfo& gameInfo, Int slotIndex);
 /// coop map or the slot does not control a side (observers, or more players than coop sides).
 Bool getSideNameForSlot(const GameInfo& gameInfo, Int slotIndex, AsciiString& sideName);
 
+/// Names of the waypoints where the given lobby slot gets the command center and the starting units of
+/// its faction, like Player_N_Start and Player_N_Rally in skirmish: Coop_Player_N and Coop_Player_N_Rally.
+/// Returns FALSE (and changes nothing) if the slot does not control a coop side or the loaded map does
+/// not have Coop_Player_N, in which case the map already contains the units of the player.
+Bool getStartWaypointNames(const GameInfo& gameInfo, Int slotIndex, AsciiString& startName, AsciiString& rallyName);
+
 /// Gives the CoopPlayerN sides that no slot controls the start position "none", so map scripts can
 /// detect them with the condition "starting position is 0" and hand their units to another player.
 void markEmptySides(const GameInfo& gameInfo);
