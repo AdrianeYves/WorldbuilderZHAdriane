@@ -21,6 +21,7 @@
 #include "StdAfx.h"
 #include "WorldBuilder.h"
 #include "WorldBuilderDoc.h"
+#include "CoopFiles.h"
 #include "CoopScripts.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/Scripts.h"
@@ -1829,6 +1830,8 @@ BEGIN_MESSAGE_MAP(CoopScriptsDialog, CDialog)
 	ON_BN_CLICKED(IDC_COOP_HIDEDONE, OnHideDone)
 	ON_BN_CLICKED(IDC_COOP_CHECKED, OnMarkChecked)
 	ON_BN_CLICKED(IDC_COOP_CHECKEDLIST, OnCheckedList)
+	ON_BN_CLICKED(IDC_COOP_MAPSETTINGS, OnMapSettings)
+	ON_BN_CLICKED(IDC_COOP_CAMPAIGN, OnCampaign)
 	ON_WM_CTLCOLOR()
 	ON_NOTIFY(LVN_ITEMCHANGED, IDC_COOP_LIST, OnItemChanged)
 	ON_NOTIFY(LVN_ITEMCHANGING, IDC_COOP_LIST, OnItemChanging)
@@ -2290,6 +2293,17 @@ HBRUSH CoopScriptsDialog::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 void CoopScriptsDialog::OnCheckedList()
 {
 	refresh(true);
+}
+
+// These edit files next to the map, so they have nothing to do with the scripts or their undo.
+void CoopScriptsDialog::OnMapSettings()
+{
+	CoopFiles::editMapSettings(this);
+}
+
+void CoopScriptsDialog::OnCampaign()
+{
+	CoopFiles::editCampaign(this);
 }
 
 void CoopScriptsDialog::OnHideDone()

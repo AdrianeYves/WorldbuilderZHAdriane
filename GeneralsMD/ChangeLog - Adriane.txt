@@ -678,3 +678,17 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - New Show FPS option in the View menu - shows the frames per second in the 3D view
     > Also the average and slowest frame of the last second
     > While roads are rebuilt, how often and how long, split into logic, meshes, lighting and upload
+
+12/20/2026 -- Coop map settings and campaign editor
+======================================================
+== Script Editor / Coop Scripts ==
+- New Map Settings button - edits the coopmap.ini of the map, no need to open the file anymore
+    > Shows the value of each setting and if it comes from the map, the campaign or the game
+    > Settings that are not set are kept as a comment
+- New Campaign button - edits the campaigncoop.ini one folder above the map
+    > Add, remove and order the missions, the next missions are linked by the order of the list
+    > Intro movie, objectives, unit names, location and briefing voice of each mission
+    > Settings for the whole campaign
+- Comments in both files are kept
+- Lines with a wrong name or value are listed when a file is opened, and can be turned into comments
+- Both files are saved with the OK button, not with the map
