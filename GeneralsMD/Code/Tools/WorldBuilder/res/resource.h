@@ -859,6 +859,7 @@
 #define ID_EDIT_CINEMATICS              33420
 #define ID_VIEWHOME                     33334
 #define ID_VIEW_SHOWSOFTWATER           33335
+#define ID_VIEW_SHOWFPS                 33421
 #define ID_VALIDATION_GENERATEMAPREPORT 33337
 #define ID_VALIDATION_FIXTEAMS          33338
 #define ID_VIEW_SHOWEXTRABLENDS         33339

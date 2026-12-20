@@ -45,6 +45,9 @@ public:
 	void setDrawEntireMap(Bool entire) {m_drawEntireMap = entire;};
 	Bool getDrawEntireMap(void) {return m_drawEntireMap;};
 	void setFlattenHeights(Bool flat);
+	void loadRoadsOnly(Bool reuseMeshes);	///< loadRoadsAndBridges without the bridges; reuseMeshes only while the terrain is unchanged
+	void loadBridgesOnly(void);
+	static void getRoadBuildStatsText(char *buf, Int size);	///< timings of the last road rebuild, for View > Show FPS		///< loadRoadsAndBridges without the roads
 
 protected:
 	void flattenHeights(void);

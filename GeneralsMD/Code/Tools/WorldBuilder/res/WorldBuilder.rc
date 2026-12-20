@@ -317,6 +317,7 @@ BEGIN
         MENUITEM "Show 3-Way Blends in White",  ID_VIEW_SHOWEXTRABLENDS
         MENUITEM "Show Clouds\tCtrl+U",         ID_VIEW_SHOWCLOUDS
         MENUITEM "Show Soft Water",             ID_VIEW_SHOWSOFTWATER
+        MENUITEM "Show FPS",                    ID_VIEW_SHOWFPS
         MENUITEM "Show Macrotexture",           ID_VIEW_SHOWMACROTEXTURE
         MENUITEM SEPARATOR
         MENUITEM "Snap To Grid\tCtrl+Shft+G",   ID_VIEW_SNAPTOGRID

@@ -201,6 +201,24 @@ public:
 	~W3DRoadBuffer(void);
 	/// Loads the roads from the map objects list.  
 	void loadRoads();
+	/// Mesh cache of the road pieces, for the WorldBuilder (the game leaves it off).
+	enum GeometryCacheMode {
+		GEOMETRY_CACHE_OFF,		///< no cache (default)
+		GEOMETRY_CACHE_STORE,	///< build every piece anew, and remember the meshes
+		GEOMETRY_CACHE_REUSE	///< reuse the mesh of a piece whose corners didn't change (terrain must not have changed)
+	};
+	static void setGeometryCacheMode(GeometryCacheMode mode);
+	/// Timings of the last loadRoads and buffer upload, for the WorldBuilder's FPS display.
+	struct BuildStats {
+		double	logicMs;		///< segments, tees, curves and joins
+		double	meshMs;			///< meshes of the pieces
+		double	lightMs;		///< lighting of all the vertices
+		double	uploadMs;		///< copy into the vertex buffers (last draw that did it)
+		Int			numRoads;		///< pieces
+		Int			cacheHits;	///< pieces whose mesh was reused
+		Int			numVertices;
+	};
+	static const BuildStats &getBuildStats(void);
 	/// Empties the road buffer.
 	void clearAllRoads(void);
 	/// Draws the roads.  Uses terrain bounds for culling.
