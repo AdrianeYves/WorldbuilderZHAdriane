@@ -61,7 +61,7 @@ Bool isPlayerMissingMap(const GameInfo& game, UnicodeString& text);
 void lockSlotControls(GameInfo* game, GameWindow* comboColor[], GameWindow* comboPlayerTemplate[],
 	GameWindow* comboTeam[], GameWindow* buttonMapStartPosition[]);
 
-/// Shows the faction and color that each slot will play with and grays out the slots that the map does not have.
+/// Shows the faction and a box with the exact color that each slot will play with and grays out the slots that the map does not have.
 void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* comboColor[],
 	GameWindow* comboPlayerTemplate[], GameWindow* comboTeam[]);
 

@@ -34,6 +34,7 @@
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindow.h"
+#include "GameClient/GameWindowManager.h"
 #include "GameNetwork/GameInfo.h"
 #if RTS_ZEROHOUR
 #include "GameClient/CoopCampaignFile.h"
@@ -46,6 +47,15 @@ static const Color UNAVAILABLE_TEXT_COLOR = GameMakeColor(110, 110, 110, 255);
 
 // TRUE while the player combo boxes are in the state that a coop map requires.
 static Bool s_playerCombosLocked = FALSE;
+
+// What the color combo box of each slot shows instead of the name of a color.
+struct ColorBox
+{
+	GameWindow* editBox;	///< only compared, because the game destroys the window with its menu
+	GameWinDrawFunc originalDraw;
+	Color color;
+};
+static ColorBox s_colorBoxes[MAX_SLOTS];
 
 //-------------------------------------------------------------------------------------------------
 static Bool isControllingSlot(const GameSlot* slot)
@@ -297,6 +307,58 @@ static void showDisabledText(GameWindow* combo, Color color, const UnicodeString
 }
 
 //-------------------------------------------------------------------------------------------------
+static void drawColorBox(GameWindow* window, WinInstanceData* data)
+{
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const ColorBox& box = s_colorBoxes[i];
+		if (box.editBox != window)
+			continue;
+
+		// The frame of the combo box stays visible around the color.
+		if (box.originalDraw)
+			box.originalDraw(window, data);
+
+		Int x, y, width, height;
+		window->winGetScreenPosition(&x, &y);
+		window->winGetSize(&width, &height);
+		const Int margin = max(3, height / 5);
+		if (width <= 2 * margin || height <= 2 * margin)
+			return;
+		TheWindowManager->winFillRect(box.color, 1.0f, x + margin, y + margin, x + width - margin, y + height - margin);
+		return;
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+// The names of the multiplayer colors do not apply, because a map can use any color.
+static void showColorBox(Int slotIndex, GameWindow* combo, Color color)
+{
+	GameWindow* editBox = combo ? GadgetComboBoxGetEditBox(combo) : nullptr;
+	if (!editBox)
+		return;
+
+	ColorBox& box = s_colorBoxes[slotIndex];
+	if (editBox->winGetDrawFunc() != drawColorBox)
+	{
+		box.originalDraw = editBox->winGetDrawFunc();
+		editBox->winSetDrawFunc(drawColorBox);
+	}
+	box.editBox = editBox;
+	box.color = color;
+	GadgetComboBoxSetText(combo, UnicodeString::TheEmptyString);
+}
+
+//-------------------------------------------------------------------------------------------------
+static void hideColorBox(Int slotIndex, GameWindow* combo)
+{
+	GameWindow* editBox = combo ? GadgetComboBoxGetEditBox(combo) : nullptr;
+	if (editBox && editBox->winGetDrawFunc() == drawColorBox)
+		editBox->winSetDrawFunc(s_colorBoxes[slotIndex].originalDraw);
+	s_colorBoxes[slotIndex].editBox = nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
 static UnicodeString getFactionText(const PlayerTemplate* faction)
 {
 	if (!faction)
@@ -342,6 +404,9 @@ void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* co
 				disableCombo(comboPlayer[i]);
 		}
 
+		if (!side)
+			hideColorBox(i, comboColor[i]);
+
 		if (numSides == 0)
 			continue;
 
@@ -351,13 +416,7 @@ void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* co
 			const UnicodeString factionText = getFactionText(faction);
 			showDisabledText(comboPlayerTemplate[i], GameMakeColor(255, 255, 255, 255), &factionText);
 
-			const RGBColor rgb = getSideColor(*side, faction);
-			const Int colorIndex = findNearestColorIndex(rgb);
-			if (colorIndex >= 0)
-			{
-				const UnicodeString colorText = TheGameText->fetch(TheMultiplayerSettings->getColor(colorIndex)->getTooltipName());
-				showDisabledText(comboColor[i], rgb.getAsInt() | 0xff000000, &colorText);
-			}
+			showColorBox(i, comboColor[i], getSideColor(*side, faction).getAsInt() | 0xff000000);
 		}
 		else if (!slot->isHuman())
 		{
