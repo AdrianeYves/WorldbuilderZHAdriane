@@ -304,6 +304,13 @@ BEGIN
         END
         MENUITEM SEPARATOR
         MENUITEM "Highlight Test Art",          ID_HIGHLIGHT_TESTART
+        MENUITEM "Show Difficulty Teams",       ID_VIEW_DIFFICULTY_RINGS
+        POPUP "Preview Difficulty"
+        BEGIN
+            MENUITEM "All Objects (Hard)",      ID_VIEW_PREVIEW_ALL
+            MENUITEM "Easy",                    ID_VIEW_PREVIEW_EASY
+            MENUITEM "Normal",                  ID_VIEW_PREVIEW_NORMAL
+        END
         MENUITEM SEPARATOR
         MENUITEM "Show Impassable Areas\tCtrl+I", 
                                                 ID_VIEW_SHOWIMPASSABLEAREAS

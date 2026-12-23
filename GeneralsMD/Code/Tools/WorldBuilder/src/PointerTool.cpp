@@ -34,6 +34,7 @@
 #include "Common/ThingTemplate.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "wbview3d.h"
+#include "DifficultyView.h"
 #include "ObjectTool.h"
 #include "ToastDialog.h"
 #include "DrawObject.h"
@@ -338,7 +339,7 @@ Bool PointerTool::allowPick(MapObject* pMapObj, WbView* pView)
 	}
 
 	// Early reject if models are hidden or object is invisible
-	if ((tt && !pView->getShowModels()) || (pMapObj->getFlags() & FLAG_DONT_RENDER)) {
+	if ((tt && !pView->getShowModels()) || DifficultyView::isHidden(pMapObj)) {
 		return false;
 	}
 

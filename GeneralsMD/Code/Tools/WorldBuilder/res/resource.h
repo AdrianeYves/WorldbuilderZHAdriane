@@ -872,6 +872,10 @@
 #define ID_SELECTLAYEROBJECT            33344
 #define ID_SELECTACTIVELAYER            33345
 #define ID_VIEW_SHOW_SOUND_CIRCLES      33346
+#define ID_VIEW_DIFFICULTY_RINGS        33430
+#define ID_VIEW_PREVIEW_ALL             33431
+#define ID_VIEW_PREVIEW_EASY            33432
+#define ID_VIEW_PREVIEW_NORMAL          33433
 #define ID_WINDOW_PREVIEW1280X768       33347
 #define IDC_Grove_SetName               33348
 #define IDC_Grove_SaveSet               33349

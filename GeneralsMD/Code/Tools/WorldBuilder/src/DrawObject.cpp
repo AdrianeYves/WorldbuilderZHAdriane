@@ -59,6 +59,7 @@
 #include "TerrainCopy.h"
 #include "BuildListTool.h"
 #include "LayersList.h"
+#include "DifficultyView.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/BorderColors.h"
 #include "Common/ThingTemplate.h"
@@ -3340,7 +3341,7 @@ if (_skip_drawobject_render) {
 	}
 
 	DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile1);
-  if (m_drawObjects || m_drawWaypoints || m_drawBoundingBoxes || m_drawSightRanges || m_drawWeaponRanges || m_drawSoundRanges || m_drawTestArtHighlight || m_drawObjectsSelected) {
+  if (m_drawObjects || m_drawWaypoints || m_drawBoundingBoxes || m_drawSightRanges || m_drawWeaponRanges || m_drawSoundRanges || m_drawTestArtHighlight || m_drawObjectsSelected || DifficultyView::showRings()) {
 		//Apply the shader and material
 
 		//WST Variables below are for optimization to reduce VB updates which are extremely slow
@@ -3351,7 +3352,7 @@ if (_skip_drawobject_render) {
 		MapObject *pMapObj;
 		for (pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
 			// simple Draw test.
-			if (pMapObj->getFlags() & FLAG_DONT_RENDER) {
+			if (DifficultyView::isHidden(pMapObj)) {
 				continue;
 			}
 
@@ -3446,6 +3447,25 @@ if (_skip_drawobject_render) {
 				if (doArrow && m_drawTestArtHighlight && !m_forceDrawArrow) {
 					linesToRender = true;
 					updateVBWithTestArtHighlight(pMapObj, &rinfo.Camera); 
+				}
+				// Objects that are only there on some difficulties: amber for Normal and Hard, red for Hard only.
+				if (doArrow && DifficultyView::showRings()) {
+					const DifficultyView::Level level = DifficultyView::getLevel(pMapObj);
+					if (level != DifficultyView::LEVEL_ALL) {
+						Real radius = 15.0f;
+						if (pMapObj->getThingTemplate()) {
+							radius = pMapObj->getThingTemplate()->getTemplateGeometryInfo().getBoundingCircleRadius() + 5.0f;
+							if (radius < 15.0f)
+								radius = 15.0f;
+							else if (radius > 200.0f)
+								radius = 200.0f;
+						}
+						if (level == DifficultyView::LEVEL_HARD)
+							addCircleToLineRenderer(loc, radius, 4.0f, 0xFFFF3030, &rinfo.Camera);
+						else
+							addCircleToLineRenderer(loc, radius, 2.0f, 0xFFFFC000, &rinfo.Camera);
+						linesToRender = true;
+					}
 				}
 				if (!m_drawObjects && !pMapObj->isSelected()) {
 					continue;
