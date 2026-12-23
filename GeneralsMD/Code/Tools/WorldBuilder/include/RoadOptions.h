@@ -70,6 +70,8 @@ protected:
 	afx_msg void OnJoin();
 	afx_msg void OnApplyRoad();
 	afx_msg void OnEditSnapPoint();
+	afx_msg void OnCircle();
+	afx_msg void OnEditCirclePoints();
 
 	afx_msg void OnSearch();
 	afx_msg void OnReset();
@@ -87,6 +89,8 @@ protected:
 	static Bool				m_angleCorners;
 	static Bool				m_tightCurve;
 	static Bool				m_doJoin;
+	static Bool				m_drawCircle;
+	static Int				m_circlePoints;
 	CTreeCtrl					m_roadTreeView;
 	CFont m_treeFont;
 
@@ -107,6 +111,9 @@ public:
 	static Bool isAngled(void) {return m_angleCorners;}
 	static Bool isTightCurve(void) {return m_tightCurve;}
 	static Bool isJoin(void) {return m_doJoin;}
+	static Bool isCircle(void) {return m_drawCircle;}
+	static Int getCirclePoints(void) {return m_circlePoints;}
+	enum {MIN_CIRCLE_POINTS = 4, MAX_CIRCLE_POINTS = 64};
 	static void updateSelection(void);
 	static Bool selectionIsRoadsOnly(void);
 	void applyToSelection(void);

@@ -43,6 +43,8 @@ Int RoadOptions::m_numberOfBridges=0;
 Bool RoadOptions::m_angleCorners = false; ///<angled or curved.
 Bool RoadOptions::m_tightCurve = false;		///< Broad curve false, tight curve true.
 Bool RoadOptions::m_doJoin = false;		///< Is a join to different road type.
+Bool RoadOptions::m_drawCircle = false;	///< Road tool draws a closed circle of segments.
+Int RoadOptions::m_circlePoints = 12;		///< Number of road points in a circle.
 
 /////////////////////////////////////////////////////////////////////////////
 // RoadOptions dialog
@@ -82,6 +84,8 @@ BEGIN_MESSAGE_MAP(RoadOptions, COptionsPanel)
 	ON_BN_CLICKED(IDC_OBJECT_SEARCH_BUTTON, OnSearch)
 	ON_BN_CLICKED(IDC_OBJECT_SEARCH_RESET_BTN, OnReset)
 	ON_EN_CHANGE(IDC_ROAD_SNAP_POINT_EDIT, OnEditSnapPoint)
+	ON_BN_CLICKED(IDC_ROAD_CIRCLE, OnCircle)
+	ON_EN_CHANGE(IDC_ROAD_CIRCLE_POINTS, OnEditCirclePoints)
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
@@ -109,6 +113,31 @@ void RoadOptions::OnEditSnapPoint()
 		::AfxGetApp()->WriteProfileString("RoadOptionPanel", "RoadSnappingDistance", strVal);
 
 		// m_customSnap = true; // Uncomment if needed
+	}
+}
+
+/// Circle mode: click sets the center, dragging sets the radius.
+void RoadOptions::OnCircle()
+{
+	CButton *pButton = (CButton *)GetDlgItem(IDC_ROAD_CIRCLE);
+	if (pButton) {
+		m_drawCircle = pButton->GetCheck()==1;
+		::AfxGetApp()->WriteProfileInt("RoadOptionPanel", "DrawCircle", m_drawCircle ? 1 : 0);
+	}
+}
+
+void RoadOptions::OnEditCirclePoints()
+{
+	if (m_updating) return;
+	CWnd *pWnd = GetDlgItem(IDC_ROAD_CIRCLE_POINTS);
+	if (pWnd) {
+		CString val;
+		pWnd->GetWindowText(val);
+		Int points = atoi(val);
+		if (points < MIN_CIRCLE_POINTS) points = MIN_CIRCLE_POINTS;
+		if (points > MAX_CIRCLE_POINTS) points = MAX_CIRCLE_POINTS;
+		m_circlePoints = points;
+		::AfxGetApp()->WriteProfileInt("RoadOptionPanel", "CirclePoints", points);
 	}
 }
 
@@ -251,6 +280,21 @@ BOOL RoadOptions::OnInitDialog()
 	pWnd = GetDlgItem(IDC_ROAD_SNAP_POINT_EDIT);
 	if (pWnd) {
 		pWnd->SetWindowText(roadSnappingDistance);
+	}
+
+	m_drawCircle = ::AfxGetApp()->GetProfileInt("RoadOptionPanel", "DrawCircle", 0) != 0;
+	m_circlePoints = ::AfxGetApp()->GetProfileInt("RoadOptionPanel", "CirclePoints", 12);
+	if (m_circlePoints < MIN_CIRCLE_POINTS) m_circlePoints = MIN_CIRCLE_POINTS;
+	if (m_circlePoints > MAX_CIRCLE_POINTS) m_circlePoints = MAX_CIRCLE_POINTS;
+	CButton *pCircle = (CButton *)GetDlgItem(IDC_ROAD_CIRCLE);
+	if (pCircle) {
+		pCircle->SetCheck(m_drawCircle ? 1 : 0);
+	}
+	pWnd = GetDlgItem(IDC_ROAD_CIRCLE_POINTS);
+	if (pWnd) {
+		CString strVal;
+		strVal.Format("%d", m_circlePoints);
+		pWnd->SetWindowText(strVal);
 	}
 
 	ScreenToClient(&rect);

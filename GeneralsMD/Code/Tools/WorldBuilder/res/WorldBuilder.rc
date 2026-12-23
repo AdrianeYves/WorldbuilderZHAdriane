@@ -921,7 +921,7 @@ BEGIN
     RTEXT           "with",IDC_STATIC,24,185,16,10
 END
 
-IDD_ROAD_OPTIONS DIALOG DISCARDABLE  0, 0, 200, 382
+IDD_ROAD_OPTIONS DIALOG DISCARDABLE  0, 0, 200, 398
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION
 CAPTION "Road Options"
 FONT 8, "Tahoma"
@@ -943,7 +943,13 @@ BEGIN
     PUSHBUTTON      "Apply To Selection",IDC_APPLY_ROAD,116,328,72,14
     EDITTEXT        IDC_ROAD_SNAP_POINT_EDIT,84,360,31,12,ES_AUTOHSCROLL
     LTEXT           "Road Snap Distance:",IDC_STATIC,11,362,70,8
-    GROUPBOX        "Tool Option:",IDC_STATIC,2,350,196,27
+    GROUPBOX        "Tool Option:",IDC_STATIC,2,350,196,43
+    CONTROL         "Draw circle (click center, drag radius)",
+                    IDC_ROAD_CIRCLE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,11,
+                    377,130,10
+    LTEXT           "Points:",IDC_STATIC,143,378,22,8
+    EDITTEXT        IDC_ROAD_CIRCLE_POINTS,166,376,24,12,ES_AUTOHSCROLL | 
+                    ES_NUMBER
     LTEXT           "(Min: 0.0 - Max: 5.0)",IDC_STATIC,121,362,67,8
     GROUPBOX        "Road Replacer",IDC_STATIC,2,297,196,48
     LTEXT           "Updates only the selected road points (single or multiple), spreading to connected segments like a flood fill.",

@@ -47,6 +47,7 @@ RoadTool::RoadTool(void) :
 	Tool(ID_ROAD_TOOL, IDC_ROAD) 
 {
 	m_mapObj = NULL;
+	m_circleCount = 0;
 }
 	
 /// Destructor
@@ -151,6 +152,76 @@ Bool RoadTool::snap(Coord3D *pLoc, Bool skipFirst)
 }
 
 
+//=============================================================================
+// RoadTool::startCircle
+//=============================================================================
+/** Adds a closed loop of road segments around pCenter, as one undo step. */
+//=============================================================================
+void RoadTool::startCircle(const Coord3D *pCenter, CWorldBuilderDoc *pDoc)
+{
+	Int numPoints = RoadOptions::getCirclePoints();
+	if (numPoints < RoadOptions::MIN_CIRCLE_POINTS) numPoints = RoadOptions::MIN_CIRCLE_POINTS;
+	if (2*numPoints > MAX_CIRCLE_OBJS) numPoints = MAX_CIRCLE_OBJS/2;
+
+	m_circleCenter = *pCenter;
+	m_circleCenter.z = MAGIC_GROUND_Z;
+	AsciiString roadName = RoadOptions::getCurRoadName();
+
+	MapObject *pPrev = NULL;
+	m_circleCount = 0;
+	for (Int i = 0; i < 2*numPoints; i++) {
+		MapObject *pNew = newInstance(MapObject)(m_circleCenter, roadName, 0.0f, 0, NULL, NULL );
+		pNew->setColor(RGB(255,255,0));	// make road endpoints yellow.
+		pNew->setFlag((i&1) ? FLAG_ROAD_POINT2 : FLAG_ROAD_POINT1);
+		if (RoadOptions::isAngled()) {
+			pNew->setFlag(FLAG_ROAD_CORNER_ANGLED);
+		} else if (RoadOptions::isTightCurve()) {
+			pNew->setFlag(FLAG_ROAD_CORNER_TIGHT);
+		}
+		// Roads belong to the neutral player. :)
+		pNew->getProperties()->setAsciiString(TheKey_originalOwner, NEUTRAL_TEAM_INTERNAL_STR);
+		if (pPrev) {
+			pPrev->setNextMap(pNew);
+		}
+		pPrev = pNew;
+		m_circleObjs[m_circleCount++] = pNew;
+	}
+	placeCircle(2*MAP_XY_FACTOR, NULL);
+
+	PointerTool::clearSelection();
+	AddObjectUndoable *pUndo = new AddObjectUndoable(pDoc, m_circleObjs[0]);
+	pDoc->AddAndDoUndoable(pUndo);
+	REF_PTR_RELEASE(pUndo); // belongs to pDoc now.
+}
+
+//=============================================================================
+// RoadTool::placeCircle
+//=============================================================================
+/** Moves the circle's road points to the given radius around its center. */
+//=============================================================================
+void RoadTool::placeCircle(Real radius, CWorldBuilderDoc *pDoc)
+{
+	Int numPoints = m_circleCount/2;
+	if (numPoints < 1) return;
+	for (Int i = 0; i < numPoints; i++) {
+		Coord3D corner;
+		Real angle = 2.0f*PI*i/numPoints;
+		corner.x = m_circleCenter.x + radius*cos(angle);
+		corner.y = m_circleCenter.y + radius*sin(angle);
+		corner.z = MAGIC_GROUND_Z;
+		// Corner i is the start of segment i and the end of the segment before it,
+		// at exactly the same spot so the two segments join.
+		MapObject *pStart = m_circleObjs[2*i];
+		MapObject *pEnd = m_circleObjs[(2*i + 2*numPoints - 1) % (2*numPoints)];
+		if (pDoc) pDoc->invalObject(pStart);
+		pStart->setLocation(&corner);
+		if (pDoc) pDoc->invalObject(pStart);
+		if (pDoc) pDoc->invalObject(pEnd);
+		pEnd->setLocation(&corner);
+		if (pDoc) pDoc->invalObject(pEnd);
+	}
+}
+
 /// Shows the road options panel.
 void RoadTool::activate() 
 {
@@ -203,6 +274,13 @@ void RoadTool::mouseDown(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldBu
 		}
 	}
 
+
+	if (!isBridge && RoadOptions::isCircle()) {
+		pView->snapPoint(&loc1);
+		m_mapObj = NULL;
+		startCircle(&loc1, pDoc);
+		return;
+	}
 
 	Bool snapped = false;
 	Bool divideSegment = false;
@@ -328,6 +406,19 @@ void RoadTool::mouseMoved(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldB
 
 	if (m != TRACK_L) return;
 
+	if (m_circleCount > 0) {
+		Coord3D cpt, loc;
+		pView->viewToDocCoords(viewPt, &cpt);
+		if (!pDoc->getCellPositionFromCoord(cpt, &loc))
+			return;
+		Real dx = loc.x - m_circleCenter.x;
+		Real dy = loc.y - m_circleCenter.y;
+		Real radius = sqrt(dx*dx + dy*dy);
+		if (radius < 2*MAP_XY_FACTOR) radius = 2*MAP_XY_FACTOR;
+		placeCircle(radius, pDoc);
+		return;
+	}
+
 	Coord3D loc1 ;
 	if (m_mapObj == NULL) {
 		return;
@@ -358,5 +449,6 @@ void RoadTool::mouseUp(TTrackingMode m, CPoint viewPt, WbView* pView, CWorldBuil
 {
 	if (m != TRACK_L) return;
 	m_mapObj = NULL;
+	m_circleCount = 0;
 }
 

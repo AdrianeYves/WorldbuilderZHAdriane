@@ -222,6 +222,8 @@
 #define IDC_SHOW_CONTOURS               1026
 #define IDC_OBJECT_HEIGHT_EDIT          1027
 #define IDC_ROAD_NAME                   1028
+#define IDC_ROAD_CIRCLE                 1490
+#define IDC_ROAD_CIRCLE_POINTS          1491
 #define IDC_ROAD_TREEVIEW               1029
 #define IDC_WIDTH_LABEL                 1030
 #define IDC_HEIGHT_LABEL                1031

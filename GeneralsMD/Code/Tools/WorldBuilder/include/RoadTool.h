@@ -40,8 +40,15 @@ protected:
 				MIN_LENGTH = 4};
 	MapObject *m_mapObj;
 
+	enum {MAX_CIRCLE_OBJS = 2*64};
+	MapObject *m_circleObjs[MAX_CIRCLE_OBJS];	///< Point1/point2 pairs of the circle being dragged.
+	Int m_circleCount;
+	Coord3D m_circleCenter;
+
 private:
 	MapObject* findSegment(const Coord3D *pLoc, Coord3D *outLoc);
+	void startCircle(const Coord3D *pCenter, CWorldBuilderDoc *pDoc);
+	void placeCircle(Real radius, CWorldBuilderDoc *pDoc);
 
 public:
 	RoadTool(void);
