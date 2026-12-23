@@ -700,3 +700,17 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
     > Points sets how many road points the circle has (4 to 64)
     > The segments join each other, and use the road type and corner type of the panel
     > One undo removes the whole circle
+
+12/23/2026 -- Difficulty view
+======================================================
+== View ==
+- New Show Difficulty Teams in the View menu - objects only there on some difficulties get a colored ring
+    > Amber for team<Player>_Normal (Normal and Hard), red for team<Player>_Hard (Hard only)
+- New Preview Difficulty in the View menu - All Objects (Hard), Easy or Normal
+    > Easy hides the _Normal and _Hard teams, Normal hides the _Hard teams
+    > Hidden objects are unselected, so they can't be moved or deleted unseen
+- Both settings are kept for the next start, nothing is saved in the map
+== Script Editor / Coop Scripts ==
+- New Difficulty Teams button - adds team<Player>_Normal and team<Player>_Hard to an enemy player
+    > Also adds the scripts that delete those teams at the start on the other difficulties, in the folder "Coop Difficulty" of the player
+    > Nothing is added again if the teams and scripts are already there

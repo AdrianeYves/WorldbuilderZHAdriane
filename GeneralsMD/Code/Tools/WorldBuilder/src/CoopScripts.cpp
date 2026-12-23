@@ -1020,6 +1020,135 @@ Int CoopScripts::addEmptySlotScripts(SidesList& sides, Bool apply)
 	return added;
 }
 
+//-------------------------------------------------------------------------------------------------
+// Difficulty teams
+//-------------------------------------------------------------------------------------------------
+
+static const char *const DIFFICULTY_FOLDER = "Coop Difficulty";
+
+// What is there on every difficulty stays in the default team of the player, so there is no Easy team.
+enum { DIFFICULTY_TEAM_NORMAL, DIFFICULTY_TEAM_HARD, DIFFICULTY_TEAM_COUNT };
+static const char *const s_difficultyTeamLevels[DIFFICULTY_TEAM_COUNT] = { "Normal", "Hard" };
+
+static AsciiString difficultyTeamName(const AsciiString& player, Int level)
+{
+	AsciiString name;
+	name.format("team%s_%s", player.str(), s_difficultyTeamLevels[level]);
+	return name;
+}
+
+// Does any script delete the team already? Then the map maker has it, maybe with other difficulties.
+static Bool hasDeleteScript(SidesList& sides, const AsciiString& team)
+{
+	ScriptPlaceVec places;
+	getAllScripts(sides, places);
+	for (size_t n = 0; n < places.size(); n++)
+	{
+		for (Int k = 0; k < 2; k++)
+		{
+			ScriptAction *action = k == 0 ? places[n].m_script->getAction() : places[n].m_script->getFalseAction();
+			for (; action; action = action->getNext())
+			{
+				if (action->getActionType() == ScriptAction::TEAM_DELETE && action->getParameter(0)->getString() == team)
+					return true;
+			}
+		}
+	}
+	return false;
+}
+
+// "Delete the team" at the start, only on the difficulties that don't have it.
+static Script *makeDifficultyScript(const AsciiString& team, Int level)
+{
+	Condition *always = newInstance(Condition)(Condition::CONDITION_TRUE);
+	OrCondition *group = newInstance(OrCondition);
+	group->setFirstAndCondition(always);
+
+	ScriptAction *remove = newInstance(ScriptAction)(ScriptAction::TEAM_DELETE);
+	remove->getParameter(0)->friend_setString(team);
+
+	AsciiString name;
+	name.format("Difficulty: remove %s", team.str());
+	Script *script = newInstance(Script);
+	script->setName(name);
+	script->setComment(level == DIFFICULTY_TEAM_NORMAL ?
+		"The team is only there on Normal and Hard, so it is removed on Easy. Made by Coop Scripts / Difficulty Teams." :
+		"The team is only there on Hard, so it is removed on Easy and Normal. Made by Coop Scripts / Difficulty Teams.");
+	script->setOrCondition(group);
+	script->setAction(remove);
+	script->setEasy(true);
+	script->setNormal(level == DIFFICULTY_TEAM_HARD);
+	script->setHard(false);
+	return script;
+}
+
+Int CoopScripts::addDifficultyTeams(SidesList& sides, const AsciiString& player, Bool apply, AsciiString& error)
+{
+	SidesInfo *side = sides.findSideInfo(player);
+	if (side == NULL || player.isEmpty() || coopIndexOfPlayer(player))
+	{
+		error.format("'%s' can't get difficulty teams. Choose an enemy player, not a coop player or the neutral one.", player.str());
+		return -1;
+	}
+
+	Int level;
+	for (level = 0; level < DIFFICULTY_TEAM_COUNT; level++)
+	{
+		const AsciiString team = difficultyTeamName(player, level);
+		if (sides.findSideInfo(team) != NULL)
+		{
+			error.format("There already is a player with the name %s. Rename it first.", team.str());
+			return -1;
+		}
+		TeamsInfo *existing = sides.findTeamInfo(team);
+		if (existing && existing->getDict()->getAsciiString(TheKey_teamOwner) != player)
+		{
+			error.format("The team %s already exists, but belongs to %s. Rename that team first.", team.str(),
+				existing->getDict()->getAsciiString(TheKey_teamOwner).str());
+			return -1;
+		}
+	}
+
+	Int added = 0;
+	for (level = 0; level < DIFFICULTY_TEAM_COUNT; level++)
+	{
+		const AsciiString team = difficultyTeamName(player, level);
+		if (sides.findTeamInfo(team) == NULL)
+		{
+			added++;
+			if (apply)
+			{
+				Dict d;
+				d.setAsciiString(TheKey_teamName, team);
+				d.setAsciiString(TheKey_teamOwner, player);
+				d.setBool(TheKey_teamIsSingleton, false);
+				sides.addTeam(&d);
+			}
+		}
+
+		if (hasDeleteScript(sides, team))
+			continue;
+		added++;
+		if (!apply)
+			continue;
+
+		if (side->getScriptList() == NULL)
+			side->setScriptList(newInstance(ScriptList));
+		ScriptList *list = side->getScriptList();
+		ScriptGroup *folder = list->getScriptGroup();
+		while (folder && folder->getName() != DIFFICULTY_FOLDER)
+			folder = folder->getNext();
+		if (folder == NULL)
+		{
+			folder = newInstance(ScriptGroup);
+			folder->setName(DIFFICULTY_FOLDER);
+			list->addGroup(folder, 0);
+		}
+		folder->addScript(makeDifficultyScript(team, level), DIFFICULTY_TEAM_COUNT);
+	}
+	return added;
+}
+
 static void addLine(AsciiString& text, const AsciiString& line)
 {
 	text.concat("   ");
@@ -1711,9 +1840,10 @@ void CoopScripts::copyTeamForEach(SidesList& sides, const CoopFinding& finding)
 /////////////////////////////////////////////////////////////////////////////
 // CoopBasePlayerDialog dialog
 
-CoopBasePlayerDialog::CoopBasePlayerDialog(SidesList& sides, CWnd* pParent /*=NULL*/) :
+CoopBasePlayerDialog::CoopBasePlayerDialog(SidesList& sides, Bool forEnemy, CWnd* pParent /*=NULL*/) :
 	CDialog(CoopBasePlayerDialog::IDD, pParent),
-	m_sides(sides)
+	m_sides(sides),
+	m_forEnemy(forEnemy)
 {
 }
 
@@ -1724,6 +1854,13 @@ END_MESSAGE_MAP()
 BOOL CoopBasePlayerDialog::OnInitDialog()
 {
 	CDialog::OnInitDialog();
+
+	if (m_forEnemy)
+	{
+		SetWindowText("Choose the Enemy Player");
+		SetDlgItemText(IDC_COOP_PLAYERS_INFO, "Which player gets the difficulty teams? Its objects in team<Player>_Normal are there "
+			"on Normal and Hard, in team<Player>_Hard only on Hard, and in its default team on every difficulty.");
+	}
 
 	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_COOP_PLAYERS);
 	list->SendMessage(LVM_SETEXTENDEDLISTVIEWSTYLE, 0, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
@@ -1740,7 +1877,7 @@ BOOL CoopBasePlayerDialog::OnInitDialog()
 	std::vector<Int> buildings, others;
 	countObjects(m_sides, buildings, others);
 
-	// Select the human player with the most objects.
+	// Select the human player with the most objects, or for an enemy the computer player with the most.
 	Int best = -1;
 	Int bestScore = -1;
 	for (i = 0; i < m_sides.getNumSides(); i++)
@@ -1760,7 +1897,7 @@ BOOL CoopBasePlayerDialog::OnInitDialog()
 		number.format("%d", others[i]);
 		list->SetItemText(row, 4, number.str());
 
-		const Int score = buildings[i] + others[i] + (human ? 1000000 : 0);
+		const Int score = buildings[i] + others[i] + (human != m_forEnemy ? 1000000 : 0);
 		if (score > bestScore)
 		{
 			bestScore = score;
@@ -1832,6 +1969,7 @@ BEGIN_MESSAGE_MAP(CoopScriptsDialog, CDialog)
 	ON_BN_CLICKED(IDC_COOP_CHECKEDLIST, OnCheckedList)
 	ON_BN_CLICKED(IDC_COOP_MAPSETTINGS, OnMapSettings)
 	ON_BN_CLICKED(IDC_COOP_CAMPAIGN, OnCampaign)
+	ON_BN_CLICKED(IDC_COOP_DIFFICULTY, OnDifficultyTeams)
 	ON_WM_CTLCOLOR()
 	ON_NOTIFY(LVN_ITEMCHANGED, IDC_COOP_LIST, OnItemChanged)
 	ON_NOTIFY(LVN_ITEMCHANGING, IDC_COOP_LIST, OnItemChanging)
@@ -2079,7 +2217,7 @@ void CoopScriptsDialog::setUndo(SidesList *before)
 
 Bool CoopScriptsDialog::chooseBasePlayer()
 {
-	CoopBasePlayerDialog baseDlg(m_sides, this);
+	CoopBasePlayerDialog baseDlg(m_sides, false, this);
 	if (baseDlg.DoModal() != IDOK)
 		return false;
 
@@ -2304,6 +2442,42 @@ void CoopScriptsDialog::OnMapSettings()
 void CoopScriptsDialog::OnCampaign()
 {
 	CoopFiles::editCampaign(this);
+}
+
+void CoopScriptsDialog::OnDifficultyTeams()
+{
+	CoopBasePlayerDialog enemyDlg(m_sides, true, this);
+	if (enemyDlg.DoModal() != IDOK)
+		return;
+
+	const AsciiString player = enemyDlg.getPlayer();
+	AsciiString error;
+	const Int missing = CoopScripts::addDifficultyTeams(m_sides, player, false, error);
+	if (missing < 0)
+	{
+		AfxMessageBox(error.str(), MB_OK | MB_ICONWARNING);
+		return;
+	}
+	if (missing == 0)
+	{
+		CString text;
+		text.Format("%s already has its difficulty teams and the scripts that remove them.", player.str());
+		AfxMessageBox(text, MB_OK | MB_ICONINFORMATION);
+		return;
+	}
+
+	SidesList *before = new SidesList;
+	*before = m_sides;
+	CoopScripts::addDifficultyTeams(m_sides, player, true, error);
+	setUndo(before);
+	refresh(true);
+
+	CString text;
+	text.Format("Added the difficulty teams of %s and the scripts in its folder \"%s\".\n\n"
+		"Put objects in team%s_Normal for Normal and Hard, and in team%s_Hard for Hard only. What is in the default team is there on every difficulty. "
+		"Keep these buildings out of the build list of the player, or the computer may build them again.",
+		player.str(), DIFFICULTY_FOLDER, player.str(), player.str());
+	AfxMessageBox(text, MB_OK | MB_ICONINFORMATION);
 }
 
 void CoopScriptsDialog::OnHideDone()

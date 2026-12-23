@@ -97,15 +97,23 @@ namespace CoopScripts
 
 	/// FREE_STUFF: give each other coop player an own copy of the reinforcement team.
 	void copyTeamForEach(SidesList& sides, const CoopFinding& finding);
+
+	/// The difficulty teams of a player: team<Player>_Normal is there on Normal and Hard, team<Player>_Hard
+	/// only on Hard, and the default team of the player on every difficulty. Adds the missing teams, and the
+	/// scripts that delete them at the start on the difficulties without them. Those are normal scripts in the
+	/// folder "Coop Difficulty" of the player, so they can be edited. Returns how many teams and scripts are
+	/// (or would be) added, or -1 and fills the error if not possible.
+	Int addDifficultyTeams(SidesList& sides, const AsciiString& player, Bool apply, AsciiString& error);
 }
 
 /////////////////////////////////////////////////////////////////////////////
-// CoopBasePlayerDialog dialog. Asks which player of the mission becomes CoopPlayer1.
+// CoopBasePlayerDialog dialog. Asks which player of the mission becomes CoopPlayer1, or which enemy player
+// gets difficulty teams.
 
 class CoopBasePlayerDialog : public CDialog
 {
 public:
-	CoopBasePlayerDialog(SidesList& sides, CWnd* pParent = NULL);
+	CoopBasePlayerDialog(SidesList& sides, Bool forEnemy, CWnd* pParent = NULL);
 
 	enum { IDD = IDD_COOP_BASE_PLAYER };
 
@@ -113,6 +121,7 @@ public:
 
 protected:
 	SidesList&	m_sides;
+	Bool				m_forEnemy;
 	AsciiString	m_player;
 
 	virtual BOOL OnInitDialog();
@@ -165,6 +174,7 @@ protected:
 	afx_msg void OnCheckedList();
 	afx_msg void OnMapSettings();
 	afx_msg void OnCampaign();
+	afx_msg void OnDifficultyTeams();
 	afx_msg void OnItemChanged(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnItemChanging(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnDblclkList(NMHDR* pNMHDR, LRESULT* pResult);

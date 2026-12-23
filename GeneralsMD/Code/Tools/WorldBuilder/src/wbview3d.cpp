@@ -110,6 +110,7 @@
 #include "Common/AudioHandleSpecialValues.h"	// AHSV_NoSound
 #include "GlobalLightOptions.h"
 #include "LayersList.h"
+#include "DifficultyView.h"
 #include "MinimapDialog.h"
 #include "ImpassableOptions.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
@@ -1449,7 +1450,7 @@ void WbView3d::updateTrees(void)
 	{
 
 		// Skip objects that shouldn't render (hidden by layer or flag)
-		if (pMapObj->getFlags() & FLAG_DONT_RENDER)
+		if (DifficultyView::isHidden(pMapObj))
 			continue;
 
 		const ThingTemplate *tTemplate;
@@ -1911,7 +1912,7 @@ AsciiString WbView3d::getModelNameAndScale(MapObject *pMapObj, Real *scale,
 		const ThingTemplate *tTemplate;
 
 		tTemplate = pMapObj->getThingTemplate();
-		if( tTemplate && !(pMapObj->getFlags() & FLAG_DONT_RENDER))
+		if( tTemplate && !DifficultyView::isHidden(pMapObj))
 		{
 
 			// get visual data from the thing template
@@ -2044,7 +2045,7 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 		Bool isVehicle = false;
 
 		Bool exists;
-		if (tTemplate && !(pMapObj->getFlags() & FLAG_DONT_RENDER))
+		if (tTemplate && !DifficultyView::isHidden(pMapObj))
 		{
 			isVehicle = tTemplate->isKindOf(KINDOF_VEHICLE);
 			AsciiString objectTeamName = pMapObj->getProperties()->getAsciiString(TheKey_originalOwner, &exists);
@@ -2319,7 +2320,7 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 										shadowInfo.allowUpdates = FALSE;    // Shadow image will never update
 										shadowInfo.allowWorldAlign = TRUE;  // Shadow image will wrap around world objects
 										
-										if (tTemplate->getShadowType() != SHADOW_NONE && !(pMapObj->getFlags() & FLAG_DONT_RENDER)) {
+										if (tTemplate->getShadowType() != SHADOW_NONE && !DifficultyView::isHidden(pMapObj)) {
 											strcpy(shadowInfo.m_ShadowName, tTemplate->getShadowTextureName().str());
 											DEBUG_ASSERTCRASH(shadowInfo.m_ShadowName[0] != '\0', ("this should be validated in ThingTemplate now"));
 											shadowInfo.m_type = (ShadowType)tTemplate->getShadowType();
@@ -2353,7 +2354,7 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 				}
 			}
 		}
-		if (renderObj && !(pMapObj->getFlags() & FLAG_DONT_RENDER)) {
+		if (renderObj && !DifficultyView::isHidden(pMapObj)) {
 			pMapObj->setRenderObj(renderObj);
 
 			if (pMapObj->getShadowObj() == NULL) {
@@ -2393,7 +2394,7 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 			REF_PTR_RELEASE(renderObj); // belongs to m_scene now.
 		} else if (renderObj) {
 			m_scene->Remove_Render_Object(renderObj);
-		} else if (!(pMapObj->getFlags() & FLAG_DONT_RENDER)) {
+		} else if (!DifficultyView::isHidden(pMapObj)) {
 			// No render object, but the object may still be PURE PARTICLES: a map.ini commonly
 			// defines an FX marker as "Model = None" plus a ParticleSysBone, which is a real,
 			// visible thing in the game and drew nothing here -- the emitter placement used to sit
@@ -3665,6 +3666,10 @@ BEGIN_MESSAGE_MAP(WbView3d, WbView)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_LISTEN_ALL, OnUpdateViewListenAll)
 	ON_COMMAND(ID_VIEW_LISTEN_NONE, OnViewListenNone)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_LISTEN_NONE, OnUpdateViewListenNone)
+	ON_COMMAND(ID_VIEW_DIFFICULTY_RINGS, OnViewDifficultyRings)
+	ON_UPDATE_COMMAND_UI(ID_VIEW_DIFFICULTY_RINGS, OnUpdateViewDifficultyRings)
+	ON_COMMAND_RANGE(ID_VIEW_PREVIEW_ALL, ID_VIEW_PREVIEW_NORMAL, OnViewPreviewDifficulty)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_VIEW_PREVIEW_ALL, ID_VIEW_PREVIEW_NORMAL, OnUpdateViewPreviewDifficulty)
 	ON_COMMAND(ID_VIEW_SHOW_SOUND_CIRCLES, OnViewShowSoundCircles)
 	ON_UPDATE_COMMAND_UI(ID_VIEW_SHOW_SOUND_CIRCLES, OnUpdateViewShowSoundCircles)
 
@@ -4208,7 +4213,7 @@ void WbView3d::drawLabels(HDC hdc)
 
 			if (!isNamesVisible()) continue;
 
-			if (pMapObj->getFlags() & FLAG_DONT_RENDER) continue;
+			if (DifficultyView::isHidden(pMapObj)) continue;
 
 			Coord3D pos = *pMapObj->getLocation();
 			float terrainZ = m_heightMapRenderObj->getHeightMapHeight(pos.x, pos.y, NULL);
@@ -5938,6 +5943,36 @@ void WbView3d::OnViewShowSoundCircles()
 void WbView3d::OnUpdateViewShowSoundCircles(CCmdUI* pCmdUI)
 {
   pCmdUI->SetCheck(m_showSoundCircles ? 1 : 0);
+}
+
+void WbView3d::OnViewDifficultyRings()
+{
+	DifficultyView::setShowRings(!DifficultyView::showRings());
+	invalObjectInView(NULL);
+}
+
+void WbView3d::OnUpdateViewDifficultyRings(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetCheck(DifficultyView::showRings() ? 1 : 0);
+}
+
+void WbView3d::OnViewPreviewDifficulty(UINT id)
+{
+	DifficultyView::setPreview(DifficultyView::PREVIEW_ALL + (Int)(id - ID_VIEW_PREVIEW_ALL));
+
+	// what can't be seen can't stay selected, or it would be moved or deleted unseen.
+	for (MapObject *pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext())
+	{
+		if (pMapObj->isSelected() && DifficultyView::isHidden(pMapObj))
+			pMapObj->setSelected(false);
+	}
+	resetRenderObjects();
+	invalObjectInView(NULL);
+}
+
+void WbView3d::OnUpdateViewPreviewDifficulty(CCmdUI* pCmdUI)
+{
+	pCmdUI->SetRadio(DifficultyView::getPreview() == DifficultyView::PREVIEW_ALL + (Int)(pCmdUI->m_nID - ID_VIEW_PREVIEW_ALL));
 }
 
 void WbView3d::OnWindowLODMode1() 

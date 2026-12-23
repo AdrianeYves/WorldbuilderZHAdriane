@@ -304,6 +304,13 @@ BEGIN
         END
         MENUITEM SEPARATOR
         MENUITEM "Highlight Test Art",          ID_HIGHLIGHT_TESTART
+        MENUITEM "Show Difficulty Teams",       ID_VIEW_DIFFICULTY_RINGS
+        POPUP "Preview Difficulty"
+        BEGIN
+            MENUITEM "All Objects (Hard)",      ID_VIEW_PREVIEW_ALL
+            MENUITEM "Easy",                    ID_VIEW_PREVIEW_EASY
+            MENUITEM "Normal",                  ID_VIEW_PREVIEW_NORMAL
+        END
         MENUITEM SEPARATOR
         MENUITEM "Show Impassable Areas\tCtrl+I", 
                                                 ID_VIEW_SHOWIMPASSABLEAREAS
@@ -1394,6 +1401,7 @@ BEGIN
     PUSHBUTTON      "Tick &None",IDC_COOP_TICKNONE,61,320,50,14
     PUSHBUTTON      "&Wing It (ticked scripts)",IDC_COOP_WINGIT,115,320,90,14
     PUSHBUTTON      "&Undo Last Edit",IDC_COOP_UNDO,209,320,60,14
+    PUSHBUTTON      "&Difficulty Teams...",IDC_COOP_DIFFICULTY,273,320,68,14
     PUSHBUTTON      "&Map Settings...",IDC_COOP_MAPSETTINGS,345,320,72,14
     PUSHBUTTON      "Campai&gn...",IDC_COOP_CAMPAIGN,421,320,72,14
     PUSHBUTTON      "Close",IDOK,497,320,56,14
@@ -1405,7 +1413,7 @@ CAPTION "Choose CoopPlayer1"
 FONT 8, "Tahoma"
 BEGIN
     LTEXT           "The map has no CoopPlayer1 yet. Which player does the human play in the original mission? It is renamed to CoopPlayer1, together with everything that uses it, and the other coop players become copies of it.",
-                    IDC_STATIC,7,7,306,28
+                    IDC_COOP_PLAYERS_INFO,7,7,306,28
     CONTROL         "List1",IDC_COOP_PLAYERS,"SysListView32",LVS_REPORT |
                     LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER |
                     WS_BORDER | WS_TABSTOP,7,38,306,124

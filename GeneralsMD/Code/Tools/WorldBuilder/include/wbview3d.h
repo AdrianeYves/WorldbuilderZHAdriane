@@ -227,6 +227,10 @@ protected:
 	afx_msg void OnUpdateViewShowAmbientSounds(CCmdUI* pCmdUI);
 	afx_msg void OnViewShowSoundCircles();
 	afx_msg void OnUpdateViewShowSoundCircles(CCmdUI* pCmdUI);
+	afx_msg void OnViewDifficultyRings();
+	afx_msg void OnUpdateViewDifficultyRings(CCmdUI* pCmdUI);
+	afx_msg void OnViewPreviewDifficulty(UINT id);
+	afx_msg void OnUpdateViewPreviewDifficulty(CCmdUI* pCmdUI);
 	afx_msg void OnWindowLODMode1();
 	afx_msg void OnUpdateOnWindowLODMode1(CCmdUI* pCmdUI);
 	afx_msg void OnWindowLODMode2();
