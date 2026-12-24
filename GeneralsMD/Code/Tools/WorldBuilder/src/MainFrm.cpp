@@ -227,6 +227,12 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	if (m_optionsPanelWidth < frameRect.Width()) m_optionsPanelWidth = frameRect.Width();
 	if (m_optionsPanelHeight < frameRect.Height()) m_optionsPanelHeight = frameRect.Height();
 
+	m_cityOptions.Create(IDD_CITY_OPTIONS, this);
+	m_cityOptions.SetWindowPos(NULL, frameRect.left, frameRect.top,	0, 0, SWP_NOZORDER|SWP_NOSIZE);
+	m_cityOptions.GetWindowRect(&frameRect);
+	if (m_optionsPanelWidth < frameRect.Width()) m_optionsPanelWidth = frameRect.Width();
+	if (m_optionsPanelHeight < frameRect.Height()) m_optionsPanelHeight = frameRect.Height();
+
 	m_rulerOptions.Create(IDD_RULER_OPTIONS, this);
 	m_rulerOptions.SetWindowPos(NULL, frameRect.left, frameRect.top,	0, 0, SWP_NOZORDER|SWP_NOSIZE);
 	m_rulerOptions.GetWindowRect(&frameRect);
@@ -570,6 +576,7 @@ void CMainFrame::showOptionsDialog(Int dialogID)
 		case IDD_ROAD_OPTIONS:newOptions  = &m_roadOptions; break;
 		case IDD_MOUND_OPTIONS:newOptions  = &m_moundOptions; break;
 		case IDD_RULER_OPTIONS:newOptions  = &m_rulerOptions; break;
+		case IDD_CITY_OPTIONS:newOptions  = &m_cityOptions; break;
 		case IDD_WAVE_EDITOR_OPTIONS:newOptions  = &m_waveEditorOptions; break;
 		case IDD_FEATHER_OPTIONS:newOptions  = &m_featherOptions; break;
 		case IDD_MESHMOLD_OPTIONS:newOptions  = &m_meshMoldOptions; break;

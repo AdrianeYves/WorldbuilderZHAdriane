@@ -58,6 +58,7 @@
 #include "ScorchTool.h"
 #include "RulerTool.h"
 #include "WaveEditorTool.h"
+#include "CityTool.h"
 #include "Common/Debug.h"
 
 /////////////////////////////////////////////////////////////////////////////
@@ -101,7 +102,7 @@ public:
 
 protected:
 
-	enum {NUM_VIEW_TOOLS=26};
+	enum {NUM_VIEW_TOOLS=27};
 
 	Tool							*m_tools[NUM_VIEW_TOOLS]; ///< array of tool pointers.
 	Tool							*m_curTool;   ///< Currently active tool.
@@ -132,6 +133,7 @@ protected:
 	BorderTool				m_borderTool;				///< Border tool.
 	RulerTool					m_rulerTool;				///< Ruler tool.
 	WaveEditorTool		m_waveEditorTool;		///< Wave editor tool.
+	CityTool					m_cityTool;					///< Fills a box with a town.
 
 	Int								m_lockCurTool;
 

@@ -52,6 +52,7 @@
 #include "BuildList.h"
 #include "RulerOptions.h"
 #include "WaveEditorOptions.h"
+#include "CityOptions.h"
 
 #define TWO_D_WINDOW_SECTION "TwoDWindow"
 #define MAIN_FRAME_SECTION "MainFrame"
@@ -137,6 +138,7 @@ protected:  // control bar embedded members
 	ScriptDialog*				m_scriptDialog;
 	RulerOptions				m_rulerOptions;
 	WaveEditorOptions			m_waveEditorOptions;
+	CityOptions						m_cityOptions;
 	
 	Int								m_curOptionsX;
 	Int								m_curOptionsY;

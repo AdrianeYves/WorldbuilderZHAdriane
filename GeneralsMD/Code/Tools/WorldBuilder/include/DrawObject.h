@@ -270,6 +270,7 @@ protected:
   void addCircleToLineRenderer( const Coord3D & center, Real radius, Real width, unsigned long color, CameraClass* camera );
 	Bool drawRulerFeedback(CameraClass* camera);
 	Bool drawBucketBrushFeedback(CameraClass* camera);	///< cyan brush circle at the cursor while the wave editor's Bucket mode is active
+	Bool drawCityBoxFeedback(CameraClass* camera);	///< the box of the city tool
 	Int updateVB(DX8VertexBufferClass	*vertexBufferTile, Int color, Bool doArrow, Bool doDiamond, Bool disableColoring = true);
 	void updatePolygonVB(PolygonTrigger *pTrig, Bool selected, Bool isOpen);
 	void updateFeedbackVB(void);

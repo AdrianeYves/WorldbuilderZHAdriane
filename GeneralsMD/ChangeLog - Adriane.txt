@@ -653,3 +653,31 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
     > Easy hides the _Normal and _Hard teams, Normal hides the _Hard teams
     > Hidden objects are unselected, so they can't be moved or deleted unseen
 - Both settings are kept for the next start, nothing is saved in the map
+
+12/24/2026 -- City tool
+======================================================
+== City Tool ==
+- New City tool in the toolbar - drag a box in the 3D view, then Generate a town in it
+    > Regenerate deletes what the tool made in the box and makes a new town, Clear only deletes it
+    > What the tool made is listed in CityToolObjects.txt in the map folder, objects placed by hand are never deleted
+    > One undo removes the whole town, the seed gives the same town again
+- Layouts
+    > Grid - straight streets crossing the whole box
+    > Linear - a main street along the long side, side streets crossing it or meeting it
+    > Irregular - a turned grid with uneven streets, some blocks joined into big ones
+    > Super blocks - T, L, square and bar shaped blocks that fill the whole box, a main street along the long side
+    > Radial - a park plaza in the middle, main streets out to the box and rings of blocks around it
+    > Rings sets the width of each ring stage of the Radial layout, like 250, 150, 150
+- Streets, main roads, alleys, parking lines and sidewalks of their own road types
+    > Alleys go through the blocks without joining the streets, Alleys % and Alley road are greyed out where blocks are not rectangles
+    > Sidewalks go around each block, Sidewalk gaps % leaves some sides out
+- Buildings face the street, with trash, bushes, street lights, parked cars and street props
+    > Flatten ground levels the ground under each building
+- Landmarks % - a landmark (a group of objects like the soccer stadium) takes a whole block it fits in, once per town
+- Walls % - blocks with a wall or fence around them, with gates or openings on the streets
+    > A walled block of a set with market items is a market, with stalls along the walls
+== City Sets ==
+- The sets are in CitySets.ini in the Zero Hour Data folder - Edit Sets opens it, Reload reads it again
+- Generic City - the China town objects, ChainLinkFence06 fences
+- Middle East Town - the objects of USA02, StoneWall06 walls and a walled market
+- Soccer Stadium landmark
