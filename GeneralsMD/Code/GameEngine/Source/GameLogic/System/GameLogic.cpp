@@ -83,6 +83,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/CoopCampaign.h"
+#include "GameLogic/CoopBattlefield.h"
 #include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopVote.h"
 #include "GameClient/CoopIntro.h"
@@ -3901,6 +3902,11 @@ void GameLogic::update()
 		m_hasUpdated = TRUE;
 		return;
 	}
+#endif
+
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 The battlefield of the skirmish AI of coop computer players.
+	CoopBattlefield::update();
 #endif
 
 #ifdef ALLOW_NONSLEEPY_UPDATES

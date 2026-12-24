@@ -121,6 +121,10 @@ public:
 	Bool getBiDirectional() const { return m_biDirectional; }
 
 	void setLocationZ(Real z) { m_location.z = z; }
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 The paths of the coop skirmish AI follow the front.
+	void setLocation(const Coord3D& loc) { m_location = loc; }
+#endif
 };
 
 //-------------------------------------------------------------------------------------------------

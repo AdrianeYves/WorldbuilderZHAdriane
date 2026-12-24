@@ -36,6 +36,7 @@
 #include "Common/Team.h"
 #include "Common/WellKnownKeys.h"
 #include "GameClient/CoopMapInfo.h"
+#include "GameLogic/CoopBattlefield.h"
 #include "GameLogic/CoopCampaign.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/SidesList.h"
@@ -178,6 +179,7 @@ static GameDifficulty getSlotDifficulty(const GameSlot& slot)
 void prepare(const GameInfo& gameInfo)
 {
 	freeSkirmishScripts();
+	CoopBattlefield::reset();
 	s_allyMask = 0;
 	s_pendingMask = 0;
 
@@ -244,35 +246,104 @@ Bool getStartWaypointNames(Int sideIndex, AsciiString& startName, AsciiString& r
 }
 
 //-------------------------------------------------------------------------------------------------
-static void renameTeamParameter(Parameter* parm, const AsciiString& oldName, const AsciiString& newName)
+/// What the copy of the skirmish scripts of an ally calls differently than the original.
+struct Renames
 {
-	if (parm && parm->getParameterType() == Parameter::TEAM && parm->getString() == oldName)
-		parm->friend_setString(newName);
-}
+	AsciiString oldTeam;	///< the default team of the skirmish player
+	AsciiString newTeam;	///< the default team of the side of the ally
+	AsciiString oldAreas[CoopBattlefield::AREA_COUNT];
+	AsciiString newAreas[CoopBattlefield::AREA_COUNT];
+	AsciiString oldRoutes[CoopBattlefield::ROUTE_COUNT];
+	AsciiString newRoutes[CoopBattlefield::ROUTE_COUNT];
+};
 
 //-------------------------------------------------------------------------------------------------
-static void renameTeamInActions(ScriptAction* action, const AsciiString& oldName, const AsciiString& newName)
+static void renameParameter(Parameter* parm, const Renames& renames)
 {
-	for (; action; action = action->getNext())
+	if (!parm)
+		return;
+
+	switch (parm->getParameterType())
 	{
-		for (Int i = 0; i < action->getNumParameters(); ++i)
-			renameTeamParameter(action->getParameter(i), oldName, newName);
+		case Parameter::TEAM:
+			if (parm->getString() == renames.oldTeam)
+				parm->friend_setString(renames.newTeam);
+			break;
+		case Parameter::TRIGGER_AREA:
+			for (Int i = 0; i < CoopBattlefield::AREA_COUNT; ++i)
+			{
+				if (parm->getString() == renames.oldAreas[i])
+				{
+					parm->friend_setString(renames.newAreas[i]);
+					break;
+				}
+			}
+			break;
+		case Parameter::SKIRMISH_WAYPOINT_PATH:
+			for (Int i = 0; i < CoopBattlefield::ROUTE_COUNT; ++i)
+			{
+				if (parm->getString() == renames.oldRoutes[i])
+				{
+					parm->friend_setString(renames.newRoutes[i]);
+					break;
+				}
+			}
+			break;
+		default:
+			break;
 	}
 }
 
 //-------------------------------------------------------------------------------------------------
-static void renameTeamInScript(Script* script, const AsciiString& oldName, const AsciiString& newName)
+static void renameInActions(ScriptAction* action, const Renames& renames)
+{
+	for (; action; action = action->getNext())
+	{
+		for (Int i = 0; i < action->getNumParameters(); ++i)
+			renameParameter(action->getParameter(i), renames);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void renameInScript(Script* script, const Renames& renames)
 {
 	for (OrCondition* orCondition = script->getOrCondition(); orCondition; orCondition = orCondition->getNextOrCondition())
 	{
 		for (Condition* condition = orCondition->getFirstAndCondition(); condition; condition = condition->getNext())
 		{
 			for (Int i = 0; i < condition->getNumParameters(); ++i)
-				renameTeamParameter(condition->getParameter(i), oldName, newName);
+				renameParameter(condition->getParameter(i), renames);
 		}
 	}
-	renameTeamInActions(script->getAction(), oldName, newName);
-	renameTeamInActions(script->getFalseAction(), oldName, newName);
+	renameInActions(script->getAction(), renames);
+	renameInActions(script->getFalseAction(), renames);
+}
+
+//-------------------------------------------------------------------------------------------------
+static void makeRenames(Int sideIndex, const AsciiString& sideName, const AsciiString& templatePlayerName,
+	const AsciiString& qualifier, Renames& renames)
+{
+	// The scripts use the default team of the skirmish player for its buildings. The ally keeps the
+	// default team of its side.
+	renames.oldTeam.format("team%s%s", templatePlayerName.str(), qualifier.str());
+	renames.newTeam.format("team%s", sideName.str());
+
+	// Each ally gets areas and paths of its own, made while the game runs. See CoopBattlefield.
+	const char* const skirmishAreas[CoopBattlefield::AREA_COUNT] =
+	{
+		MY_INNER_PERIMETER, MY_OUTER_PERIMETER, ENEMY_INNER_PERIMETER, ENEMY_OUTER_PERIMETER, "CombatZone"
+	};
+	for (Int i = 0; i < CoopBattlefield::AREA_COUNT; ++i)
+	{
+		renames.oldAreas[i] = skirmishAreas[i];
+		CoopBattlefield::makeAreaName(sideIndex, (CoopBattlefield::Area)i, renames.newAreas[i]);
+	}
+	const char* const skirmishRoutes[CoopBattlefield::ROUTE_COUNT] = { SKIRMISH_CENTER, SKIRMISH_FLANK, SKIRMISH_BACKDOOR };
+	for (Int i = 0; i < CoopBattlefield::ROUTE_COUNT; ++i)
+	{
+		renames.oldRoutes[i] = skirmishRoutes[i];
+		CoopBattlefield::makeRouteName(sideIndex, (CoopBattlefield::Route)i, renames.newRoutes[i]);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -333,12 +404,8 @@ void attachToPlayer(Player& player, const Dict& sideDict)
 	AsciiString qualifiedTemplatePlayerName;
 	qualifiedTemplatePlayerName.format("%s%s", templatePlayerName.str(), qualifier.str());
 
-	// The scripts use the default team of the skirmish player for its buildings. The ally keeps the
-	// default team of its side, so the copy uses that one.
-	AsciiString skirmishDefaultTeam;
-	skirmishDefaultTeam.format("team%s%s", templatePlayerName.str(), qualifier.str());
-	AsciiString allyDefaultTeam;
-	allyDefaultTeam.format("team%s", sideName.str());
+	Renames renames;
+	makeRenames(sideIndex, sideName, templatePlayerName, qualifier, renames);
 
 	SidesInfo* side = TheSidesList->getSideInfo(player.getPlayerIndex());
 	ScriptList* scripts = side->getScriptList();
@@ -355,13 +422,13 @@ void attachToPlayer(Player& player, const Dict& sideDict)
 	{
 		ScriptGroup* copy = group->duplicateAndQualify(qualifier, qualifiedTemplatePlayerName, sideName);
 		for (Script* script = copy->getScript(); script; script = script->getNext())
-			renameTeamInScript(script, skirmishDefaultTeam, allyDefaultTeam);
+			renameInScript(script, renames);
 		scripts->addGroup(copy, APPEND);
 	}
 	for (Script* script = source->getScript(); script; script = script->getNext())
 	{
 		Script* copy = script->duplicateAndQualify(qualifier, qualifiedTemplatePlayerName, sideName);
-		renameTeamInScript(copy, skirmishDefaultTeam, allyDefaultTeam);
+		renameInScript(copy, renames);
 		scripts->addScript(copy, APPEND);
 	}
 
