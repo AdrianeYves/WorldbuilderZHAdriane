@@ -35,6 +35,7 @@
 #include "GameClient/CoopPopup.h"
 #include "GameClient/GameText.h"
 #include "Common/WellKnownKeys.h"
+#include "GameLogic/CoopAllyAI.h"
 #include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/CoopVote.h"
@@ -133,6 +134,10 @@ Bool getStartWaypointNames(const GameInfo& gameInfo, Int slotIndex, AsciiString&
 	if (sideIndex < 0)
 		return FALSE;
 
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 A computer player with the skirmish AI starts at Coop_Player_AI_N.
+	if (CoopAllyAI::getStartWaypointNames(sideIndex, startName, rallyName))
+		return TRUE;
+
 	AsciiString start;
 	AsciiString rally;
 	CoopMapInfo::makeStartWaypointNames(sideIndex + 1, start, rally);
@@ -174,6 +179,9 @@ void markEmptySides(const GameInfo& gameInfo)
 //-------------------------------------------------------------------------------------------------
 void applyOptions(GameInfo& gameInfo)
 {
+	// Also for other maps, so that nothing is left of the previous game.
+	CoopAllyAI::prepare(gameInfo);
+
 	if (!isActive())
 		return;
 

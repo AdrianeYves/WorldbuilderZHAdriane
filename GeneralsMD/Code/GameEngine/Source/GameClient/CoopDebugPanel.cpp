@@ -393,7 +393,7 @@ static AsciiString formatPlayerMask(Int mask)
 //-------------------------------------------------------------------------------------------------
 static void drawSettings(Int x, Int y, Int charWidth)
 {
-	const Int numLines = 13;
+	const Int numLines = 14;
 	drawBackground(x, y, 60 * charWidth + 2 * MARGIN, numLines * getRowHeight() + 2 * MARGIN);
 	x += MARGIN;
 	y += MARGIN;
@@ -423,6 +423,7 @@ static void drawSettings(Int x, Int y, Int charWidth)
 	drawSetting("On host leave", AsciiString(CoopOptions::OnHostLeaveNames[options.onHostLeave]), x, y, charWidth);
 	drawSetting("Share money", AsciiString(options.isMoneyShared ? "Yes" : "No"), x, y, charWidth);
 	drawSetting("Share tech bonuses", AsciiString(options.isTechShared ? "Yes" : "No"), x, y, charWidth);
+	drawSetting("Use new AI", AsciiString(options.useNewAI ? "Yes" : "No"), x, y, charWidth);
 
 	drawSetting("Remove if empty (players)", formatPlayerMask(options.removeIfEmptyMask), x, y, charWidth);
 

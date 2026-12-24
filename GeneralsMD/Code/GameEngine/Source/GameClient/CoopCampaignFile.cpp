@@ -55,6 +55,7 @@ static const FieldParse s_mapFieldParseTable[] =
 	{ "RemoveCoopPlayer6IfEmpty",			parsePlayerFlag,	(void*)6, offsetof(Campaign, m_removeIfEmptyMask) },
 	{ "RemoveCoopPlayer7IfEmpty",			parsePlayerFlag,	(void*)7, offsetof(Campaign, m_removeIfEmptyMask) },
 	{ "RemoveCoopPlayer8IfEmpty",			parsePlayerFlag,	(void*)8, offsetof(Campaign, m_removeIfEmptyMask) },
+	{ "UseNewAI",										INI::parseBool,				nullptr, offsetof(Campaign, m_useNewAI) },
 	{ nullptr,													nullptr,							nullptr, 0 }
 };
 
@@ -188,6 +189,7 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options)
 			s_options.isMoneyShared = campaign->m_shareMoney;
 			s_options.isTechShared = campaign->m_shareTechBonuses;
 			s_options.removeIfEmptyMask = campaign->m_removeIfEmptyMask;
+			s_options.useNewAI = campaign->m_useNewAI;
 			if (campaign->m_scaleEnemies)
 			{
 				s_options.enemyUnitsPercent = clampPercent(campaign->m_enemyUnitsPerExtraPlayer);

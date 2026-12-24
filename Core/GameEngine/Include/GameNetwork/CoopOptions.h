@@ -74,6 +74,10 @@ struct CoopOptions
 	/// Bit N-1 is set if the units and buildings that the map places for CoopPlayerN are removed when
 	/// nobody plays that side. If it is not set, the map scripts decide what happens with them.
 	Int removeIfEmptyMask;
+
+	/// TheSuperHackers @feature AdrianeYves 24/12/2026 Computer players of CoopPlayerN sides get the skirmish AI
+	/// if the map has the waypoint Coop_Player_AI_N. See CoopAllyAI.
+	Bool useNewAI;
 };
 
 #endif // ENABLE_COOP_CAMPAIGN

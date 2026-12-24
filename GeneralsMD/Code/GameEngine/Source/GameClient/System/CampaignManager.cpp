@@ -98,6 +98,7 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "RemoveCoopPlayer6IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)6, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer7IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)7, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer8IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)8, offsetof( Campaign, m_removeIfEmptyMask ) },
+	{ "UseNewAI",						INI::parseBool,						nullptr, offsetof( Campaign, m_useNewAI ) },
 #endif
 
 	{ nullptr,										nullptr,													nullptr, 0 }
@@ -150,6 +151,7 @@ Campaign::Campaign():
 	, m_shareMoney(FALSE)
 	, m_shareTechBonuses(TRUE)
 	, m_removeIfEmptyMask(0)
+	, m_useNewAI(TRUE)
 #endif
 {
 	m_missions.clear();

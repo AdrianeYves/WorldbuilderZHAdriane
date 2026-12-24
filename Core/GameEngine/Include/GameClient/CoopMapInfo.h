@@ -55,6 +55,10 @@ void makeSideName(Int coopIndex, AsciiString& sideName);
 /// optional "Coop_Player_N_Rally" for the starting units, like Player_N_Start and Player_N_Rally.
 void makeStartWaypointNames(Int coopIndex, AsciiString& startName, AsciiString& rallyName);
 
+/// Waypoints of the Nth (1-based) coop player if a computer plays it: "Coop_Player_AI_N" and the optional
+/// "Coop_Player_AI_N_Rally". The computer player then gets the skirmish AI, see CoopAllyAI.
+void makeAIStartWaypointNames(Int coopIndex, AsciiString& startName, AsciiString& rallyName);
+
 /// Forget the result of the previous map.
 void reset();
 

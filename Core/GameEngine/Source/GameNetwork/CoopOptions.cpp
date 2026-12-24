@@ -43,6 +43,7 @@ CoopOptions::CoopOptions()
 	, isTechShared(TRUE)
 	, enemyBuildingHealthPercent(0)
 	, removeIfEmptyMask(0)
+	, useNewAI(TRUE)
 {
 }
 
@@ -60,7 +61,7 @@ AsciiString CoopOptions::toString() const
 		enemyUnitsPercent, enemyMoneyPercent, enemyBuildSpeedPercent);
 
 	// Zeros at the end are left out from here on. Options that are on by default are written inverted.
-	const Int optionalValues[] = { isDebugMode ? 1 : 0, (Int)onHostLeave, isMoneyShared ? 1 : 0, removeIfEmptyMask, isTechShared ? 0 : 1, enemyBuildingHealthPercent };
+	const Int optionalValues[] = { isDebugMode ? 1 : 0, (Int)onHostLeave, isMoneyShared ? 1 : 0, removeIfEmptyMask, isTechShared ? 0 : 1, enemyBuildingHealthPercent, useNewAI ? 0 : 1 };
 	Int count = ARRAY_SIZE(optionalValues);
 	while (count > 0 && optionalValues[count - 1] == 0)
 		--count;
@@ -93,7 +94,8 @@ Bool CoopOptions::fromString(const char* text)
 	Int newRemoveIfEmptyMask = 0;
 	Int techNotShared = 0;
 	Int buildingHealthPercent = 0;
-	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared, &newRemoveIfEmptyMask, &techNotShared, &buildingHealthPercent) < 5)
+	Int newAINotUsed = 0;
+	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared, &newRemoveIfEmptyMask, &techNotShared, &buildingHealthPercent, &newAINotUsed) < 5)
 		return FALSE;
 	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
 		return FALSE;
@@ -113,6 +115,7 @@ Bool CoopOptions::fromString(const char* text)
 	isTechShared = techNotShared == 0;
 	enemyBuildingHealthPercent = buildingHealthPercent;
 	removeIfEmptyMask = newRemoveIfEmptyMask;
+	useNewAI = newAINotUsed == 0;
 	return TRUE;
 }
 

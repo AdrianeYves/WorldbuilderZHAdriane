@@ -80,6 +80,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/CoopAllyAI.h"
 #include "GameLogic/CoopCampaign.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Object.h"
@@ -863,7 +864,12 @@ void Player::initFromDict(const Dict* d)
 	}
 	else
 	{
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 24/12/2026 Computer players of coop maps can get the skirmish AI.
+		setPlayerType(PLAYER_COMPUTER, skirmish || CoopAllyAI::isAllySide(pname));
+#else
 		setPlayerType(PLAYER_COMPUTER, skirmish);
+#endif
 	}
 	m_mpStartIndex = d->getInt(TheKey_multiplayerStartIndex, &exists);
 	if (skirmish) {
@@ -972,6 +978,15 @@ void Player::initFromDict(const Dict* d)
 			}
 		}
 	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 Computer players of coop maps can get the skirmish AI.
+	// Unlike the skirmish players above, they keep their name and the scripts and teams of the map.
+	else if (m_ai && CoopAllyAI::isAllySide(pname))
+	{
+		m_ai->setAIDifficulty((GameDifficulty)d->getInt(TheKey_skirmishDifficulty));
+		CoopAllyAI::attachToPlayer(*this, *d);
+	}
+#endif
 
 	deleteInstance(m_resourceGatheringManager);
 	m_resourceGatheringManager = newInstance(ResourceGatheringManager);
