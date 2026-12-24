@@ -57,6 +57,7 @@
 #include "WaterTool.h"
 #include "TileTool.h"
 #include "TerrainCopy.h"
+#include "CityTool.h"
 #include "BuildListTool.h"
 #include "LayersList.h"
 #include "DifficultyView.h"
@@ -2851,6 +2852,47 @@ Bool DrawObject::drawBucketBrushFeedback(CameraClass* camera)
 	return true;
 }
 
+/** The box the city tool fills, drawn on the ground like the ruler line. */
+Bool DrawObject::drawCityBoxFeedback(CameraClass* camera)
+{
+	Real x0, y0, x1, y1;
+	if (!m_lineRenderer || !camera || !CityTool::getBox(&x0, &y0, &x1, &y1)) {
+		return false;
+	}
+	const Real xs[5] = { x0, x1, x1, x0, x0 };
+	const Real ys[5] = { y0, y0, y1, y1, y0 };
+	const unsigned long color = 0xFFFFA000;	// orange
+	Bool added = false;
+	for (Int side = 0; side < 4; side++) {
+		Real len = (Real)(fabs(xs[side+1] - xs[side]) + fabs(ys[side+1] - ys[side]));
+		Int steps = (Int)(len / MAP_XY_FACTOR) + 1;
+		if (steps > 256) steps = 256;
+		ICoord2D screenPrev, screenCur;
+		Bool havePrev = false;
+		for (Int i = 0; i <= steps; i++) {
+			Real t = (Real)i / steps;
+			Coord3D wp;
+			wp.x = xs[side] + t * (xs[side+1] - xs[side]);
+			wp.y = ys[side] + t * (ys[side+1] - ys[side]);
+			wp.z = TheTerrainRenderObject->getHeightMapHeight(wp.x, wp.y, NULL) + 2.0f;
+			if (m_showWater) {
+				Real waterZ = getWaterHeightIfUnderwater(wp.x, wp.y);
+				if (waterZ != -FLT_MAX) {
+					wp.z = waterZ + 2.0f;
+				}
+			}
+			Bool ok = worldToScreen(&wp, &screenCur, camera);
+			if (havePrev && ok) {
+				m_lineRenderer->Add_Line(Vector2(screenPrev.x, screenPrev.y), Vector2(screenCur.x, screenCur.y), 2.0f, color);
+				added = true;
+			}
+			screenPrev = screenCur;
+			havePrev = ok;
+		}
+	}
+	return added;
+}
+
 #define SIGHT_RANGE_LINE_WIDTH 2.0f
 /** Draw an object's sight range into the vertex buffer. **/
 // MLL C&C3
@@ -4018,6 +4060,11 @@ if (_skip_drawobject_render) {
 
 	// Wave bucket-fill brush circle (terrain-following, like the ruler circle).
 	if (drawBucketBrushFeedback(&rinfo.Camera)) {
+		linesToRender = true;
+	}
+
+	// Box of the city tool.
+	if (drawCityBoxFeedback(&rinfo.Camera)) {
 		linesToRender = true;
 	}
 
