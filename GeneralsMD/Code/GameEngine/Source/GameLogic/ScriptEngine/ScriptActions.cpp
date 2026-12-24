@@ -66,6 +66,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/CoopAllyOrders.h"
 #include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/CoopVote.h"
 #include "GameLogic/Locomotor.h"
@@ -1703,6 +1704,11 @@ void ScriptActions::doTeamFollowSkirmishApproachPath(const AsciiString& teamName
 	if (!theTeam) {
 		return;
 	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 Teams of coop computer players follow the orders of the human players.
+	if (CoopAllyOrders::redirectTeam(*theTeam))
+		return;
+#endif
 
 	AIGroupPtr theGroup = TheAI->createGroup();
 	if (!theGroup) {
@@ -1770,6 +1776,11 @@ void ScriptActions::doTeamMoveToSkirmishApproachPath(const AsciiString& teamName
 	if (!theTeam) {
 		return;
 	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 Teams of coop computer players follow the orders of the human players.
+	if (CoopAllyOrders::redirectTeam(*theTeam))
+		return;
+#endif
 
 	AIGroupPtr theGroup = TheAI->createGroup();
 	if (!theGroup) {
@@ -2017,6 +2028,11 @@ void ScriptActions::doTeamGuardArea(const AsciiString& teamName, const AsciiStri
 	if (!theTeam || !pTrig) {
 		return;
 	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 Teams of coop computer players follow the orders of the human players.
+	if (CoopAllyOrders::redirectTeam(*theTeam))
+		return;
+#endif
 
 	AIGroupPtr theGroup = TheAI->createGroup();
 	if (!theGroup) {
@@ -2058,6 +2074,11 @@ void ScriptActions::doTeamHunt(const AsciiString& teamName)
 	if (!theTeam) {
 		return;
 	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 Teams of coop computer players follow the orders of the human players.
+	if (CoopAllyOrders::redirectTeam(*theTeam))
+		return;
+#endif
 
 	AIGroupPtr theGroup = TheAI->createGroup();
 	if (!theGroup) {
@@ -2079,6 +2100,11 @@ void ScriptActions::doTeamHuntWithCommandButton(const AsciiString& teamName, con
 	if (!theTeam) {
 		return;
 	}
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 Teams of coop computer players follow the orders of the human players.
+	if (CoopAllyOrders::redirectTeam(*theTeam))
+		return;
+#endif
 
 
 	const CommandButton *commandButton = TheControlBar->findCommandButton( ability );

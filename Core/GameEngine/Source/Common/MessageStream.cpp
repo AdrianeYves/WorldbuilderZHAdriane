@@ -652,6 +652,7 @@ const char *GameMessage::getCommandTypeAsString(GameMessage::Type t)
 	// TheSuperHackers @feature AdrianeYves 16/12/2026 Network messages of coop campaigns.
 	CASE_LABEL(MSG_COOP_DEBUG_CHEAT)
 	CASE_LABEL(MSG_COOP_VOTE)
+	CASE_LABEL(MSG_COOP_ALLY_ORDER)
 #endif
 	CASE_LABEL(MSG_BEGIN_DEBUG_NETWORK_MESSAGES)
 

@@ -67,6 +67,7 @@
 #include "GameLogic/VictoryConditions.h"
 #if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
 // TheSuperHackers @feature AdrianeYves 16/12/2026 Coop campaigns.
+#include "GameLogic/CoopAllyOrders.h"
 #include "GameLogic/CoopCampaign.h"
 #include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopVote.h"
@@ -511,6 +512,12 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		case GameMessage::MSG_COOP_VOTE:
 		{
 			CoopVote::onVoteMessage(msgPlayer, msg);
+			break;
+		}
+		case GameMessage::MSG_COOP_ALLY_ORDER:
+		{
+			// TheSuperHackers @feature AdrianeYves 24/12/2026 Orders for the coop computer players.
+			CoopAllyOrders::onOrderMessage(msgPlayer, msg);
 			break;
 		}
 #endif

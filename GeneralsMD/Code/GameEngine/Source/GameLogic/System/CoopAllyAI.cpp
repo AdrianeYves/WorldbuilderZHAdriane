@@ -36,6 +36,7 @@
 #include "Common/Team.h"
 #include "Common/WellKnownKeys.h"
 #include "GameClient/CoopMapInfo.h"
+#include "GameLogic/CoopAllyOrders.h"
 #include "GameLogic/CoopBattlefield.h"
 #include "GameLogic/CoopCampaign.h"
 #include "GameLogic/Scripts.h"
@@ -55,6 +56,8 @@ static ScriptList* s_scriptLists[MAX_PLAYER_COUNT];	///< the scripts of the play
 static Int s_numScriptLists = 0;
 static Int s_numPlayerNames = 0;
 static std::vector<Dict> s_teams;
+
+static std::vector<AsciiString> s_allyTeamNames;	///< the skirmish teams that the allies got
 
 static Int s_allyMask = 0;		///< bit N-1 is set if CoopPlayerN gets the skirmish AI
 static Int s_pendingMask = 0;	///< the allies that did not get their scripts and teams yet
@@ -180,6 +183,8 @@ void prepare(const GameInfo& gameInfo)
 {
 	freeSkirmishScripts();
 	CoopBattlefield::reset();
+	CoopAllyOrders::reset();
+	s_allyTeamNames.clear();
 	s_allyMask = 0;
 	s_pendingMask = 0;
 
@@ -443,12 +448,36 @@ void attachToPlayer(Player& player, const Dict& sideDict)
 		Dict teamDict(s_teams[i]);
 		qualifyTeam(teamDict, qualifier, sideName);
 		if (!TheSidesList->findTeamInfo(teamDict.getAsciiString(TheKey_teamName)))
+		{
 			TheSidesList->addTeam(&teamDict);
+			s_allyTeamNames.push_back(teamDict.getAsciiString(TheKey_teamName));
+		}
 	}
 
 	s_pendingMask &= ~(1 << sideIndex);
 	if (s_pendingMask == 0)
 		freeSkirmishScripts();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool isOrderableTeam(const Team& team)
+{
+	const AsciiString& name = team.getName();
+	Bool isSkirmishTeam = FALSE;
+	for (size_t i = 0; i < s_allyTeamNames.size() && !isSkirmishTeam; ++i)
+		isSkirmishTeam = s_allyTeamNames[i] == name;
+	if (!isSkirmishTeam)
+		return FALSE;
+
+	// The teams of the skirmish scripts that stay in the base or do other work, by their names in
+	// SkirmishScripts.scb, like "USA CT - Base Def 1" or "China Garrison P1 B1".
+	static const char* const STAY_HOME_WORDS[] = { "Base Def", "Garrison", "Dozer", "Expander", "Capture" };
+	for (Int i = 0; i < ARRAY_SIZE(STAY_HOME_WORDS); ++i)
+	{
+		if (strstr(name.str(), STAY_HOME_WORDS[i]))
+			return FALSE;
+	}
+	return TRUE;
 }
 
 }

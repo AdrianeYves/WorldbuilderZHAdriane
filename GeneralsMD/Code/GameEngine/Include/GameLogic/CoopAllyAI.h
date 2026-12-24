@@ -39,6 +39,7 @@
 class Dict;
 class GameInfo;
 class Player;
+class Team;
 
 namespace CoopAllyAI
 {
@@ -57,6 +58,11 @@ Bool getStartWaypointNames(Int sideIndex, AsciiString& startName, AsciiString& r
 /// Gives the player the scripts and teams of the skirmish AI of its faction, on top of those that the map
 /// has for it. Must be called while the player is created, for a side that isAllySide().
 void attachToPlayer(Player& player, const Dict& sideDict);
+
+/// TRUE if the team is one that the skirmish AI of an ally builds for its army, so it follows the orders
+/// of the human players (see CoopAllyOrders). Base defense, garrison, dozer, base expansion and capture
+/// teams, and the teams of the map, are not.
+Bool isOrderableTeam(const Team& team);
 
 }
 
