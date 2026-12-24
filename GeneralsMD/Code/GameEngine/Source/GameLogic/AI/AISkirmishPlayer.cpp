@@ -55,6 +55,9 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameClient/TerrainVisual.h"
+#if ENABLE_COOP_CAMPAIGN
+#include "GameLogic/CoopAllyBuild.h"
+#endif
 
 
 #define USE_DOZER 1
@@ -197,6 +200,19 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (!isLocationSafe(info->getLocation(), curPlan)) {
 				continue;
 			}
+#if ENABLE_COOP_CAMPAIGN
+			// TheSuperHackers @feature AdrianeYves 24/12/2026 A coop computer player that found no room for this
+			// building a moment ago builds the next ones meanwhile.
+			if (CoopAllyBuild::isWaiting(*info)) {
+				continue;
+			}
+			// TheSuperHackers @feature AdrianeYves 24/12/2026 A coop computer player skips a building that still needs
+			// another one first, so that the one it needs can be built. Else a supply center queued by the base
+			// expansion before the power plant blocks every building after it.
+			if (CoopAllyBuild::isAllyPlayer(*m_player) && !m_player->canBuild(curPlan)) {
+				continue;
+			}
+#endif
 			if (info->isPriorityBuild()) {
 				// Always take priority build, unless we already have priority build.
 				if (!isPriority) {
@@ -700,6 +716,13 @@ void AISkirmishPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName,
 		} else {
 			m_curFrontBaseDefense++;
 		}
+#if ENABLE_COOP_CAMPAIGN
+		// TheSuperHackers @feature AdrianeYves 24/12/2026 For coop computer players the position only gives the
+		// direction; the dozer finds the free spot near it.
+		if (!canBuild && CoopAllyBuild::isAllyPlayer(*m_player)) {
+			canBuild = TRUE;
+		}
+#endif
 		if (canBuild) {
 			m_player->addToPriorityBuildList(thingName, &buildPos, placeAngle);
 			break;

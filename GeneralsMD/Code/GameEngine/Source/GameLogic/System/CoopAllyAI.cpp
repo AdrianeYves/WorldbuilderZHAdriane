@@ -36,6 +36,7 @@
 #include "Common/Team.h"
 #include "Common/WellKnownKeys.h"
 #include "GameClient/CoopMapInfo.h"
+#include "GameLogic/CoopAllyBuild.h"
 #include "GameLogic/CoopAllyOrders.h"
 #include "GameLogic/CoopBattlefield.h"
 #include "GameLogic/CoopCampaign.h"
@@ -184,6 +185,7 @@ void prepare(const GameInfo& gameInfo)
 	freeSkirmishScripts();
 	CoopBattlefield::reset();
 	CoopAllyOrders::reset();
+	CoopAllyBuild::reset();
 	s_allyTeamNames.clear();
 	s_allyMask = 0;
 	s_pendingMask = 0;

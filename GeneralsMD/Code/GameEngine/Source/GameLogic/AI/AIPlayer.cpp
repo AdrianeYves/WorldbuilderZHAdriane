@@ -61,6 +61,9 @@
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/PartitionManager.h"
+#if ENABLE_COOP_CAMPAIGN
+#include "GameLogic/CoopAllyBuild.h"
+#endif
 
 
 #define SUPPLY_CENTER_CLOSE_DIST (20*PATHFIND_CELL_SIZE_F)
@@ -533,6 +536,14 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 		return nullptr;
 	}
 	Real angle = info->getAngle();
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 For coop computer players the build list position only
+	// gives the direction: the building goes on the nearest free spot around it.
+	if (CoopAllyBuild::isAllyPlayer(*m_player) && !CoopAllyBuild::findBuildPosition(*bldgPlan, *info, *dozer, *m_player, pos, angle))
+	{
+		return nullptr;
+	}
+#endif
  	if( TheBuildAssistant->isLocationLegalToBuild( &pos, bldgPlan, angle,
 																								 BuildAssistant::NO_ENEMY_OBJECT_OVERLAP,
 																								 dozer, m_player ) != LBC_OK ) {

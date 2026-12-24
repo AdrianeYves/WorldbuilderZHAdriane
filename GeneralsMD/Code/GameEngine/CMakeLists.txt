@@ -248,6 +248,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/ArmorSet.h
 #    Include/GameLogic/CaveSystem.h
     Include/GameLogic/CoopAllyAI.h
+    Include/GameLogic/CoopAllyBuild.h
     Include/GameLogic/CoopAllyOrders.h
     Include/GameLogic/CoopBattlefield.h
     Include/GameLogic/CoopCampaign.h
@@ -1097,6 +1098,7 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/System/CaveSystem.cpp
 #    Source/GameLogic/System/CrateSystem.cpp
     Source/GameLogic/System/CoopAllyAI.cpp
+    Source/GameLogic/System/CoopAllyBuild.cpp
     Source/GameLogic/System/CoopAllyOrders.cpp
     Source/GameLogic/System/CoopBattlefield.cpp
     Source/GameLogic/System/CoopCampaign.cpp
