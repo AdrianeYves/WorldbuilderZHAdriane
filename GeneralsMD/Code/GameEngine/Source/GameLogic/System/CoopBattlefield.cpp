@@ -42,11 +42,14 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 
+#include <climits>
+#include <queue>
+
 namespace CoopBattlefield
 {
 
 static const Int NUM_AREA_POINTS = 12;
-static const Int NUM_ROUTE_POINTS = 8;
+static const Int NUM_ROUTE_POINTS = 16;	///< at most 16, see the waypoint ids
 static const Int MAX_ENEMY_LABELS = 4;	///< enemies at different start positions that get their own paths
 
 static const UnsignedInt CHECK_FRAMES = 5 * LOGICFRAMES_PER_SECOND;
@@ -57,11 +60,40 @@ static const Real ENEMY_BASE_CLUSTER_RADIUS = 600.0f;	///< structures this near 
 static const Real MIN_BASE_RADIUS = 150.0f;
 static const Real INNER_PERIMETER_EXTRA = 100.0f;
 static const Real OUTER_PERIMETER_EXTRA = 350.0f;
-static const Real FLANK_BEND = 0.35f;			///< how far the Flank bends out, as part of the distance between the bases
-static const Real BACKDOOR_BEND = -0.45f;	///< the Backdoor bends out to the other side
 static const Real MAP_EDGE_MARGIN = 50.0f;
 static const Real SEARCH_STEP = 50.0f;		///< for a point that a vehicle can reach
 static const Int SEARCH_RINGS = 8;
+
+// The paths are found on a coarse grid of the map made from the pathfinder, where structures, cliffs
+// and water are blocked. Each path follows a guide: a curve from the base of the ally to the enemy
+// base like the paths of skirmish maps, bent more or less to one side. The guides are picked where
+// the map has ground for them, so where one side is all water or cliffs, two paths take the other side
+// at different distances. Off the guide, along obstacles and away from the waypoint paths of the map,
+// which mostly follow its roads, cells cost more, and each path keeps away from those found before it.
+static const Int MAX_GRID_SIZE = 160;					///< cells along the longer side of the map at most
+static const Real MIN_GRID_CELL_SIZE = 40.0f;
+static const Int STEP_COST = 10;
+static const Int DIAGONAL_STEP_COST = 14;
+static const Int NARROW_COSTS[] = { 12, 6, 2 };	///< for a cell 1, 2 and 3 cells from a blocked one: paths go through the middle of gaps
+static const Int OFF_ROAD_COST = 4;					///< for a cell away from the waypoint paths of the map
+static const Int GUIDE_COST = 12;						///< for a cell one guide width away from the guide, more farther away
+static const Real GUIDE_COST_LIMIT = 4.0f;		///< in guide widths
+static const Real GUIDE_WIDTH_PART = 0.12f;		///< of the distance between the bases
+static const Real MIN_GUIDE_WIDTH = 250.0f;
+static const Int NUM_GUIDE_POINTS = 25;
+static const Real GUIDE_BENDS[] = { -0.9f, -0.65f, -0.45f, -0.25f, 0.25f, 0.45f, 0.65f, 0.9f };
+static const Real PREFERRED_BEND = 0.45f;
+static const Real MIN_BEND_GAP = 0.35f;			///< two paths on the same side bend at least this differently
+static const Real GOOD_GROUND_PART = 0.6f;		///< a guide with this part of its points on open ground can be followed
+static const Real FAIR_GROUND_PART = 0.5f;
+static const Int OTHER_PATH_COST = 40;				///< for a cell on a path found before, less farther away from it
+static const Real PATH_SPACING_PART = 0.2f;	///< of the distance between the bases
+static const Real MIN_PATH_SPACING = 300.0f;
+static const Real MAX_PATH_SPACING = 900.0f;
+static const Real MAX_DETOUR = 1.8f;					///< a path longer than this many times the Center follows its guide less
+static const Real GOAL_RADIUS = 150.0f;			///< a path ends this near the open cell nearest to the enemy base
+static const Int OPEN_CELL_SEARCH = 12;			///< cells around a base searched for an open cell
+static const Real TRACE_STEP = 10.0f;				///< the straight line between two waypoints is checked this often
 
 static const UnsignedInt FIRST_WAYPOINT_ID = 0x40000000;	///< far above the waypoints of any map
 
@@ -146,12 +178,13 @@ static Bool isLiveObjectOf(const Object* obj, const Player& player)
 static Bool isBaseStructure(const Object* obj)
 {
 	return obj->isKindOf(KINDOF_COMMANDCENTER) || obj->isKindOf(KINDOF_FS_FACTORY) || obj->isKindOf(KINDOF_FS_BARRACKS)
-		|| obj->isKindOf(KINDOF_FS_POWER) || obj->isKindOf(KINDOF_FS_SUPPLY_CENTER);
+		|| obj->isKindOf(KINDOF_FS_WARFACTORY) || obj->isKindOf(KINDOF_FS_POWER) || obj->isKindOf(KINDOF_FS_SUPPLY_CENTER);
 }
 
 //-------------------------------------------------------------------------------------------------
-/// The base of the enemy that is nearest to the ally: the structures around its nearest production or
-/// power building, or around its nearest structure if it has none of those.
+/// The base of the enemy that is nearest to the ally: its production, power and supply buildings around
+/// the nearest of them, or the structures around its nearest structure if it has none of those. Traps
+/// and defenses out in the field are not part of it.
 static Bool findEnemyBase(const Player& enemy, const Coord3D& from, Coord3D& baseCenter, Real& baseRadius)
 {
 	const Object* nearest = nullptr;
@@ -179,7 +212,7 @@ static Bool findEnemyBase(const Player& enemy, const Coord3D& from, Coord3D& bas
 	Int count = 0;
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 	{
-		if (!isLiveObjectOf(obj, enemy) || !obj->isKindOf(KINDOF_STRUCTURE))
+		if (!isLiveObjectOf(obj, enemy) || !obj->isKindOf(KINDOF_STRUCTURE) || (nearestIsBase && !isBaseStructure(obj)))
 			continue;
 		if (distance2D(*obj->getPosition(), nearestPos) > ENEMY_BASE_CLUSTER_RADIUS)
 			continue;
@@ -194,7 +227,8 @@ static Bool findEnemyBase(const Player& enemy, const Coord3D& from, Coord3D& bas
 	baseRadius = MIN_BASE_RADIUS;
 	for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject())
 	{
-		if (isLiveObjectOf(obj, enemy) && obj->isKindOf(KINDOF_STRUCTURE) && distance2D(*obj->getPosition(), nearestPos) <= ENEMY_BASE_CLUSTER_RADIUS)
+		if (isLiveObjectOf(obj, enemy) && obj->isKindOf(KINDOF_STRUCTURE) && (!nearestIsBase || isBaseStructure(obj))
+			&& distance2D(*obj->getPosition(), nearestPos) <= ENEMY_BASE_CLUSTER_RADIUS)
 			baseRadius = max(baseRadius, distance2D(*obj->getPosition(), baseCenter));
 	}
 	return TRUE;
@@ -379,23 +413,579 @@ static Coord3D getRoutePoint(const Coord3D& from, const Coord3D& to, Real bend, 
 }
 
 //-------------------------------------------------------------------------------------------------
-static void placeRoutes(RouteBlock& block, Object* scout, const Coord3D& base, Real baseRadius, const Coord3D& enemyBase)
+/// TRUE if the units of the locomotors can stand there, on the ground or on a bridge.
+static Bool isWalkable(const LocomotorSet& locomotors, Real x, Real y)
 {
-	const Real bends[ROUTE_COUNT] = { 0.0f, FLANK_BEND, BACKDOOR_BEND };
+	Coord3D pos;
+	pos.x = x;
+	pos.y = y;
+	pos.z = TheTerrainLogic->getGroundHeight(x, y);
+	const PathfindLayerEnum layer = TheTerrainLogic->getHighestLayerForDestination(&pos);
+	return TheAI->pathfinder()->validMovementPosition(FALSE, layer, locomotors, &pos);
+}
+
+//-------------------------------------------------------------------------------------------------
+/// TRUE if nothing blocks the straight line between the two points.
+static Bool isClearLine(const LocomotorSet& locomotors, const Coord3D& from, const Coord3D& to)
+{
+	const Int numSteps = max(1, (Int)(distance2D(from, to) / TRACE_STEP));
+	for (Int i = 1; i < numSteps; ++i)
+	{
+		const Real t = (Real)i / numSteps;
+		if (!isWalkable(locomotors, from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t))
+			return FALSE;
+	}
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+struct Grid
+{
+	Real originX;
+	Real originY;
+	Real cellSize;
+	Int width;
+	Int height;
+	std::vector<UnsignedByte> isOpen;
+	std::vector<Int> cost;	///< of entering the cell, without the step itself
+
+	Int getNumCells() const { return width * height; }
+	Int getIndex(Int x, Int y) const { return y * width + x; }
+	Bool isInside(Int x, Int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
+	Bool isOpenAt(Int x, Int y) const { return isInside(x, y) && isOpen[getIndex(x, y)] != 0; }
+	Int getCellAt(const Coord3D& pos) const
+	{
+		const Int x = clamp(0, (Int)((pos.x - originX) / cellSize), width - 1);
+		const Int y = clamp(0, (Int)((pos.y - originY) / cellSize), height - 1);
+		return getIndex(x, y);
+	}
+
+	Coord3D getCenter(Int index) const
+	{
+		Coord3D pos;
+		pos.x = originX + ((index % width) + 0.5f) * cellSize;
+		pos.y = originY + ((index / width) + 0.5f) * cellSize;
+		pos.z = TheTerrainLogic->getGroundHeight(pos.x, pos.y);
+		return pos;
+	}
+};
+
+//-------------------------------------------------------------------------------------------------
+/// Distance of each cell to the nearest blocked cell or the edge of the map, in cells.
+static void computeClearance(const Grid& grid, std::vector<Int>& clearance)
+{
+	const Int numCells = grid.getNumCells();
+	const Int farAway = grid.width + grid.height;
+	clearance.assign(numCells, farAway);
+	for (Int y = 0; y < grid.height; ++y)
+	{
+		for (Int x = 0; x < grid.width; ++x)
+		{
+			const Int index = grid.getIndex(x, y);
+			if (!grid.isOpen[index])
+				clearance[index] = 0;
+			else if (x == 0 || y == 0 || x == grid.width - 1 || y == grid.height - 1)
+				clearance[index] = 1;
+		}
+	}
+	// Two passes over the grid, one from each corner.
+	static const Int forward[4][2] = { { -1, 0 }, { 0, -1 }, { -1, -1 }, { 1, -1 } };
+	for (Int y = 0; y < grid.height; ++y)
+	{
+		for (Int x = 0; x < grid.width; ++x)
+		{
+			Int& value = clearance[grid.getIndex(x, y)];
+			for (Int k = 0; k < 4; ++k)
+			{
+				if (grid.isInside(x + forward[k][0], y + forward[k][1]))
+					value = min(value, clearance[grid.getIndex(x + forward[k][0], y + forward[k][1])] + 1);
+			}
+		}
+	}
+	for (Int y = grid.height - 1; y >= 0; --y)
+	{
+		for (Int x = grid.width - 1; x >= 0; --x)
+		{
+			Int& value = clearance[grid.getIndex(x, y)];
+			for (Int k = 0; k < 4; ++k)
+			{
+				if (grid.isInside(x - forward[k][0], y - forward[k][1]))
+					value = min(value, clearance[grid.getIndex(x - forward[k][0], y - forward[k][1])] + 1);
+			}
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/// The cells along the waypoint paths of the map, which mostly follow its roads. The paths of the
+/// allies themselves do not count.
+static void markRoads(const Grid& grid, std::vector<UnsignedByte>& isRoad)
+{
+	isRoad.assign(grid.getNumCells(), 0);
+	for (Waypoint* way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext())
+	{
+		if (way->getID() >= FIRST_WAYPOINT_ID)
+			continue;
+		const Coord3D* from = way->getLocation();
+		for (Int i = 0; i < way->getNumLinks(); ++i)
+		{
+			const Waypoint* link = way->getLink(i);
+			if (!link || link->getID() >= FIRST_WAYPOINT_ID)
+				continue;
+			const Coord3D* to = link->getLocation();
+			const Int numSteps = max(1, (Int)(distance2D(*from, *to) / (grid.cellSize * 0.5f)));
+			for (Int step = 0; step <= numSteps; ++step)
+			{
+				Coord3D pos;
+				const Real t = (Real)step / numSteps;
+				pos.x = from->x + (to->x - from->x) * t;
+				pos.y = from->y + (to->y - from->y) * t;
+				pos.z = 0.0f;
+				const Int index = grid.getCellAt(pos);
+				const Int cellX = index % grid.width;
+				const Int cellY = index / grid.width;
+				for (Int dy = -1; dy <= 1; ++dy)
+				{
+					for (Int dx = -1; dx <= 1; ++dx)
+					{
+						if (grid.isInside(cellX + dx, cellY + dy))
+							isRoad[grid.getIndex(cellX + dx, cellY + dy)] = 1;
+					}
+				}
+			}
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/// A cell is open if its center and most of its quarters are walkable.
+static void buildGrid(Grid& grid, const LocomotorSet& locomotors)
+{
+	Region3D extent;
+	TheTerrainLogic->getMaximumPathfindExtent(&extent);
+	const Real sizeX = extent.hi.x - extent.lo.x;
+	const Real sizeY = extent.hi.y - extent.lo.y;
+	grid.cellSize = max(MIN_GRID_CELL_SIZE, max(sizeX, sizeY) / MAX_GRID_SIZE);
+	grid.originX = extent.lo.x;
+	grid.originY = extent.lo.y;
+	grid.width = max(1, (Int)(sizeX / grid.cellSize));
+	grid.height = max(1, (Int)(sizeY / grid.cellSize));
+	const Int numCells = grid.getNumCells();
+	grid.isOpen.assign(numCells, 0);
+	grid.cost.assign(numCells, 0);
+
+	const Real quarter = grid.cellSize * 0.25f;
+	for (Int index = 0; index < numCells; ++index)
+	{
+		const Coord3D center = grid.getCenter(index);
+		if (!isWalkable(locomotors, center.x, center.y))
+			continue;
+		Int numBlocked = 0;
+		numBlocked += isWalkable(locomotors, center.x - quarter, center.y - quarter) ? 0 : 1;
+		numBlocked += isWalkable(locomotors, center.x + quarter, center.y - quarter) ? 0 : 1;
+		numBlocked += isWalkable(locomotors, center.x - quarter, center.y + quarter) ? 0 : 1;
+		numBlocked += isWalkable(locomotors, center.x + quarter, center.y + quarter) ? 0 : 1;
+		grid.isOpen[index] = numBlocked < 2 ? 1 : 0;
+	}
+
+	std::vector<Int> clearance;
+	computeClearance(grid, clearance);
+	std::vector<UnsignedByte> isRoad;
+	markRoads(grid, isRoad);
+	for (Int index = 0; index < numCells; ++index)
+	{
+		if (!grid.isOpen[index])
+			continue;
+		const Int cells = clearance[index];
+		grid.cost[index] = (cells >= 1 && cells <= (Int)ARRAY_SIZE(NARROW_COSTS) ? NARROW_COSTS[cells - 1] : 0)
+			+ (isRoad[index] ? 0 : OFF_ROAD_COST);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/// The open cell nearest to the point, -1 if there is none within maxRings cells.
+static Int findOpenCell(const Grid& grid, const Coord3D& pos, Int maxRings = OPEN_CELL_SEARCH)
+{
+	const Int cell = grid.getCellAt(pos);
+	const Int cellX = cell % grid.width;
+	const Int cellY = cell / grid.width;
+	for (Int ring = 0; ring <= maxRings; ++ring)
+	{
+		Int best = -1;
+		Real bestDistance = 0.0f;
+		for (Int dy = -ring; dy <= ring; ++dy)
+		{
+			for (Int dx = -ring; dx <= ring; ++dx)
+			{
+				if (max(abs(dx), abs(dy)) != ring || !grid.isOpenAt(cellX + dx, cellY + dy))
+					continue;
+				const Int index = grid.getIndex(cellX + dx, cellY + dy);
+				const Real dist = distance2D(grid.getCenter(index), pos);
+				if (best < 0 || dist < bestDistance)
+				{
+					best = index;
+					bestDistance = dist;
+				}
+			}
+		}
+		if (best >= 0)
+			return best;
+	}
+	return -1;
+}
+
+//-------------------------------------------------------------------------------------------------
+/// A* from the start cell to any open cell within the goal radius. extraCost is added to the cost of
+/// the cells. The cells of the path go into path, from the start to the goal.
+static Bool findGridPath(const Grid& grid, Int start, const Coord3D& goal, Real goalRadius, const std::vector<Int>& extraCost,
+	std::vector<Int>& path)
+{
+	typedef std::pair<Int, Int> Entry;	///< estimated cost, cell
+	const Int numCells = grid.getNumCells();
+	std::vector<Int> costSoFar(numCells, INT_MAX);
+	std::vector<Int> cameFrom(numCells, -1);
+	std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry> > open;
+
+	costSoFar[start] = 0;
+	open.push(Entry(0, start));
+	Int reached = -1;
+	while (!open.empty())
+	{
+		const Entry entry = open.top();
+		open.pop();
+		const Int index = entry.second;
+		if (distance2D(grid.getCenter(index), goal) <= goalRadius)
+		{
+			reached = index;
+			break;
+		}
+		const Int x = index % grid.width;
+		const Int y = index / grid.width;
+		for (Int dy = -1; dy <= 1; ++dy)
+		{
+			for (Int dx = -1; dx <= 1; ++dx)
+			{
+				if ((dx == 0 && dy == 0) || !grid.isOpenAt(x + dx, y + dy))
+					continue;
+				// No cutting of corners past blocked cells.
+				if (dx != 0 && dy != 0 && (!grid.isOpenAt(x + dx, y) || !grid.isOpenAt(x, y + dy)))
+					continue;
+				const Int next = grid.getIndex(x + dx, y + dy);
+				const Int cost = costSoFar[index] + (dx != 0 && dy != 0 ? DIAGONAL_STEP_COST : STEP_COST) + grid.cost[next] + extraCost[next];
+				if (cost >= costSoFar[next])
+					continue;
+				costSoFar[next] = cost;
+				cameFrom[next] = index;
+				const Real nextGoalDistance = max(0.0f, distance2D(grid.getCenter(next), goal) - goalRadius);
+				open.push(Entry(cost + (Int)(nextGoalDistance / grid.cellSize * STEP_COST), next));
+			}
+		}
+	}
+	if (reached < 0)
+		return FALSE;
+
+	path.clear();
+	for (Int index = reached; index >= 0; index = cameFrom[index])
+		path.push_back(index);
+	std::reverse(path.begin(), path.end());
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+static Real getPathLength(const Grid& grid, const std::vector<Int>& path)
+{
+	Real length = 0.0f;
+	for (size_t i = 1; i < path.size(); ++i)
+		length += distance2D(grid.getCenter(path[i - 1]), grid.getCenter(path[i]));
+	return length;
+}
+
+//-------------------------------------------------------------------------------------------------
+/// Part (0 to 1) of the cost of a path that a cell gets: none in the bases, where all paths meet.
+static Real getPathCostPart(const Coord3D& pos, const Coord3D& base, Real baseRadius, const Coord3D& enemyBase, Real enemyRadius)
+{
+	const Real fromBase = distance2D(pos, base) - baseRadius;
+	const Real fromEnemyBase = distance2D(pos, enemyBase) - enemyRadius;
+	return clamp(0.0f, min(fromBase, fromEnemyBase) / OUTER_PERIMETER_EXTRA, 1.0f);
+}
+
+//-------------------------------------------------------------------------------------------------
+/// Makes the cells near the path cost more, so that the next path takes another way.
+static void addPathCost(const Grid& grid, const std::vector<Int>& path, Real spacing, const Coord3D& base, Real baseRadius,
+	const Coord3D& enemyBase, Real enemyRadius, std::vector<Int>& extraCost)
+{
+	const Int numCells = grid.getNumCells();
+	std::vector<Real> nearest(numCells, spacing);
+	const Int reach = (Int)(spacing / grid.cellSize) + 1;
+	for (size_t i = 0; i < path.size(); ++i)
+	{
+		const Int pathX = path[i] % grid.width;
+		const Int pathY = path[i] / grid.width;
+		for (Int y = max(0, pathY - reach); y <= min(grid.height - 1, pathY + reach); ++y)
+		{
+			for (Int x = max(0, pathX - reach); x <= min(grid.width - 1, pathX + reach); ++x)
+			{
+				const Real dist = sqrtf((Real)(sqr(x - pathX) + sqr(y - pathY))) * grid.cellSize;
+				Real& cellNearest = nearest[grid.getIndex(x, y)];
+				cellNearest = min(cellNearest, dist);
+			}
+		}
+	}
+	for (Int index = 0; index < numCells; ++index)
+	{
+		if (nearest[index] >= spacing)
+			continue;
+		const Real part = getPathCostPart(grid.getCenter(index), base, baseRadius, enemyBase, enemyRadius);
+		extraCost[index] += (Int)(OTHER_PATH_COST * (1.0f - nearest[index] / spacing) * part);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/// Part (0 to 1) of the middle of the guide that is on open ground.
+static Real getGuideGroundPart(const Grid& grid, const Coord3D& base, const Coord3D& enemyBase, Real bend)
+{
+	static const Int NUM_SAMPLES = 40;
+	Int numOpen = 0;
+	Int numSamples = 0;
+	for (Int i = 4; i <= NUM_SAMPLES - 4; ++i)
+	{
+		const Coord3D pos = getRoutePoint(base, enemyBase, bend, (Real)i / NUM_SAMPLES);
+		numOpen += findOpenCell(grid, pos, 1) >= 0 ? 1 : 0;
+		++numSamples;
+	}
+	return (Real)numOpen / numSamples;
+}
+
+//-------------------------------------------------------------------------------------------------
+/// The bends of the guides of the Center, Flank and Backdoor. The Center goes straight, the Flank and
+/// the Backdoor go around on both sides, or both on the side that has ground for them.
+static void chooseBends(const Grid& grid, const Coord3D& base, const Coord3D& enemyBase, Real bends[ROUTE_COUNT])
+{
+	Real groundParts[ARRAY_SIZE(GUIDE_BENDS)];
+	for (Int i = 0; i < (Int)ARRAY_SIZE(GUIDE_BENDS); ++i)
+		groundParts[i] = getGuideGroundPart(grid, base, enemyBase, GUIDE_BENDS[i]);
+
+	// On each side the bend nearest to the preferred one that has ground for it.
+	Int bestOnSide[2] = { -1, -1 };	///< left (positive bends), right
+	for (Int i = 0; i < (Int)ARRAY_SIZE(GUIDE_BENDS); ++i)
+	{
+		const Int side = GUIDE_BENDS[i] > 0.0f ? 0 : 1;
+		Int& best = bestOnSide[side];
+		const Bool isGood = groundParts[i] >= GOOD_GROUND_PART;
+		const Real miss = fabs(fabs(GUIDE_BENDS[i]) - PREFERRED_BEND);
+		if (best < 0)
+		{
+			best = i;
+			continue;
+		}
+		const Bool isBestGood = groundParts[best] >= GOOD_GROUND_PART;
+		if ((isGood && !isBestGood) || (isGood == isBestGood && miss < fabs(fabs(GUIDE_BENDS[best]) - PREFERRED_BEND)))
+			best = i;
+	}
+
+	bends[ROUTE_CENTER] = 0.0f;
+	bends[ROUTE_FLANK] = PREFERRED_BEND;
+	bends[ROUTE_BACKDOOR] = -PREFERRED_BEND;
+	const Bool isLeftGood = groundParts[bestOnSide[0]] >= GOOD_GROUND_PART;
+	const Bool isRightGood = groundParts[bestOnSide[1]] >= GOOD_GROUND_PART;
+	if (isLeftGood && isRightGood)
+	{
+		bends[ROUTE_FLANK] = GUIDE_BENDS[bestOnSide[0]];
+		bends[ROUTE_BACKDOOR] = GUIDE_BENDS[bestOnSide[1]];
+		return;
+	}
+	if (!isLeftGood && !isRightGood)
+		return;
+
+	// Only one side has ground: the Flank and the Backdoor both go there, the Backdoor farther out.
+	const Int goodSide = isLeftGood ? 0 : 1;
+	const Real flankBend = GUIDE_BENDS[bestOnSide[goodSide]];
+	bends[ROUTE_FLANK] = flankBend;
+	bends[ROUTE_BACKDOOR] = -flankBend;
+	for (Int i = 0; i < (Int)ARRAY_SIZE(GUIDE_BENDS); ++i)
+	{
+		const Bool isOnGoodSide = (GUIDE_BENDS[i] > 0.0f) == (goodSide == 0);
+		if (isOnGoodSide && fabs(GUIDE_BENDS[i]) >= fabs(flankBend) + MIN_BEND_GAP && groundParts[i] >= FAIR_GROUND_PART)
+			bends[ROUTE_BACKDOOR] = GUIDE_BENDS[i];	// the bends go outward, so the last one is the farthest
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static Real distanceToSegment(const Coord3D& pos, const Coord3D& a, const Coord3D& b)
+{
+	const Real dx = b.x - a.x;
+	const Real dy = b.y - a.y;
+	const Real lengthSqr = dx * dx + dy * dy;
+	const Real t = lengthSqr > 0.0f ? clamp(0.0f, ((pos.x - a.x) * dx + (pos.y - a.y) * dy) / lengthSqr, 1.0f) : 0.0f;
+	return sqrtf(sqr(pos.x - (a.x + dx * t)) + sqr(pos.y - (a.y + dy * t)));
+}
+
+//-------------------------------------------------------------------------------------------------
+/// The cost of each open cell for its distance from the guide of a path.
+static void computeGuideCost(const Grid& grid, const Coord3D& base, const Coord3D& enemyBase, Real bend, Real width,
+	std::vector<Int>& guideCost)
+{
+	Coord3D points[NUM_GUIDE_POINTS];
+	for (Int i = 0; i < NUM_GUIDE_POINTS; ++i)
+		points[i] = getRoutePoint(base, enemyBase, bend, (Real)i / (NUM_GUIDE_POINTS - 1));
+
+	const Int numCells = grid.getNumCells();
+	guideCost.assign(numCells, 0);
+	for (Int index = 0; index < numCells; ++index)
+	{
+		if (!grid.isOpen[index])
+			continue;
+		const Coord3D center = grid.getCenter(index);
+		Real nearest = distanceToSegment(center, points[0], points[1]);
+		for (Int i = 2; i < NUM_GUIDE_POINTS; ++i)
+			nearest = min(nearest, distanceToSegment(center, points[i - 1], points[i]));
+		guideCost[index] = (Int)(GUIDE_COST * min(nearest / width, GUIDE_COST_LIMIT));
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/// The waypoints along the cells of the path, from the edge of the base on. Each straight line between
+/// two of them is clear, so the units do not run into buildings or cliffs on the way.
+static void makeRoutePoints(const Grid& grid, const LocomotorSet& locomotors, const std::vector<Int>& path,
+	const Coord3D& base, Real startRadius, Coord3D points[NUM_ROUTE_POINTS])
+{
+	std::vector<Coord3D> cells;
+	for (size_t i = 0; i < path.size(); ++i)
+		cells.push_back(grid.getCenter(path[i]));
+	const Int numCells = (Int)cells.size();
+
+	Int start = 0;
+	while (start < numCells - 2 && distance2D(cells[start], base) < startRadius)
+		++start;
+	Real length = 0.0f;
+	for (Int i = start + 1; i < numCells; ++i)
+		length += distance2D(cells[i - 1], cells[i]);
+
+	// Greedy: each waypoint as far along as the line to it is clear and not too long.
+	std::vector<Coord3D> corners;
+	Real maxLeg = max(grid.cellSize, length / (NUM_ROUTE_POINTS - 1));
+	for (Int attempt = 0; attempt < 8; ++attempt)
+	{
+		corners.clear();
+		corners.push_back(cells[start]);
+		Int anchor = start;
+		while (anchor < numCells - 1)
+		{
+			Int next = anchor + 1;
+			while (next + 1 < numCells && distance2D(cells[anchor], cells[next + 1]) <= maxLeg
+				&& isClearLine(locomotors, cells[anchor], cells[next + 1]))
+				++next;
+			corners.push_back(cells[next]);
+			anchor = next;
+		}
+		if ((Int)corners.size() <= NUM_ROUTE_POINTS)
+			break;
+		maxLeg *= 1.4f;
+	}
+	// Still too many: keep every so many of them.
+	if ((Int)corners.size() > NUM_ROUTE_POINTS)
+	{
+		std::vector<Coord3D> kept;
+		for (Int i = 0; i < NUM_ROUTE_POINTS; ++i)
+			kept.push_back(corners[i * ((Int)corners.size() - 1) / (NUM_ROUTE_POINTS - 1)]);
+		corners.swap(kept);
+	}
+	// Too few: split the longest lines, which are clear, in the middle.
+	while ((Int)corners.size() < NUM_ROUTE_POINTS)
+	{
+		Int longest = 0;
+		for (Int i = 1; i + 1 < (Int)corners.size(); ++i)
+		{
+			if (distance2D(corners[i], corners[i + 1]) > distance2D(corners[longest], corners[longest + 1]))
+				longest = i;
+		}
+		Coord3D middle;
+		middle.x = (corners[longest].x + corners[longest + 1].x) * 0.5f;
+		middle.y = (corners[longest].y + corners[longest + 1].y) * 0.5f;
+		middle.z = 0.0f;
+		corners.insert(corners.begin() + longest + 1, middle);
+	}
+
+	for (Int i = 0; i < NUM_ROUTE_POINTS; ++i)
+	{
+		points[i] = corners[i];
+		points[i].z = TheTerrainLogic->getGroundHeight(points[i].x, points[i].y);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/// Without a path on the grid: the guide, with each point moved to where the scout can go.
+static void makeCurvePoints(Object* scout, const Coord3D& base, Real baseRadius, const Coord3D& enemyBase, Real bend,
+	Coord3D points[NUM_ROUTE_POINTS])
+{
 	const Real dist = max(distance2D(base, enemyBase), 1.0f);
+	const Real start = min(0.3f, (baseRadius + INNER_PERIMETER_EXTRA) / dist);
+	for (Int i = 0; i < NUM_ROUTE_POINTS; ++i)
+	{
+		const Real t = start + (1.0f - start) * i / (NUM_ROUTE_POINTS - 1);
+		points[i] = getRoutePoint(base, enemyBase, bend, t);
+		moveToReachable(scout, points[i]);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void placeRoutes(RouteBlock& block, Object* scout, const Coord3D& base, Real baseRadius, const Coord3D& enemyBase,
+	Real enemyRadius)
+{
+	const LocomotorSet& locomotors = scout->getAIUpdateInterface()->getLocomotorSet();
+	Grid grid;
+	buildGrid(grid, locomotors);
+	const Int start = findOpenCell(grid, base);
+	const Int goalCell = findOpenCell(grid, enemyBase);
+	const Coord3D goal = goalCell >= 0 ? grid.getCenter(goalCell) : enemyBase;
+	const Real dist = distance2D(base, enemyBase);
+	const Real spacing = clamp(MIN_PATH_SPACING, dist * PATH_SPACING_PART, MAX_PATH_SPACING);
+	const Real guideWidth = max(MIN_GUIDE_WIDTH, dist * GUIDE_WIDTH_PART);
+	Real bends[ROUTE_COUNT];
+	chooseBends(grid, base, enemyBase, bends);
 
 	// The paths start at the edge of the base, so that the skirmish AI can tell from the first point
 	// which way the base defenses must face.
-	const Real start = min(0.3f, (baseRadius + INNER_PERIMETER_EXTRA) / dist);
+	const Int numCells = grid.getNumCells();
+	std::vector<Int> pathCost(numCells, 0);
+	Real centerLength = 0.0f;
 	for (Int route = 0; route < ROUTE_COUNT; ++route)
 	{
-		for (Int i = 0; i < NUM_ROUTE_POINTS; ++i)
+		std::vector<Int> guideCost;
+		computeGuideCost(grid, base, enemyBase, bends[route], guideWidth, guideCost);
+
+		// A path that goes far around follows its guide less, so that it does not get too long.
+		static const Real GUIDE_WEIGHTS[] = { 1.0f, 0.5f, 0.25f };
+		std::vector<Int> path;
+		Bool hasPath = FALSE;
+		for (Int attempt = 0; attempt < (Int)ARRAY_SIZE(GUIDE_WEIGHTS) && start >= 0; ++attempt)
 		{
-			const Real t = start + (1.0f - start) * i / (NUM_ROUTE_POINTS - 1);
-			Coord3D pos = getRoutePoint(base, enemyBase, bends[route], t);
-			moveToReachable(scout, pos);
-			block.points[route][i]->setLocation(pos);
+			std::vector<Int> extraCost(numCells);
+			for (Int index = 0; index < numCells; ++index)
+				extraCost[index] = pathCost[index] + (Int)(guideCost[index] * GUIDE_WEIGHTS[attempt]);
+			std::vector<Int> attemptPath;
+			if (!findGridPath(grid, start, goal, GOAL_RADIUS, extraCost, attemptPath) || attemptPath.size() < 2)
+				break;
+			path.swap(attemptPath);
+			hasPath = TRUE;
+			if (route == ROUTE_CENTER || getPathLength(grid, path) <= MAX_DETOUR * centerLength)
+				break;
 		}
+
+		Coord3D points[NUM_ROUTE_POINTS];
+		if (hasPath)
+		{
+			if (route == ROUTE_CENTER)
+				centerLength = getPathLength(grid, path);
+			makeRoutePoints(grid, locomotors, path, base, baseRadius + INNER_PERIMETER_EXTRA, points);
+			addPathCost(grid, path, spacing, base, baseRadius, enemyBase, enemyRadius, pathCost);
+		}
+		else
+		{
+			makeCurvePoints(scout, base, baseRadius, enemyBase, bends[route], points);
+		}
+		for (Int i = 0; i < NUM_ROUTE_POINTS; ++i)
+			block.points[route][i]->setLocation(points[i]);
 	}
 }
 
@@ -442,7 +1032,7 @@ static void updateAlly(Player& player, Int sideIndex, Field& field, UnsignedInt 
 	if (!block)
 		return;
 
-	placeRoutes(*block, scout, base, baseRadius, enemyBase);
+	placeRoutes(*block, scout, base, baseRadius, enemyBase, enemyRadius);
 
 	const Real dist = distance2D(base, enemyBase);
 	placeArea(field, sideIndex, AREA_MY_INNER_PERIMETER, base, baseRadius + INNER_PERIMETER_EXTRA);

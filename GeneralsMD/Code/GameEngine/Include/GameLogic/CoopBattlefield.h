@@ -26,9 +26,13 @@
 //   - the trigger areas CoopAI<N>_MyInnerPerimeter, _MyOuterPerimeter, _EnemyInnerPerimeter,
 //     _EnemyOuterPerimeter and _CombatZone, as circles around its base, around the nearest enemy
 //     base and half way between them.
-//   - the paths CoopAI<N>_Center, _Flank and _Backdoor from its base into the enemy base, each
-//     with its points on ground that its vehicles can reach. The waypoints are also on the paths
-//     Center<N>, Flank<N> and Backdoor<N>, which the skirmish AI uses to place its base defenses.
+//   - the paths CoopAI<N>_Center, _Flank and _Backdoor from its base into the enemy base, found on
+//     a grid of the map from the pathfinder. Each follows a curve like the paths of skirmish maps,
+//     straight or bent to one side, picked where the map has ground for it. They go around
+//     structures, cliffs and water, through the middle of gaps, prefer the waypoint paths of the
+//     map, keep away from each other, and the straight line between two waypoints is always clear.
+//     The waypoints are also on the paths Center<N>, Flank<N> and Backdoor<N>, which the skirmish AI
+//     uses to place its base defenses.
 // The copy of the skirmish scripts of the ally uses these names. They are moved to the new enemy
 // base when the ally attacks another one, at most once every 30 seconds.
 
