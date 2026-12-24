@@ -2225,6 +2225,11 @@ bool GameLogic::onRemoveBeacon(MAYBE_UNUSED GameMessage *msg)
 				const ThingTemplate *thing = TheThingFactory->findTemplate( playerTemplate->getBeaconTemplate() );
 				if (thing && thing->isEquivalentTo(beacon->getTemplate()))
 				{
+#if RTS_ZEROHOUR && ENABLE_COOP_CAMPAIGN
+					// TheSuperHackers @feature AdrianeYves 24/12/2026 The beacon of an order to coop computer players goes away for everybody.
+					if (CoopAllyOrders::onRemoveBeacon(msgPlayer, beacon))
+						continue;
+#endif
 					if (beacon->getControllingPlayer() == msgPlayer)
 					{
 						destroyObject(beacon); // the owner is telling it to go away.  such is life.

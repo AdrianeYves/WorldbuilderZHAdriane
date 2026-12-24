@@ -30,6 +30,11 @@
 //   Guard here:    guard the point until another order.
 //   Defend my base: guard the base of the player who gave the order until another order.
 //   Free:          back to their own plan.
+//
+// Every order but Free puts a beacon with its name at its point. A human ally who removes it frees the
+// allies. The most expensive unit that obeys answers with its voice, heard by the human allies.
+//
+// After an order the allies take no other for a while, so that they are not sent back and forth.
 
 #pragma once
 
@@ -41,6 +46,7 @@
 #include "Lib/BaseType.h"
 
 class GameMessage;
+class Object;
 class Player;
 class Team;
 
@@ -62,12 +68,22 @@ Bool hasAllies();
 /// Sends the order of the local player to everybody. The position is not used for Free and Defend my base.
 void sendOrder(OrderType order, const Coord3D& pos);
 
+/// Logic frames until the allies take the next order, 0 if they take one now.
+UnsignedInt getCooldownFramesLeft();
+
+/// Logic frames that the allies wait after an order.
+UnsignedInt getCooldownFrames();
+
 /// Network message MSG_COOP_ALLY_ORDER.
 void onOrderMessage(Player* msgPlayer, const GameMessage* msg);
 
 /// Called by the script actions that move a team. If an order is active and the team obeys orders, sends
 /// the team to the point of the order and returns TRUE; the action must then do nothing else.
 Bool redirectTeam(Team& team);
+
+/// Called for every beacon in the selection of a player who removes beacons. If it is the beacon of the
+/// order and the player is a human ally, destroys it, frees the allies and returns TRUE.
+Bool onRemoveBeacon(Player* msgPlayer, Object* beacon);
 
 /// Forgets the order of the previous game.
 void reset();

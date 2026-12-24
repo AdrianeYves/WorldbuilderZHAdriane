@@ -271,6 +271,11 @@ public:
 
 	void preloadAssets( TimeOfDay timeOfDay );									///< preload the assets
 
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 The order buttons of coop campaigns use the look of the current scheme.
+	const ControlBarScheme *getCurrentScheme() const { return m_currentScheme; }
+#endif
+
 private:
 	ControlBarScheme *m_currentScheme;													///< the current scheme that everythign uses
 	Coord2D m_multiplier;

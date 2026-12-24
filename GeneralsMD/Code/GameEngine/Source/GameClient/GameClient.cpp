@@ -49,6 +49,7 @@
 #include "GameClient/CampaignManager.h"
 #include "GameClient/ChallengeGenerals.h"
 #include "GameClient/CommandXlat.h"
+#include "GameClient/CoopAllyOrderBar.h"
 #include "GameClient/CoopDebugPanel.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Diplomacy.h"
@@ -287,6 +288,9 @@ void GameClient::init()
 #if ENABLE_COOP_CAMPAIGN
 		// TheSuperHackers @feature AdrianeYves 16/12/2026 Debug panel of coop campaigns.
 		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") CoopDebugPanelTranslator, 5 );
+		// TheSuperHackers @feature AdrianeYves 24/12/2026 Buttons for the orders to coop computer players.
+		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") CoopAllyOrderBarTranslator(FALSE), 6 );
+		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") CoopAllyOrderBarTranslator(TRUE), 15 );
 #endif
 		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") WindowTranslator,     10 );
 		m_translators[ m_numTranslators++ ] =	TheMessageStream->attachTranslator( MSGNEW("GameClientSubsystem") MetaEventTranslator,	20 );

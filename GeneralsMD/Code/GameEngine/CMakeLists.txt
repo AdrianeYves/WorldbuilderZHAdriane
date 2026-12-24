@@ -138,6 +138,7 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/AnimateWindowManager.h
     Include/GameClient/CampaignManager.h
     Include/GameClient/CoopCampaignFile.h
+    Include/GameClient/CoopAllyOrderBar.h
     Include/GameClient/CoopDebugPanel.h
     Include/GameClient/CoopIntro.h
     Include/GameClient/CoopMapCategory.h
@@ -820,6 +821,7 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/Statistics.cpp
 #    Source/GameClient/System/Anim2D.cpp
     Source/GameClient/CoopCampaignFile.cpp
+    Source/GameClient/CoopAllyOrderBar.cpp
     Source/GameClient/CoopDebugPanel.cpp
     Source/GameClient/CoopIntro.cpp
     Source/GameClient/CoopMapCategory.cpp

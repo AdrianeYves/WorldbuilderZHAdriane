@@ -37,10 +37,13 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/KeyDefs.h"
 #include "GameClient/Shell.h"
+#include "GameClient/View.h"
 #include "GameLogic/CoopDebug.h"
 #include "GameLogic/CoopEnemyScaling.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/PolygonTrigger.h"
+#include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 
 namespace CoopDebugPanel
@@ -52,6 +55,17 @@ enum View
 	VIEW_CHEATS,
 	VIEW_TEAMS,
 	VIEW_SETTINGS,	///< the coop options that the host sent
+	VIEW_MAP_POINTS,	///< what waypoints and areas to draw on the map
+};
+
+// TheSuperHackers @feature AdrianeYves 24/12/2026 Waypoints and areas drawn on the map.
+enum ShowMode
+{
+	SHOW_OFF,
+	SHOW_COOP,	///< the ones of coop players and of the skirmish AI of coop computer players
+	SHOW_ALL,
+
+	SHOW_COUNT
 };
 
 enum Filter
@@ -71,6 +85,9 @@ enum Action
 	ACTION_KILL_SELECTED,
 	ACTION_NEXT_FILTER,
 	ACTION_NEXT_SIDE,
+	ACTION_NEXT_WAYPOINT_MODE,
+	ACTION_NEXT_AREA_MODE,
+	ACTION_TOGGLE_NAMES,
 };
 
 struct Button
@@ -97,6 +114,9 @@ static View s_view = VIEW_NONE;
 static Filter s_filter = FILTER_ACTIVE;
 static AsciiString s_sideName;	///< only show teams of this side, all sides if empty
 static Int s_scroll = 0;
+static ShowMode s_waypointMode = SHOW_OFF;
+static ShowMode s_areaMode = SHOW_OFF;
+static Bool s_showNames = TRUE;
 
 static std::vector<CoopDebug::TeamReport> s_reports;
 static UnsignedInt s_reportsTime = 0;
@@ -440,6 +460,207 @@ static void drawSettings(Int x, Int y, Int charWidth)
 }
 
 //-------------------------------------------------------------------------------------------------
+// TheSuperHackers @feature AdrianeYves 24/12/2026 Waypoints and areas drawn on the map.
+
+static const Real SEGMENT_LENGTH = 40.0f;	///< lines are drawn in pieces that follow the ground
+static const Int MAX_SEGMENTS = 200;
+static const Int NAME_CHARS = 40;
+
+static const char* const s_showModeNames[] = { "Off", "Coop", "All" };
+static_assert(ARRAY_SIZE(s_showModeNames) == SHOW_COUNT, "Incorrect array size");
+
+static const Color MAP_COLOR_START = GameMakeColor(255, 220, 60, 255);
+static const Color MAP_COLOR_RALLY = GameMakeColor(110, 240, 110, 255);
+static const Color MAP_COLOR_ROUTE = GameMakeColor(90, 220, 255, 255);
+static const Color MAP_COLOR_WAYPOINT = GameMakeColor(220, 220, 220, 255);
+static const Color MAP_COLOR_AI_AREA = GameMakeColor(255, 150, 50, 255);
+static const Color MAP_COLOR_AREA = GameMakeColor(230, 110, 230, 255);
+
+static Bool contains(const AsciiString& text, const char* part)
+{
+	return strstr(text.str(), part) != nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool isApproachPathLabel(const AsciiString& label)
+{
+	return label.startsWith("Center") || label.startsWith("Flank") || label.startsWith("Backdoor") || label.startsWith("Coop");
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool isCoopWaypoint(const Waypoint& way)
+{
+	return way.getName().startsWith("Coop") || way.getName().startsWith("Player_")
+		|| isApproachPathLabel(way.getPathLabel1()) || isApproachPathLabel(way.getPathLabel2()) || isApproachPathLabel(way.getPathLabel3());
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool isCoopArea(const PolygonTrigger& area)
+{
+	const AsciiString& name = area.getTriggerName();
+	return contains(name, "Coop") || contains(name, "Perimeter") || contains(name, "CombatZone");
+}
+
+//-------------------------------------------------------------------------------------------------
+static Color getWaypointColor(const Waypoint& way)
+{
+	const AsciiString& name = way.getName();
+	if (contains(name, "Rally"))
+		return MAP_COLOR_RALLY;
+	if (name.startsWith("Coop_Player") || name.startsWith("Player_"))
+		return MAP_COLOR_START;
+	if (name.startsWith("CoopAI") || isApproachPathLabel(way.getPathLabel1()) || isApproachPathLabel(way.getPathLabel2()))
+		return MAP_COLOR_ROUTE;
+	return MAP_COLOR_WAYPOINT;
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool toScreen(Real x, Real y, ICoord2D& pixel)
+{
+	Coord3D pos;
+	pos.x = x;
+	pos.y = y;
+	pos.z = TheTerrainLogic->getGroundHeight(x, y);
+	return TheTacticalView->worldToScreen(&pos, &pixel);
+}
+
+//-------------------------------------------------------------------------------------------------
+/// A line on the ground. Only the pieces with both ends on the screen are drawn.
+static void drawGroundLine(Real x1, Real y1, Real x2, Real y2, Color color)
+{
+	const Real length = sqrtf(sqr(x2 - x1) + sqr(y2 - y1));
+	const Int numSegments = clamp(1, (Int)(length / SEGMENT_LENGTH) + 1, MAX_SEGMENTS);
+	ICoord2D from;
+	Bool isFromOnScreen = toScreen(x1, y1, from);
+	for (Int i = 1; i <= numSegments; ++i)
+	{
+		const Real t = (Real)i / numSegments;
+		ICoord2D to;
+		const Bool isToOnScreen = toScreen(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, to);
+		if (isFromOnScreen && isToOnScreen)
+			TheDisplay->drawLine(from.x, from.y, to.x, to.y, 2.0f, color);
+		from = to;
+		isFromOnScreen = isToOnScreen;
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void drawLabel(const AsciiString& text, Real x, Real y, Color color, Int charWidth)
+{
+	ICoord2D pixel;
+	if (s_showNames && toScreen(x, y, pixel))
+		drawText(text, pixel.x + 6, pixel.y - s_font->height / 2, NAME_CHARS * charWidth, color);
+}
+
+//-------------------------------------------------------------------------------------------------
+static void drawAreas(Int charWidth)
+{
+	for (PolygonTrigger* area = PolygonTrigger::getFirstPolygonTrigger(); area; area = area->getNext())
+	{
+		const Int numPoints = area->getNumPoints();
+		if (numPoints < 2 || area->isWaterArea() || (s_areaMode == SHOW_COOP && !isCoopArea(*area)))
+			continue;
+		const Color color = area->getTriggerName().startsWith("CoopAI") ? MAP_COLOR_AI_AREA : MAP_COLOR_AREA;
+		Real sumX = 0.0f;
+		Real sumY = 0.0f;
+		for (Int i = 0; i < numPoints; ++i)
+		{
+			const ICoord3D* from = area->getPoint(i);
+			const ICoord3D* to = area->getPoint((i + 1) % numPoints);
+			drawGroundLine((Real)from->x, (Real)from->y, (Real)to->x, (Real)to->y, color);
+			sumX += from->x;
+			sumY += from->y;
+		}
+		drawLabel(area->getTriggerName(), sumX / numPoints, sumY / numPoints, color, charWidth);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void drawWaypoints(Int charWidth)
+{
+	for (Waypoint* way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext())
+	{
+		if (s_waypointMode == SHOW_COOP && !isCoopWaypoint(*way))
+			continue;
+		const Color color = getWaypointColor(*way);
+		const Coord3D* pos = way->getLocation();
+		for (Int i = 0; i < way->getNumLinks(); ++i)
+		{
+			const Waypoint* link = way->getLink(i);
+			if (link)
+				drawGroundLine(pos->x, pos->y, link->getLocation()->x, link->getLocation()->y, color);
+		}
+
+		ICoord2D pixel;
+		if (!toScreen(pos->x, pos->y, pixel))
+			continue;
+		TheDisplay->drawFillRect(pixel.x - 3, pixel.y - 3, 7, 7, color);
+		TheDisplay->drawOpenRect(pixel.x - 3, pixel.y - 3, 7, 7, 1.0f, PANEL_COLOR_SHADOW);
+
+		AsciiString text = way->getName();
+		const AsciiString* labels[] = { &way->getPathLabel1(), &way->getPathLabel2(), &way->getPathLabel3() };
+		for (size_t i = 0; i < ARRAY_SIZE(labels); ++i)
+		{
+			if (labels[i]->isEmpty())
+				continue;
+			text.concat(" [");
+			text.concat(*labels[i]);
+			text.concat("]");
+		}
+		drawLabel(text, pos->x, pos->y, color, charWidth);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void drawMapPoints(Int charWidth)
+{
+	if (!TheTacticalView || !TheTerrainLogic)
+		return;
+	if (s_areaMode != SHOW_OFF)
+		drawAreas(charWidth);
+	if (s_waypointMode != SHOW_OFF)
+		drawWaypoints(charWidth);
+}
+
+//-------------------------------------------------------------------------------------------------
+static void drawLegendLine(const char* text, Color color, Int x, Int& y, Int charWidth)
+{
+	TheDisplay->drawFillRect(x, y + 3, 7, 7, color);
+	drawText(text, x + 12, y, 40 * charWidth, PANEL_COLOR_TEXT);
+	y += getRowHeight();
+}
+
+//-------------------------------------------------------------------------------------------------
+static void drawMapPointsView(Int x, Int y, Int charWidth)
+{
+	const Int width = 44 * charWidth;
+	const Int rowHeight = getRowHeight();
+	drawBackground(x, y, width, 10 * rowHeight + 2 * MARGIN);
+	x += MARGIN;
+	y += MARGIN;
+
+	AsciiString text;
+	text.format("Waypoints: %s", s_showModeNames[s_waypointMode]);
+	drawButton(text, x, y, 20 * charWidth, ACTION_NEXT_WAYPOINT_MODE, 0, s_waypointMode != SHOW_OFF);
+	text.format("Areas: %s", s_showModeNames[s_areaMode]);
+	drawButton(text, x + 21 * charWidth, y, 20 * charWidth, ACTION_NEXT_AREA_MODE, 0, s_areaMode != SHOW_OFF);
+	y += rowHeight;
+	drawButton(s_showNames ? "Names: On" : "Names: Off", x, y, 20 * charWidth, ACTION_TOGGLE_NAMES, 0, s_showNames);
+	y += rowHeight;
+
+	drawText("Coop: start and AI waypoints, approach paths,", x, y, 42 * charWidth, PANEL_COLOR_DIM);
+	y += rowHeight;
+	drawText("perimeters and combat zones", x, y, 42 * charWidth, PANEL_COLOR_DIM);
+	y += rowHeight;
+	drawLegendLine("Start waypoint", MAP_COLOR_START, x, y, charWidth);
+	drawLegendLine("Rally waypoint", MAP_COLOR_RALLY, x, y, charWidth);
+	drawLegendLine("Approach path [labels]", MAP_COLOR_ROUTE, x, y, charWidth);
+	drawLegendLine("Other waypoint", MAP_COLOR_WAYPOINT, x, y, charWidth);
+	drawLegendLine("Area made for the AI while the game runs", MAP_COLOR_AI_AREA, x, y, charWidth);
+	drawLegendLine("Area of the map", MAP_COLOR_AREA, x, y, charWidth);
+}
+
+//-------------------------------------------------------------------------------------------------
 void draw()
 {
 	if (!CoopDebug::isEnabled())
@@ -466,13 +687,17 @@ void draw()
 	Int y = (Int)TheDisplay->getHeight() * 15 / 100;
 	const Int rowHeight = getRowHeight();
 
+	// Under the panel.
+	drawMapPoints(charWidth);
+
 	s_region.lo.x = x;
 	s_region.lo.y = y;
-	drawBackground(x, y, 57 * charWidth, rowHeight + 2);
+	drawBackground(x, y, 70 * charWidth, rowHeight + 2);
 	drawButton("Cheats", x + 2, y + 2, 10 * charWidth, ACTION_TOGGLE_VIEW, VIEW_CHEATS, s_view == VIEW_CHEATS);
 	drawButton("Enemy teams", x + 2 + 11 * charWidth, y + 2, 15 * charWidth, ACTION_TOGGLE_VIEW, VIEW_TEAMS, s_view == VIEW_TEAMS);
 	drawButton("Settings", x + 2 + 27 * charWidth, y + 2, 11 * charWidth, ACTION_TOGGLE_VIEW, VIEW_SETTINGS, s_view == VIEW_SETTINGS);
-	drawText("Ctrl+D: hide", x + 2 + 39 * charWidth, y + 4, 17 * charWidth, PANEL_COLOR_DIM);
+	drawButton("Map points", x + 2 + 39 * charWidth, y + 2, 12 * charWidth, ACTION_TOGGLE_VIEW, VIEW_MAP_POINTS, s_view == VIEW_MAP_POINTS);
+	drawText("Ctrl+D: hide", x + 2 + 52 * charWidth, y + 4, 17 * charWidth, PANEL_COLOR_DIM);
 	y += rowHeight + 4;
 
 	if (s_view == VIEW_CHEATS)
@@ -481,6 +706,8 @@ void draw()
 		drawTeams(x, y, charWidth);
 	else if (s_view == VIEW_SETTINGS)
 		drawSettings(x, y, charWidth);
+	else if (s_view == VIEW_MAP_POINTS)
+		drawMapPointsView(x, y, charWidth);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -548,6 +775,15 @@ static void onClick(const ICoord2D& pos)
 			case ACTION_NEXT_SIDE:
 				selectNextSide();
 				s_scroll = 0;
+				break;
+			case ACTION_NEXT_WAYPOINT_MODE:
+				s_waypointMode = (ShowMode)((s_waypointMode + 1) % SHOW_COUNT);
+				break;
+			case ACTION_NEXT_AREA_MODE:
+				s_areaMode = (ShowMode)((s_areaMode + 1) % SHOW_COUNT);
+				break;
+			case ACTION_TOGGLE_NAMES:
+				s_showNames = !s_showNames;
 				break;
 		}
 		return;

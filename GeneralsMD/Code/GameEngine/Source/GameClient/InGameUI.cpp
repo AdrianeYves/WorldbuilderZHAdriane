@@ -51,6 +51,7 @@
 
 #include "GameClient/Anim2D.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/CoopAllyOrderBar.h"
 #include "GameClient/CoopDebugPanel.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/Diplomacy.h"
@@ -3784,6 +3785,11 @@ void InGameUI::postWindowDraw()
 	{
 		drawPlayerInfoList();
 	}
+
+#if ENABLE_COOP_CAMPAIGN
+	// TheSuperHackers @feature AdrianeYves 24/12/2026 Buttons for the orders to coop computer players, on top of the menus.
+	CoopAllyOrderBar::draw();
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
