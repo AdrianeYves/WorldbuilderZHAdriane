@@ -760,3 +760,13 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
     > WorldBuilder was locked and only made the error sound on each click
     > The dialog now shows right away
 - The 3D view leaves a short gap between frames while a dialog is open, so other dialogs can't get stuck like that
+
+12/26/2026 -- Fewer coop players
+======================================================
+== Script Editor / Coop Scripts ==
+- Set Up Slots with a lower number now removes the extra coop players, before it only could add them
+    > Also removes their empty slot scripts, and the conditions and actions that repeat those of CoopPlayer1
+    > Teams of the mission that were given to a removed player go back to CoopPlayer1
+    > Says what it removes and asks first, one undo brings everything back
+    > Other scripts that still mention a removed player are listed and not changed
+- Also cleans up after coop players that were removed in the Player List

@@ -70,14 +70,20 @@ static AsciiString nameForPlayer(const AsciiString& name, Int coopIndex)
 	return result;
 }
 
+// Is this a name made by nameForPlayer() for that player?
+static Bool isNameForPlayer(const AsciiString& name, Int coopIndex)
+{
+	const AsciiString suffix = nameForPlayer(AsciiString(""), coopIndex);
+	return name.getLength() > suffix.getLength() &&
+		strcmp(name.str() + name.getLength() - suffix.getLength(), suffix.str()) == 0;
+}
+
 // Is this a name made by nameForPlayer()?
 static Bool isNameForPlayer(const AsciiString& name)
 {
 	for (Int i = 1; i <= CoopScripts::MAX_COOP_PLAYERS; i++)
 	{
-		const AsciiString suffix = nameForPlayer(AsciiString(""), i);
-		if (name.getLength() > suffix.getLength() &&
-				strcmp(name.str() + name.getLength() - suffix.getLength(), suffix.str()) == 0)
+		if (isNameForPlayer(name, i))
 			return true;
 	}
 	return false;
@@ -1837,6 +1843,322 @@ void CoopScripts::copyTeamForEach(SidesList& sides, const CoopFinding& finding)
 	finding.m_script->setDirty(true);
 }
 
+//-------------------------------------------------------------------------------------------------
+// Removing players
+//-------------------------------------------------------------------------------------------------
+
+// Is this the copy of a team for a player that is removed? The team itself may be gone already.
+static Bool isTeamCopyOf(SidesList& sides, const AsciiString& teamName, Int coopIndex)
+{
+	if (!isNameForPlayer(teamName, coopIndex))
+		return false;
+	TeamsInfo *team = sides.findTeamInfo(teamName);
+	return team == NULL || team->getDict()->getAsciiString(TheKey_teamOwner) == CoopScripts::playerName(coopIndex);
+}
+
+template <class T> Bool mentionsPlayer(SidesList& sides, T *item, Int coopIndex)
+{
+	if (refersTo(item, coopIndex) > 0)
+		return true;
+	for (Int i = 0; i < item->getNumParameters(); i++)
+	{
+		Parameter *parm = item->getParameter(i);
+		if (parm && parm->getParameterType() == Parameter::TEAM && isTeamCopyOf(sides, parm->getString(), coopIndex))
+			return true;
+	}
+	return false;
+}
+
+static Bool scriptMentionsPlayer(SidesList& sides, Script *script, Int coopIndex)
+{
+	for (OrCondition *group = script->getOrCondition(); group; group = group->getNextOrCondition())
+	{
+		for (Condition *cond = group->getFirstAndCondition(); cond; cond = cond->getNext())
+		{
+			if (mentionsPlayer(sides, cond, coopIndex))
+				return true;
+		}
+	}
+	for (Int k = 0; k < 2; k++)
+	{
+		ScriptAction *action = k == 0 ? script->getAction() : script->getFalseAction();
+		for (; action; action = action->getNext())
+		{
+			if (mentionsPlayer(sides, action, coopIndex))
+				return true;
+		}
+	}
+	return false;
+}
+
+static Bool sameAction(ScriptAction *a, ScriptAction *b)
+{
+	return a->getActionType() == b->getActionType() && sameParameters(a, b);
+}
+
+// Does the list have the action that this one repeats for the player? See extendAction() and copyTeamForEach().
+static Bool isActionCopy(SidesList& sides, ScriptAction *list, ScriptAction *action, Int coopIndex)
+{
+	for (ScriptAction *original = list; original; original = original->getNext())
+	{
+		if (original == action || original->getActionType() != action->getActionType())
+			continue;
+
+		ScriptAction *copy = makeActionForPlayer(original, coopIndex);
+		Bool found = !sameAction(copy, original) && sameAction(copy, action);
+		copy->deleteInstance();
+
+		for (Int i = 0; i < original->getNumParameters() && !found; i++)
+		{
+			Parameter *parm = original->getParameter(i);
+			if (parm == NULL || parm->getParameterType() != Parameter::TEAM)
+				continue;
+			const AsciiString teamName = parm->getString();
+			const AsciiString copyName = nameForPlayer(teamName, coopIndex);
+			if (!isTeamCopyOf(sides, copyName, coopIndex))
+				continue;
+			copy = copyAction(original);
+			replaceTeam(copy, teamName, copyName);
+			found = sameAction(copy, action);
+			copy->deleteInstance();
+		}
+		if (found)
+			return true;
+	}
+	return false;
+}
+
+static Int removeActionCopies(SidesList& sides, Script *script, Bool falseActions, Int coopIndex)
+{
+	// Compare all of them before deleting any, a copy can be the original of another copy.
+	ScriptAction *list = falseActions ? script->getFalseAction() : script->getAction();
+	std::vector<ScriptAction*> copies;
+	for (ScriptAction *action = list; action; action = action->getNext())
+	{
+		if (isActionCopy(sides, list, action, coopIndex))
+			copies.push_back(action);
+	}
+	for (size_t n = 0; n < copies.size(); n++)
+	{
+		if (falseActions)
+			script->deleteFalseAction(copies[n]);
+		else
+			script->deleteAction(copies[n]);
+	}
+	return copies.size();
+}
+
+// The reverse of extendConditions(). The groups come first, because they repeat the "all players" conditions too.
+static Int removeConditionCopies(Script *script, Int coopIndex)
+{
+	std::vector<OrCondition*> groups;
+	OrCondition *group;
+	for (group = script->getOrCondition(); group; group = group->getNextOrCondition())
+	{
+		Bool found = false;
+		for (OrCondition *original = script->getOrCondition(); original && !found; original = original->getNextOrCondition())
+		{
+			if (original == group)
+				continue;
+			OrCondition *copy = makeGroupForPlayer(original, coopIndex);
+			found = !sameGroup(copy, original) && sameGroup(copy, group);
+			copy->deleteInstance();
+		}
+		if (found)
+			groups.push_back(group);
+	}
+	for (size_t g = 0; g < groups.size(); g++)
+		script->deleteOrCondition(groups[g]);
+
+	Int removed = groups.size();
+	for (group = script->getOrCondition(); group; group = group->getNextOrCondition())
+	{
+		std::vector<Condition*> conditions;
+		for (Condition *cond = group->getFirstAndCondition(); cond; cond = cond->getNext())
+		{
+			if (getConditionRule(cond) != ALL_PLAYERS || refersTo(cond, coopIndex) == 0)
+				continue;
+			Bool found = false;
+			for (Condition *original = group->getFirstAndCondition(); original && !found; original = original->getNext())
+			{
+				if (original == cond || refersTo(original, 1) == 0)
+					continue;
+				Condition *copy = copyCondition(original);
+				replaceFirstPlayer(copy, coopIndex);
+				found = sameCondition(copy, cond);
+				copy->deleteInstance();
+			}
+			if (found)
+				conditions.push_back(cond);
+		}
+		for (size_t c = 0; c < conditions.size(); c++)
+			group->deleteCondition(conditions[c]);
+		removed += conditions.size();
+	}
+	return removed;
+}
+
+// Is this still what makeEmptySlotScript() made? If the map maker added something, the script is kept.
+static Bool isEmptySlotScript(Script *script, Int coopIndex)
+{
+	OrCondition *group = script->getOrCondition();
+	if (group == NULL || group->getNextOrCondition() != NULL || script->getFalseAction() != NULL)
+		return false;
+
+	Script *made = makeEmptySlotScript(coopIndex);
+	Bool same = sameGroup(group, made->getOrCondition());
+	ScriptAction *a = script->getAction();
+	ScriptAction *b = made->getAction();
+	while (same && a && b)
+	{
+		same = sameAction(a, b);
+		a = a->getNext();
+		b = b->getNext();
+	}
+	same = same && a == NULL && b == NULL;
+	made->deleteInstance();
+	return same;
+}
+
+static Int removeEmptySlotScripts(SidesList& sides, Int coopIndex)
+{
+	Int removed = 0;
+	for (Int s = 0; s < sides.getNumSides(); s++)
+	{
+		ScriptList *list = sides.getSideInfo(s)->getScriptList();
+		if (list == NULL)
+			continue;
+		Script *script;
+		Script *nextScript;
+		for (script = list->getScript(); script; script = nextScript)
+		{
+			nextScript = script->getNext();
+			if (isEmptySlotScript(script, coopIndex))
+			{
+				list->deleteScript(script);
+				removed++;
+			}
+		}
+		ScriptGroup *nextFolder;
+		for (ScriptGroup *folder = list->getScriptGroup(); folder; folder = nextFolder)
+		{
+			nextFolder = folder->getNext();
+			Bool changed = false;
+			for (script = folder->getScript(); script; script = nextScript)
+			{
+				nextScript = script->getNext();
+				if (isEmptySlotScript(script, coopIndex))
+				{
+					folder->deleteScript(script);
+					changed = true;
+					removed++;
+				}
+			}
+			if (changed && folder->getScript() == NULL && folder->getName() == EMPTY_SLOT_FOLDER)
+				list->deleteGroup(folder);
+		}
+	}
+	return removed;
+}
+
+static Int countObjectsOfTeam(const AsciiString& teamName)
+{
+	Int count = 0;
+	for (MapObject *object = MapObject::getFirstMapObject(); object; object = object->getNext())
+	{
+		Bool exists = false;
+		if (object->getProperties()->getAsciiString(TheKey_originalOwner, &exists) == teamName && exists)
+			count++;
+	}
+	return count;
+}
+
+void CoopScripts::removePlayers(SidesList& sides, Int count, CoopRemoval& removal)
+{
+	removal = CoopRemoval();
+	if (count < 1 || sides.findSideInfo(playerName(1)) == NULL)
+		return;
+
+	Int i;
+	ScriptPlaceVec places;
+	getAllScripts(sides, places);
+	for (i = count + 1; i <= MAX_COOP_PLAYERS; i++)
+	{
+		Int side = -1;
+		if (sides.findSideInfo(playerName(i), &side) == NULL || side < 0)
+			continue;
+		for (size_t p = 0; p < places.size(); p++)
+		{
+			if (places[p].m_side == side)
+				removal.m_ownScripts++;
+		}
+	}
+
+	for (i = count + 1; i <= MAX_COOP_PLAYERS; i++)
+	{
+		Int side = -1;
+		if (sides.findSideInfo(playerName(i), &side) == NULL || side < 0)
+			continue;
+
+		// The default team and the copies made for this player go. A team of the mission that was given to this
+		// player goes back to CoopPlayer1, like the units of an empty slot.
+		for (Int t = sides.getNumTeams() - 1; t >= 0; t--)
+		{
+			Dict *team = sides.getTeamInfo(t)->getDict();
+			if (!(team->getAsciiString(TheKey_teamOwner) == playerName(i)))
+				continue;
+			const AsciiString teamName = team->getAsciiString(TheKey_teamName);
+			if (teamName == defaultTeam(i) || isNameForPlayer(teamName, i))
+			{
+				removal.m_objects += countObjectsOfTeam(teamName);
+				sides.removeTeam(t);
+			}
+			else
+			{
+				team->setAsciiString(TheKey_teamOwner, playerName(1));
+				removal.m_returnedTeams++;
+			}
+		}
+		sides.removeSide(side);
+		removal.m_players++;
+	}
+	if (removal.m_players > 0)
+		sides.validateSides();	// takes the players out of the alliances
+
+	for (i = count + 1; i <= MAX_COOP_PLAYERS; i++)
+		removal.m_emptySlotScripts += removeEmptySlotScripts(sides, i);
+
+	places.clear();
+	getAllScripts(sides, places);
+	for (size_t n = 0; n < places.size(); n++)
+	{
+		Script *script = places[n].m_script;
+		Int conditions = 0;
+		Int actions = 0;
+		for (i = count + 1; i <= MAX_COOP_PLAYERS; i++)
+		{
+			conditions += removeConditionCopies(script, i);
+			actions += removeActionCopies(sides, script, false, i);
+			actions += removeActionCopies(sides, script, true, i);
+		}
+		if (conditions + actions > 0)
+			script->setDirty(true);
+		removal.m_conditions += conditions;
+		removal.m_actions += actions;
+
+		Bool mentioned = false;
+		for (i = count + 1; i <= MAX_COOP_PLAYERS && !mentioned; i++)
+			mentioned = scriptMentionsPlayer(sides, script, i);
+		if (mentioned)
+		{
+			AsciiString line(places[n].m_location);
+			line.concat(" / ");
+			line.concat(script->getName());
+			removal.m_leftovers.push_back(line);
+		}
+	}
+}
+
 /////////////////////////////////////////////////////////////////////////////
 // CoopBasePlayerDialog dialog
 
@@ -2242,6 +2564,103 @@ Bool CoopScriptsDialog::chooseBasePlayer()
 	return true;
 }
 
+static void addCount(CString& text, Int count, const char *what)
+{
+	if (count == 0)
+		return;
+	CString line;
+	line.Format("\n- %d %s", count, what);
+	text += line;
+}
+
+static CString listLeftovers(const CoopRemoval& removal)
+{
+	const Int MAX_LINES = 15;
+	const Int count = removal.m_leftovers.size();
+	CString text;
+	for (Int i = 0; i < count && i < MAX_LINES; i++)
+	{
+		text += "\n- ";
+		text += removal.m_leftovers[i].str();
+	}
+	if (count > MAX_LINES)
+	{
+		CString more;
+		more.Format("\n... and %d more", count - MAX_LINES);
+		text += more;
+	}
+	return text;
+}
+
+Bool CoopScriptsDialog::removeExtraPlayers(Int wanted)
+{
+	// Try it on a copy first, to tell what it does.
+	SidesList *after = new SidesList;
+	*after = m_sides;
+	CoopRemoval removal;
+	CoopScripts::removePlayers(*after, wanted, removal);
+	if (removal.isEmpty())
+	{
+		delete after;
+		if (removal.m_leftovers.empty())
+			return false;
+		CString message;
+		message.Format("These scripts mention a coop player above CoopPlayer%d, which the map doesn't have. "
+			"Check them yourself:\n", wanted);
+		message += listLeftovers(removal);
+		AfxMessageBox(message, MB_OK | MB_ICONWARNING);
+		return false;
+	}
+
+	CString text;
+	text.Format("Go back to %d coop players? This removes:\n", wanted);
+	addCount(text, removal.m_players, "players with their teams and build lists");
+	addCount(text, removal.m_ownScripts, "scripts in the script lists of those players");
+	addCount(text, removal.m_emptySlotScripts, "scripts for empty slots");
+	addCount(text, removal.m_conditions, "conditions or condition groups that repeat those of CoopPlayer1");
+	addCount(text, removal.m_actions, "actions that repeat those of CoopPlayer1");
+	if (removal.m_returnedTeams > 0)
+	{
+		CString line;
+		line.Format("\n\n%d other teams of those players go to CoopPlayer1.", removal.m_returnedTeams);
+		text += line;
+	}
+	if (removal.m_objects > 0)
+	{
+		CString line;
+		line.Format("\n\nWARNING: %d objects on the map belong to those players and will have no valid team. "
+			"Delete them or give them to another team.", removal.m_objects);
+		text += line;
+	}
+	if (!removal.m_leftovers.empty())
+	{
+		text += "\n\nThese scripts still mention a removed player and are not changed any further. Check them yourself:\n";
+		text += listLeftovers(removal);
+	}
+	text += "\n\nUndo brings everything back.";
+	if (AfxMessageBox(text, MB_YESNO | MB_ICONQUESTION) != IDYES)
+	{
+		delete after;
+		return true;
+	}
+
+	// The rest of what Set Up Slots does, for the players that are left.
+	AsciiString error;
+	if (!CoopScripts::setUpPlayers(*after, wanted, error))
+	{
+		delete after;
+		AfxMessageBox(error.str(), MB_OK | MB_ICONWARNING);
+		return true;
+	}
+	SidesList *before = new SidesList;
+	*before = m_sides;
+	m_sides = *after;
+	delete after;
+	setUndo(before);
+	refresh(false);	// all scripts are new objects now
+	return true;
+}
+
 void CoopScriptsDialog::OnSetUpSlots()
 {
 	if (CoopScripts::countPlayers(m_sides) == 0 && !chooseBasePlayer())
@@ -2249,12 +2668,14 @@ void CoopScriptsDialog::OnSetUpSlots()
 
 	const Int wanted = ((CComboBox*)GetDlgItem(IDC_COOP_COUNT))->GetCurSel() + 2;
 	const Int existing = CoopScripts::countPlayers(m_sides);
+	if (wanted <= existing && removeExtraPlayers(wanted))
+		return;
+
 	if (wanted <= existing && CoopScripts::fixAlliances(m_sides, false) == 0 &&
 			CoopScripts::addEmptySlotScripts(m_sides, false) == 0)
 	{
 		CString text;
-		text.Format("The map already has %d coop players, their alliances are fine and empty slots are handled.%s", existing,
-			wanted < existing ? "\n\nTo have fewer, remove them in the Player List." : "");
+		text.Format("The map already has %d coop players, their alliances are fine and empty slots are handled.", existing);
 		AfxMessageBox(text, MB_OK | MB_ICONINFORMATION);
 		return;
 	}

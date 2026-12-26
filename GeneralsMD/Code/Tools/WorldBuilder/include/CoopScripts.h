@@ -57,6 +57,23 @@ struct CoopFinding
 };
 typedef std::vector<CoopFinding> CoopFindingVec;
 
+/// What removing coop players does (or would do).
+struct CoopRemoval
+{
+	Int m_players;
+	Int m_ownScripts;				///< scripts in the lists of the removed players, which go with them
+	Int m_emptySlotScripts;
+	Int m_conditions;
+	Int m_actions;
+	Int m_returnedTeams;		///< teams of the mission that CoopPlayer1 gets back
+	Int m_objects;					///< objects on the map that lose their team
+	std::vector<AsciiString> m_leftovers;	///< scripts that still mention a removed player
+
+	CoopRemoval() : m_players(0), m_ownScripts(0), m_emptySlotScripts(0), m_conditions(0), m_actions(0),
+		m_returnedTeams(0), m_objects(0) {}
+	Bool isEmpty() const { return m_players + m_emptySlotScripts + m_conditions + m_actions == 0; }
+};
+
 namespace CoopScripts
 {
 	enum { MAX_COOP_PLAYERS = 8 };
@@ -70,6 +87,12 @@ namespace CoopScripts
 	/// regard every coop player like CoopPlayer1. Also adds the scripts for empty slots.
 	/// Returns false and fills the error if not possible.
 	Bool setUpPlayers(SidesList& sides, Int count, AsciiString& error);
+
+	/// The reverse of setUpPlayers and wingIt: removes the coop players above <count>, their teams, their
+	/// empty slot scripts, and the conditions and actions that repeat the ones of CoopPlayer1 for them. Also
+	/// cleans up after players that were removed in the Player List. Everything else that mentions them is
+	/// kept and listed as a leftover.
+	void removePlayers(SidesList& sides, Int count, CoopRemoval& removal);
 
 	/// Adds the missing alliances of the coop players. Returns how many are (or would be) added.
 	Int fixAlliances(SidesList& sides, Bool apply);
@@ -156,6 +179,7 @@ protected:
 	void setUndo(SidesList *before);
 	Int getSelected();							///< index into m_findings, or -1
 	void setAllTicks(Bool tick);
+	Bool removeExtraPlayers(Int wanted);	///< asks first. Returns false if there is nothing to remove.
 	Bool chooseBasePlayer();				///< makes a player of the mission CoopPlayer1. Returns false if cancelled.
 	Bool areSelectedChecked();			///< is everything that is selected and still open marked as checked?
 
