@@ -44,7 +44,10 @@ Int getSideIndexForSlot(const GameInfo& game, Int slotIndex, Int numSides);
 /// Coop_Player_N where the player gets the starting base of that faction. Computer players never can.
 Bool isFactionChoiceAllowed(const GameInfo& game, const GameSlot& slot, Int sideIndex);
 
-/// Host only: closes the slots that the map does not have, gives every player the faction and color of
+/// TRUE if the host can select a computer player for the slot. The setting AllowCoopPlayerNAI forbids it.
+Bool isAIAllowed(const GameInfo& game, Int slotIndex);
+
+/// Host only: closes the slots that the map does not have, removes computer players that are not allowed, gives every player the faction and color of
 /// the side they will control, unless they can choose the faction, and applies the settings of the coop campaign that the map belongs to.
 void enforceSlots(GameInfo* game);
 
@@ -62,6 +65,7 @@ void lockSlotControls(GameInfo* game, GameWindow* comboColor[], GameWindow* comb
 	GameWindow* comboTeam[], GameWindow* buttonMapStartPosition[]);
 
 /// Shows the faction and a box with the exact color that each slot will play with and grays out the slots that the map does not have.
+/// Also removes the computer players from the player lists of the slots that do not allow them.
 void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* comboColor[],
 	GameWindow* comboPlayerTemplate[], GameWindow* comboTeam[]);
 

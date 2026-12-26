@@ -109,6 +109,14 @@ Bool isFactionChoiceAllowed(const GameInfo& game, const GameSlot& slot, Int side
 }
 
 //-------------------------------------------------------------------------------------------------
+// TheSuperHackers @feature AdrianeYves 26/12/2026 Computer players can be forbidden for each slot.
+// They only ever sit in slots that own a side, so slot N is CoopPlayerN here.
+Bool isAIAllowed(const GameInfo& game, Int slotIndex)
+{
+	return (game.getCoopOptions().allowAIMask & (1 << slotIndex)) != 0;
+}
+
+//-------------------------------------------------------------------------------------------------
 static const PlayerTemplate* findFaction(const CoopMapInfo::SideInfo& side)
 {
 	// Also resolves the outdated faction names that the original campaign maps use.
@@ -209,6 +217,10 @@ void enforceSlots(GameInfo* game)
 		else if (i >= numSides && slot->getState() != SLOT_CLOSED)
 		{
 			slot->setState(SLOT_CLOSED);
+		}
+		else if (slot->isAI() && !isAIAllowed(*game, i))
+		{
+			slot->setState(SLOT_OPEN);
 		}
 	}
 
@@ -372,6 +384,32 @@ static UnicodeString getFactionText(const PlayerTemplate* faction)
 }
 
 //-------------------------------------------------------------------------------------------------
+// The position of an entry in the list is the SlotState that it selects. The computer players are the last
+// entries, so the others keep their positions without them.
+static void updatePlayerList(const GameSlot& slot, GameWindow* combo, Bool isAIAllowed)
+{
+	const Int length = GadgetComboBoxGetLength(combo);
+	const Bool hasAI = length > SLOT_EASY_AI;
+	if (length < SLOT_EASY_AI || hasAI == isAIAllowed)
+		return;
+
+	static const char* const labels[] = { "GUI:Open", "GUI:Closed", "GUI:EasyAI", "GUI:MediumAI", "GUI:HardAI" };
+	static_assert(ARRAY_SIZE(labels) == SLOT_PLAYER, "Incorrect array size");
+	const Int count = isAIAllowed ? SLOT_PLAYER : SLOT_EASY_AI;
+
+	GadgetComboBoxHideList(combo);
+	GadgetComboBoxReset(combo);
+	for (Int i = 0; i < count; ++i)
+		GadgetComboBoxAddEntry(combo, TheGameText->fetch(labels[i]), GameMakeColor(255, 255, 255, 255));
+
+	// Selecting an entry would remove a human player from the slot.
+	if (slot.isHuman())
+		GadgetComboBoxSetText(combo, slot.getName());
+	else
+		GadgetComboBoxSetSelectedPos(combo, slot.getState(), TRUE);
+}
+
+//-------------------------------------------------------------------------------------------------
 void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* comboColor[],
 	GameWindow* comboPlayerTemplate[], GameWindow* comboTeam[])
 {
@@ -398,6 +436,7 @@ void updateSlotDisplay(GameInfo* game, GameWindow* comboPlayer[], GameWindow* co
 		// enabled, so that the host can still remove them.
 		if (i > 0 && isHost && comboPlayer[i] && (numSides > 0 || wasLocked))
 		{
+			updatePlayerList(*slot, comboPlayer[i], numSides == 0 || isAIAllowed(*game, i));
 			if (numSides == 0 || side || slot->isHuman())
 				comboPlayer[i]->winEnable(TRUE);
 			else

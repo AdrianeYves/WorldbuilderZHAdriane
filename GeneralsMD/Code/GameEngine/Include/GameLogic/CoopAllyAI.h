@@ -20,7 +20,8 @@
 // The skirmish AI for computer players of coop maps.
 //
 // A CoopPlayerN side that a computer slot plays gets the regular skirmish AI if the map has the
-// waypoint Coop_Player_AI_N and the coop setting UseNewAI is on (the default). The player gets the
+// waypoint Coop_Player_AI_N. The setting AllowCoopPlayerNAI = No keeps computer players out of the
+// slot in the lobby, see CoopLobby. The player gets the
 // command center and the starting units of its faction at that waypoint, and the scripts and teams of
 // its faction from Data\Scripts\SkirmishScripts.scb. Those are copied for the player, so the file and
 // the skirmish games stay unchanged. The scripts, teams and name of the side in the map are kept.

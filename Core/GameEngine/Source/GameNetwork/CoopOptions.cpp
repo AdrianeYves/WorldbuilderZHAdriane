@@ -30,6 +30,8 @@
 const char* const CoopOptions::OnHostLeaveNames[] = { "Defeat", "Continue", nullptr };
 static_assert(ARRAY_SIZE(CoopOptions::OnHostLeaveNames) == CoopOptions::ON_HOST_LEAVE_COUNT + 1, "Incorrect array size");
 
+static const Int ALL_PLAYERS_MASK = (1 << MAX_SLOTS) - 1;
+
 //-------------------------------------------------------------------------------------------------
 CoopOptions::CoopOptions()
 	: difficulty(DIFFICULTY_NORMAL)
@@ -43,7 +45,7 @@ CoopOptions::CoopOptions()
 	, isTechShared(TRUE)
 	, enemyBuildingHealthPercent(0)
 	, removeIfEmptyMask(0)
-	, useNewAI(TRUE)
+	, allowAIMask(ALL_PLAYERS_MASK)
 {
 }
 
@@ -61,7 +63,7 @@ AsciiString CoopOptions::toString() const
 		enemyUnitsPercent, enemyMoneyPercent, enemyBuildSpeedPercent);
 
 	// Zeros at the end are left out from here on. Options that are on by default are written inverted.
-	const Int optionalValues[] = { isDebugMode ? 1 : 0, (Int)onHostLeave, isMoneyShared ? 1 : 0, removeIfEmptyMask, isTechShared ? 0 : 1, enemyBuildingHealthPercent, useNewAI ? 0 : 1 };
+	const Int optionalValues[] = { isDebugMode ? 1 : 0, (Int)onHostLeave, isMoneyShared ? 1 : 0, removeIfEmptyMask, isTechShared ? 0 : 1, enemyBuildingHealthPercent, ~allowAIMask & ALL_PLAYERS_MASK };
 	Int count = ARRAY_SIZE(optionalValues);
 	while (count > 0 && optionalValues[count - 1] == 0)
 		--count;
@@ -94,14 +96,16 @@ Bool CoopOptions::fromString(const char* text)
 	Int newRemoveIfEmptyMask = 0;
 	Int techNotShared = 0;
 	Int buildingHealthPercent = 0;
-	Int newAINotUsed = 0;
-	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared, &newRemoveIfEmptyMask, &techNotShared, &buildingHealthPercent, &newAINotUsed) < 5)
+	Int forbidAIMask = 0;
+	if (sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &newDifficulty, &cashLocked, &unitsPercent, &moneyPercent, &buildSpeedPercent, &debugMode, &hostLeave, &moneyShared, &newRemoveIfEmptyMask, &techNotShared, &buildingHealthPercent, &forbidAIMask) < 5)
 		return FALSE;
 	if (newDifficulty < DIFFICULTY_EASY || newDifficulty >= DIFFICULTY_COUNT)
 		return FALSE;
 	if (!isValidPercent(unitsPercent) || !isValidPercent(moneyPercent) || !isValidPercent(buildSpeedPercent) || !isValidPercent(buildingHealthPercent))
 		return FALSE;
 	if (newRemoveIfEmptyMask < 0 || newRemoveIfEmptyMask >= (1 << MAX_SLOTS))
+		return FALSE;
+	if (forbidAIMask < 0 || forbidAIMask > ALL_PLAYERS_MASK)
 		return FALSE;
 
 	difficulty = (GameDifficulty)newDifficulty;
@@ -115,7 +119,7 @@ Bool CoopOptions::fromString(const char* text)
 	isTechShared = techNotShared == 0;
 	enemyBuildingHealthPercent = buildingHealthPercent;
 	removeIfEmptyMask = newRemoveIfEmptyMask;
-	useNewAI = newAINotUsed == 0;
+	allowAIMask = ~forbidAIMask & ALL_PLAYERS_MASK;
 	return TRUE;
 }
 

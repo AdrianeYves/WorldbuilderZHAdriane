@@ -75,9 +75,9 @@ struct CoopOptions
 	/// nobody plays that side. If it is not set, the map scripts decide what happens with them.
 	Int removeIfEmptyMask;
 
-	/// TheSuperHackers @feature AdrianeYves 24/12/2026 Computer players of CoopPlayerN sides get the skirmish AI
-	/// if the map has the waypoint Coop_Player_AI_N. See CoopAllyAI.
-	Bool useNewAI;
+	/// TheSuperHackers @feature AdrianeYves 26/12/2026 Bit N-1 is set if the host can select a computer player for
+	/// CoopPlayerN. It gets the skirmish AI if the map has the waypoint Coop_Player_AI_N. See CoopAllyAI.
+	Int allowAIMask;
 };
 
 #endif // ENABLE_COOP_CAMPAIGN

@@ -98,7 +98,13 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "RemoveCoopPlayer6IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)6, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer7IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)7, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer8IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)8, offsetof( Campaign, m_removeIfEmptyMask ) },
-	{ "UseNewAI",						INI::parseBool,						nullptr, offsetof( Campaign, m_useNewAI ) },
+	{ "AllowCoopPlayer2AI",			CoopCampaignFile::parsePlayerFlag,	(void*)2, offsetof( Campaign, m_allowAIMask ) },
+	{ "AllowCoopPlayer3AI",			CoopCampaignFile::parsePlayerFlag,	(void*)3, offsetof( Campaign, m_allowAIMask ) },
+	{ "AllowCoopPlayer4AI",			CoopCampaignFile::parsePlayerFlag,	(void*)4, offsetof( Campaign, m_allowAIMask ) },
+	{ "AllowCoopPlayer5AI",			CoopCampaignFile::parsePlayerFlag,	(void*)5, offsetof( Campaign, m_allowAIMask ) },
+	{ "AllowCoopPlayer6AI",			CoopCampaignFile::parsePlayerFlag,	(void*)6, offsetof( Campaign, m_allowAIMask ) },
+	{ "AllowCoopPlayer7AI",			CoopCampaignFile::parsePlayerFlag,	(void*)7, offsetof( Campaign, m_allowAIMask ) },
+	{ "AllowCoopPlayer8AI",			CoopCampaignFile::parsePlayerFlag,	(void*)8, offsetof( Campaign, m_allowAIMask ) },
 #endif
 
 	{ nullptr,										nullptr,													nullptr, 0 }
@@ -151,7 +157,7 @@ Campaign::Campaign():
 	, m_shareMoney(FALSE)
 	, m_shareTechBonuses(TRUE)
 	, m_removeIfEmptyMask(0)
-	, m_useNewAI(TRUE)
+	, m_allowAIMask(CoopOptions().allowAIMask)
 #endif
 {
 	m_missions.clear();

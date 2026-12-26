@@ -443,8 +443,7 @@ static void drawSettings(Int x, Int y, Int charWidth)
 	drawSetting("On host leave", AsciiString(CoopOptions::OnHostLeaveNames[options.onHostLeave]), x, y, charWidth);
 	drawSetting("Share money", AsciiString(options.isMoneyShared ? "Yes" : "No"), x, y, charWidth);
 	drawSetting("Share tech bonuses", AsciiString(options.isTechShared ? "Yes" : "No"), x, y, charWidth);
-	drawSetting("Use new AI", AsciiString(options.useNewAI ? "Yes" : "No"), x, y, charWidth);
-
+	drawSetting("AI allowed (players)", formatPlayerMask(options.allowAIMask & ~1), x, y, charWidth);	// CoopPlayer1 is the host
 	drawSetting("Remove if empty (players)", formatPlayerMask(options.removeIfEmptyMask), x, y, charWidth);
 
 	// Players with the waypoint Coop_Player_N get a starting base and can choose its faction.

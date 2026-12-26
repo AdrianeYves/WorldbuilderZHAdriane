@@ -41,7 +41,8 @@
 //     ShareMoney = No
 //     ShareTechBonuses = Yes
 //     RemoveCoopPlayer2IfEmpty = No    (also for 3 to 8. CoopPlayer1 is the host and never empty)
-//     UseNewAI = Yes    (computer players get the skirmish AI at the waypoint Coop_Player_AI_N)
+//     AllowCoopPlayer2AI = Yes    (also for 3 to 8. No = the lobby offers no computer player for that slot.
+//                                  Computer players get the skirmish AI if the map has Coop_Player_AI_N)
 //   End
 
 #pragma once

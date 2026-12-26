@@ -123,7 +123,7 @@ public:
 	Bool m_shareMoney;									///< coop campaigns: the players spend from one pool of money
 	Bool m_shareTechBonuses;						///< coop campaigns: the players all get the bonuses of their tech buildings
 	Int m_removeIfEmptyMask;						///< coop campaigns: CoopOptions::removeIfEmptyMask
-	Bool m_useNewAI;									///< coop campaigns: CoopOptions::useNewAI
+	Int m_allowAIMask;									///< coop campaigns: CoopOptions::allowAIMask
 #endif
 };
 

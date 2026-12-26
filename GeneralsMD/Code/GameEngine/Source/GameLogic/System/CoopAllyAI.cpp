@@ -190,7 +190,7 @@ void prepare(const GameInfo& gameInfo)
 	s_allyMask = 0;
 	s_pendingMask = 0;
 
-	if (!CoopCampaign::isActive() || !gameInfo.getCoopOptions().useNewAI)
+	if (!CoopCampaign::isActive())
 		return;
 
 	for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
