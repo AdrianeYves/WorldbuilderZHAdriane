@@ -12,7 +12,7 @@ static const char *const MAP_FILE_NAME = "coopmap.ini";
 // Settings
 //-------------------------------------------------------------------------------------------------
 
-enum SettingType { SETTING_BOOL, SETTING_PERCENT, SETTING_HOST_LEAVE };
+enum SettingType { SETTING_BOOL, SETTING_PERCENT, SETTING_HOST_LEAVE, SETTING_AI };
 
 enum { MAX_PERCENT = 500 };		// CoopOptions::MAX_PERCENT
 
@@ -28,8 +28,8 @@ struct CoopSetting
 #define REMOVE_IF_EMPTY_HELP "Yes: if nobody plays this slot, the units and buildings that the map places for it are not there. " \
 	"No: nothing is removed and the map scripts decide, like the empty slot scripts of Set Up Slots."
 
-#define ALLOW_AI_HELP "Yes: the host can select a computer player for this slot. It gets the skirmish AI if the map has the waypoint " \
-	"Coop_Player_AI_N, or else the AI of the map. No: the lobby offers no computer players for this slot."
+#define ALLOW_AI_HELP "No: the lobby offers no computer players for this slot. Skirmish: the host can select one and it gets the skirmish AI. " \
+	"Map: the scripts of the map play it. Any player gets a starting base at the waypoint Coop_Player_N."
 
 // To support another setting of the game, add it here.
 static const CoopSetting s_settings[] =
@@ -59,21 +59,28 @@ static const CoopSetting s_settings[] =
 	{ "RemoveCoopPlayer6IfEmpty", SETTING_BOOL, "No", "Remove CoopPlayer6 if empty", REMOVE_IF_EMPTY_HELP },
 	{ "RemoveCoopPlayer7IfEmpty", SETTING_BOOL, "No", "Remove CoopPlayer7 if empty", REMOVE_IF_EMPTY_HELP },
 	{ "RemoveCoopPlayer8IfEmpty", SETTING_BOOL, "No", "Remove CoopPlayer8 if empty", REMOVE_IF_EMPTY_HELP },
-	{ "AllowCoopPlayer2AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer2", ALLOW_AI_HELP },
-	{ "AllowCoopPlayer3AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer3", ALLOW_AI_HELP },
-	{ "AllowCoopPlayer4AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer4", ALLOW_AI_HELP },
-	{ "AllowCoopPlayer5AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer5", ALLOW_AI_HELP },
-	{ "AllowCoopPlayer6AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer6", ALLOW_AI_HELP },
-	{ "AllowCoopPlayer7AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer7", ALLOW_AI_HELP },
-	{ "AllowCoopPlayer8AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer8", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer2AI", SETTING_AI, "No", "Allow AI for CoopPlayer2", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer3AI", SETTING_AI, "No", "Allow AI for CoopPlayer3", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer4AI", SETTING_AI, "No", "Allow AI for CoopPlayer4", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer5AI", SETTING_AI, "No", "Allow AI for CoopPlayer5", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer6AI", SETTING_AI, "No", "Allow AI for CoopPlayer6", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer7AI", SETTING_AI, "No", "Allow AI for CoopPlayer7", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer8AI", SETTING_AI, "No", "Allow AI for CoopPlayer8", ALLOW_AI_HELP },
 	{ "DebugMode", SETTING_BOOL, "No", "Debug panel with cheats",
 		"Yes: the players get a panel with cheats and a list of the enemy teams. Set it to No before you release the map." },
 };
 enum { NUM_SETTINGS = sizeof(s_settings) / sizeof(s_settings[0]) };
 
-// The two values of everything that is not a number.
+// The values of everything that is not a number.
+static Int getNumChoices(const CoopSetting& setting)
+{
+	return setting.m_type == SETTING_AI ? 3 : 2;
+}
+
 static const char *getChoice(const CoopSetting& setting, Int index)
 {
+	if (setting.m_type == SETTING_AI)
+		return index == 0 ? "No" : (index == 1 ? "Skirmish" : "Map");
 	if (setting.m_type == SETTING_HOST_LEAVE)
 		return index == 0 ? "Defeat" : "Continue";
 	return index == 0 ? "Yes" : "No";
@@ -91,13 +98,20 @@ static CString cleanValue(const CoopSetting& setting, const CString& value)
 		text.Format("%d", number < 0 ? 0 : (number > MAX_PERCENT ? MAX_PERCENT : number));
 		return text;
 	}
-	for (Int i = 0; i < 2; i++)
+	for (Int i = 0; i < getNumChoices(setting); i++)
 	{
 		if (value.CompareNoCase(getChoice(setting, i)) == 0)
 			return getChoice(setting, i);
 	}
+	if (setting.m_type == SETTING_AI)
+	{
+		if (value.CompareNoCase("yes") == 0 || value.CompareNoCase("true") == 0)
+			return "Skirmish";
+		if (value.CompareNoCase("false") == 0)
+			return "No";
+	}
 	// The game also takes these, but only here.
-	if (strncmp(setting.m_key, "RemoveCoopPlayer", 16) == 0 || strncmp(setting.m_key, "AllowCoopPlayer", 15) == 0)
+	if (strncmp(setting.m_key, "RemoveCoopPlayer", 16) == 0)
 	{
 		if (value.CompareNoCase("true") == 0)
 			return "Yes";
@@ -778,9 +792,14 @@ void CoopSettingsDialog::showSelected()
 		{
 			label = "Value:";
 			choice->AddString("Not set (" + m_inherited[row] + ")");
-			choice->AddString(getChoice(s_settings[row], 0));
-			choice->AddString(getChoice(s_settings[row], 1));
-			choice->SetCurSel(m_values[row].IsEmpty() ? 0 : (m_values[row] == getChoice(s_settings[row], 0) ? 1 : 2));
+			Int selected = 0;
+			for (Int i = 0; i < getNumChoices(s_settings[row]); i++)
+			{
+				choice->AddString(getChoice(s_settings[row], i));
+				if (m_values[row] == getChoice(s_settings[row], i))
+					selected = i + 1;
+			}
+			choice->SetCurSel(selected);
 		}
 	}
 	SetDlgItemText(IDC_COOPSET_LABEL, label);
@@ -809,7 +828,7 @@ void CoopSettingsDialog::OnDblclkList(NMHDR* /*pNMHDR*/, LRESULT* pResult)
 		return;
 	}
 	CComboBox *choice = (CComboBox*)GetDlgItem(IDC_COOPSET_CHOICE);
-	choice->SetCurSel((choice->GetCurSel() + 1) % 3);
+	choice->SetCurSel((choice->GetCurSel() + 1) % (getNumChoices(s_settings[row]) + 1));
 	OnSelchangeValue();
 }
 

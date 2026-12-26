@@ -747,8 +747,10 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 ======================================================
 == Script Editor / Coop Scripts ==
 - New settings Allow AI for CoopPlayer2 to CoopPlayer8 in Map Settings and in the campaign settings
-    > No - the lobby offers no computer players for that slot
-    > Yes (the default) - the host can select one, it gets the skirmish AI if the map has the waypoint Coop_Player_AI_N
+    > No (the default) - the lobby offers no computer players for that slot
+    > Skirmish - the host can select one, it gets the skirmish AI
+    > Map - the host can select one, the scripts of the map play it
+    > Any player gets a starting base at the waypoint Coop_Player_N, Coop_Player_AI_N is not used anymore
     > Needs a game build that knows AllowCoopPlayerNAI, it replaces UseNewAI
 
 12/26/2026 -- Missing object dialog fix
