@@ -33,6 +33,9 @@
 //     map, keep away from each other, and the straight line between two waypoints is always clear.
 //     The waypoints are also on the paths Center<N>, Flank<N> and Backdoor<N>, which the skirmish AI
 //     uses to place its base defenses.
+// If the map has a waypoint path with the label Coop_Player_<N>_Center, _Flank or _Backdoor, the ally uses
+// it instead of making that one. It never moves.
+//
 // The copy of the skirmish scripts of the ally uses these names. They are moved to the new enemy
 // base when the ally attacks another one, at most once every 30 seconds.
 

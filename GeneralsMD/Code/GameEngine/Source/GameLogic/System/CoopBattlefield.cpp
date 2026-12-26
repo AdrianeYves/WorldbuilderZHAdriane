@@ -929,7 +929,136 @@ static void makeCurvePoints(Object* scout, const Coord3D& base, Real baseRadius,
 }
 
 //-------------------------------------------------------------------------------------------------
-static void placeRoutes(RouteBlock& block, Object* scout, const Coord3D& base, Real baseRadius, const Coord3D& enemyBase,
+static Bool hasPathLabel(const Waypoint& way, const AsciiString& label)
+{
+	return way.getPathLabel1() == label || way.getPathLabel2() == label || way.getPathLabel3() == label;
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool isLinkedTo(const Waypoint& from, const Waypoint& to)
+{
+	for (Int i = 0; i < from.getNumLinks(); ++i)
+	{
+		if (from.getLink(i) == &to)
+			return TRUE;
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+/// TheSuperHackers @feature AdrianeYves 26/12/2026 Path labels for the attack paths that the map maker made.
+/// The points of the path of the map with the label Coop_Player_N_Center, _Flank or _Backdoor, from its end
+/// nearest to the base on, whichever way it was drawn. Returns FALSE if the map has no such path.
+static Bool findMapRoute(Int sideIndex, Int route, const Coord3D& base, std::vector<Coord3D>& corners)
+{
+	AsciiString label;
+	label.format("Coop_Player_%d_%s", sideIndex + 1, ROUTE_NAMES[route]);
+	std::vector<const Waypoint*> ways;
+	for (const Waypoint* way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext())
+	{
+		if (hasPathLabel(*way, label))
+			ways.push_back(way);
+	}
+
+	const Int numWays = (Int)ways.size();
+	Int current = -1;
+	for (Int i = 0; i < numWays; ++i)
+	{
+		Int numNeighbors = 0;
+		for (Int k = 0; k < numWays; ++k)
+		{
+			if (k != i && (isLinkedTo(*ways[i], *ways[k]) || isLinkedTo(*ways[k], *ways[i])))
+				++numNeighbors;
+		}
+		if (numNeighbors == 1 && (current < 0
+			|| distance2D(*ways[i]->getLocation(), base) < distance2D(*ways[current]->getLocation(), base)))
+			current = i;
+	}
+
+	corners.clear();
+	std::vector<UnsignedByte> isUsed(numWays, 0);
+	while (current >= 0)
+	{
+		isUsed[current] = 1;
+		corners.push_back(*ways[current]->getLocation());
+		Int next = -1;
+		for (Int k = 0; k < numWays && next < 0; ++k)
+		{
+			if (!isUsed[k] && (isLinkedTo(*ways[current], *ways[k]) || isLinkedTo(*ways[k], *ways[current])))
+				next = k;
+		}
+		current = next;
+	}
+	return corners.size() >= 2;
+}
+
+//-------------------------------------------------------------------------------------------------
+/// The waypoints for a path of the map. All of its own points are kept if there are not too many. Else those
+/// that bend it the least are left out.
+static void makeMapRoutePoints(Object* scout, std::vector<Coord3D> corners, Coord3D points[NUM_ROUTE_POINTS])
+{
+	while ((Int)corners.size() > NUM_ROUTE_POINTS)
+	{
+		Int straightest = 1;
+		Real leastDetour = 0.0f;
+		for (Int i = 1; i + 1 < (Int)corners.size(); ++i)
+		{
+			const Real detour = distance2D(corners[i - 1], corners[i]) + distance2D(corners[i], corners[i + 1])
+				- distance2D(corners[i - 1], corners[i + 1]);
+			if (i == 1 || detour < leastDetour)
+			{
+				straightest = i;
+				leastDetour = detour;
+			}
+		}
+		corners.erase(corners.begin() + straightest);
+	}
+	while ((Int)corners.size() < NUM_ROUTE_POINTS)
+	{
+		Int longest = 0;
+		for (Int i = 1; i + 1 < (Int)corners.size(); ++i)
+		{
+			if (distance2D(corners[i], corners[i + 1]) > distance2D(corners[longest], corners[longest + 1]))
+				longest = i;
+		}
+		Coord3D middle;
+		middle.x = (corners[longest].x + corners[longest + 1].x) * 0.5f;
+		middle.y = (corners[longest].y + corners[longest + 1].y) * 0.5f;
+		middle.z = 0.0f;
+		moveToReachable(scout, middle);
+		corners.insert(corners.begin() + longest + 1, middle);
+	}
+	for (Int i = 0; i < NUM_ROUTE_POINTS; ++i)
+	{
+		points[i] = corners[i];
+		points[i].z = TheTerrainLogic->getGroundHeight(points[i].x, points[i].y);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/// The cells of the grid that the lines between the points cross.
+static void getCellsAlong(const Grid& grid, const Coord3D points[NUM_ROUTE_POINTS], std::vector<Int>& path)
+{
+	path.clear();
+	for (Int i = 1; i < NUM_ROUTE_POINTS; ++i)
+	{
+		const Int numSteps = max(1, (Int)(distance2D(points[i - 1], points[i]) / (grid.cellSize * 0.5f)));
+		for (Int step = 0; step <= numSteps; ++step)
+		{
+			const Real t = (Real)step / numSteps;
+			Coord3D pos;
+			pos.x = points[i - 1].x + (points[i].x - points[i - 1].x) * t;
+			pos.y = points[i - 1].y + (points[i].y - points[i - 1].y) * t;
+			pos.z = 0.0f;
+			const Int cell = grid.getCellAt(pos);
+			if (path.empty() || path.back() != cell)
+				path.push_back(cell);
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void placeRoutes(RouteBlock& block, Int sideIndex, Object* scout, const Coord3D& base, Real baseRadius, const Coord3D& enemyBase,
 	Real enemyRadius)
 {
 	const LocomotorSet& locomotors = scout->getAIUpdateInterface()->getLocomotorSet();
@@ -949,8 +1078,31 @@ static void placeRoutes(RouteBlock& block, Object* scout, const Coord3D& base, R
 	const Int numCells = grid.getNumCells();
 	std::vector<Int> pathCost(numCells, 0);
 	Real centerLength = 0.0f;
+
+	// The paths that the map has for this ally come first, so that the others keep away from them.
+	Bool isMapRoute[ROUTE_COUNT];
 	for (Int route = 0; route < ROUTE_COUNT; ++route)
 	{
+		std::vector<Coord3D> corners;
+		isMapRoute[route] = findMapRoute(sideIndex, route, base, corners);
+		if (!isMapRoute[route])
+			continue;
+		Coord3D points[NUM_ROUTE_POINTS];
+		makeMapRoutePoints(scout, corners, points);
+		std::vector<Int> path;
+		getCellsAlong(grid, points, path);
+		if (route == ROUTE_CENTER)
+			centerLength = getPathLength(grid, path);
+		addPathCost(grid, path, spacing, base, baseRadius, enemyBase, enemyRadius, pathCost);
+		for (Int i = 0; i < NUM_ROUTE_POINTS; ++i)
+			block.points[route][i]->setLocation(points[i]);
+	}
+
+	for (Int route = 0; route < ROUTE_COUNT; ++route)
+	{
+		if (isMapRoute[route])
+			continue;
+
 		std::vector<Int> guideCost;
 		computeGuideCost(grid, base, enemyBase, bends[route], guideWidth, guideCost);
 
@@ -1032,7 +1184,7 @@ static void updateAlly(Player& player, Int sideIndex, Field& field, UnsignedInt 
 	if (!block)
 		return;
 
-	placeRoutes(*block, scout, base, baseRadius, enemyBase, enemyRadius);
+	placeRoutes(*block, sideIndex, scout, base, baseRadius, enemyBase, enemyRadius);
 
 	const Real dist = distance2D(base, enemyBase);
 	placeArea(field, sideIndex, AREA_MY_INNER_PERIMETER, base, baseRadius + INNER_PERIMETER_EXTRA);
