@@ -742,3 +742,11 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - Generic City - the China town objects, ChainLinkFence06 fences
 - Middle East Town - the objects of USA02, StoneWall06 walls and a walled market
 - Soccer Stadium landmark
+
+12/26/2026 -- Allow AI for each coop slot
+======================================================
+== Script Editor / Coop Scripts ==
+- New settings Allow AI for CoopPlayer2 to CoopPlayer8 in Map Settings and in the campaign settings
+    > No - the lobby offers no computer players for that slot
+    > Yes (the default) - the host can select one, it gets the skirmish AI if the map has the waypoint Coop_Player_AI_N
+    > Needs a game build that knows AllowCoopPlayerNAI, it replaces UseNewAI

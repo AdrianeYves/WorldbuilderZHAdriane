@@ -28,6 +28,9 @@ struct CoopSetting
 #define REMOVE_IF_EMPTY_HELP "Yes: if nobody plays this slot, the units and buildings that the map places for it are not there. " \
 	"No: nothing is removed and the map scripts decide, like the empty slot scripts of Set Up Slots."
 
+#define ALLOW_AI_HELP "Yes: the host can select a computer player for this slot. It gets the skirmish AI if the map has the waypoint " \
+	"Coop_Player_AI_N, or else the AI of the map. No: the lobby offers no computer players for this slot."
+
 // To support another setting of the game, add it here.
 static const CoopSetting s_settings[] =
 {
@@ -56,6 +59,13 @@ static const CoopSetting s_settings[] =
 	{ "RemoveCoopPlayer6IfEmpty", SETTING_BOOL, "No", "Remove CoopPlayer6 if empty", REMOVE_IF_EMPTY_HELP },
 	{ "RemoveCoopPlayer7IfEmpty", SETTING_BOOL, "No", "Remove CoopPlayer7 if empty", REMOVE_IF_EMPTY_HELP },
 	{ "RemoveCoopPlayer8IfEmpty", SETTING_BOOL, "No", "Remove CoopPlayer8 if empty", REMOVE_IF_EMPTY_HELP },
+	{ "AllowCoopPlayer2AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer2", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer3AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer3", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer4AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer4", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer5AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer5", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer6AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer6", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer7AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer7", ALLOW_AI_HELP },
+	{ "AllowCoopPlayer8AI", SETTING_BOOL, "Yes", "Allow AI for CoopPlayer8", ALLOW_AI_HELP },
 	{ "DebugMode", SETTING_BOOL, "No", "Debug panel with cheats",
 		"Yes: the players get a panel with cheats and a list of the enemy teams. Set it to No before you release the map." },
 };
@@ -87,7 +97,7 @@ static CString cleanValue(const CoopSetting& setting, const CString& value)
 			return getChoice(setting, i);
 	}
 	// The game also takes these, but only here.
-	if (strncmp(setting.m_key, "RemoveCoopPlayer", 16) == 0)
+	if (strncmp(setting.m_key, "RemoveCoopPlayer", 16) == 0 || strncmp(setting.m_key, "AllowCoopPlayer", 15) == 0)
 	{
 		if (value.CompareNoCase("true") == 0)
 			return "Yes";
