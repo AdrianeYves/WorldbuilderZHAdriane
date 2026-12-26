@@ -44,7 +44,7 @@ Int getSideIndexForSlot(const GameInfo& game, Int slotIndex, Int numSides);
 /// Coop_Player_N where the player gets the starting base of that faction. Computer players never can.
 Bool isFactionChoiceAllowed(const GameInfo& game, const GameSlot& slot, Int sideIndex);
 
-/// TRUE if the host can select a computer player for the slot. The setting AllowCoopPlayerNAI forbids it.
+/// TRUE if the host can select a computer player for the slot. The setting AllowCoopPlayerNAI allows it.
 Bool isAIAllowed(const GameInfo& game, Int slotIndex);
 
 /// Host only: closes the slots that the map does not have, removes computer players that are not allowed, gives every player the faction and color of

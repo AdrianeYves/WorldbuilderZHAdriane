@@ -98,13 +98,13 @@ const FieldParse CampaignManager::m_campaignFieldParseTable[] =
 	{ "RemoveCoopPlayer6IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)6, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer7IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)7, offsetof( Campaign, m_removeIfEmptyMask ) },
 	{ "RemoveCoopPlayer8IfEmpty",	CoopCampaignFile::parsePlayerFlag,	(void*)8, offsetof( Campaign, m_removeIfEmptyMask ) },
-	{ "AllowCoopPlayer2AI",			CoopCampaignFile::parsePlayerFlag,	(void*)2, offsetof( Campaign, m_allowAIMask ) },
-	{ "AllowCoopPlayer3AI",			CoopCampaignFile::parsePlayerFlag,	(void*)3, offsetof( Campaign, m_allowAIMask ) },
-	{ "AllowCoopPlayer4AI",			CoopCampaignFile::parsePlayerFlag,	(void*)4, offsetof( Campaign, m_allowAIMask ) },
-	{ "AllowCoopPlayer5AI",			CoopCampaignFile::parsePlayerFlag,	(void*)5, offsetof( Campaign, m_allowAIMask ) },
-	{ "AllowCoopPlayer6AI",			CoopCampaignFile::parsePlayerFlag,	(void*)6, offsetof( Campaign, m_allowAIMask ) },
-	{ "AllowCoopPlayer7AI",			CoopCampaignFile::parsePlayerFlag,	(void*)7, offsetof( Campaign, m_allowAIMask ) },
-	{ "AllowCoopPlayer8AI",			CoopCampaignFile::parsePlayerFlag,	(void*)8, offsetof( Campaign, m_allowAIMask ) },
+	{ "AllowCoopPlayer2AI",			CoopCampaignFile::parseAIType,	(void*)2, 0 },
+	{ "AllowCoopPlayer3AI",			CoopCampaignFile::parseAIType,	(void*)3, 0 },
+	{ "AllowCoopPlayer4AI",			CoopCampaignFile::parseAIType,	(void*)4, 0 },
+	{ "AllowCoopPlayer5AI",			CoopCampaignFile::parseAIType,	(void*)5, 0 },
+	{ "AllowCoopPlayer6AI",			CoopCampaignFile::parseAIType,	(void*)6, 0 },
+	{ "AllowCoopPlayer7AI",			CoopCampaignFile::parseAIType,	(void*)7, 0 },
+	{ "AllowCoopPlayer8AI",			CoopCampaignFile::parseAIType,	(void*)8, 0 },
 #endif
 
 	{ nullptr,										nullptr,													nullptr, 0 }
@@ -157,7 +157,8 @@ Campaign::Campaign():
 	, m_shareMoney(FALSE)
 	, m_shareTechBonuses(TRUE)
 	, m_removeIfEmptyMask(0)
-	, m_allowAIMask(CoopOptions().allowAIMask)
+	, m_allowAIMask(0)
+	, m_mapAIMask(0)
 #endif
 {
 	m_missions.clear();

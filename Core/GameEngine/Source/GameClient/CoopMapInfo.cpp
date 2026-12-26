@@ -68,14 +68,6 @@ void makeStartWaypointNames(Int coopIndex, AsciiString& startName, AsciiString& 
 }
 
 //-------------------------------------------------------------------------------------------------
-// TheSuperHackers @feature AdrianeYves 24/12/2026 Start of the skirmish AI of a computer player.
-void makeAIStartWaypointNames(Int coopIndex, AsciiString& startName, AsciiString& rallyName)
-{
-	startName.format("Coop_Player_AI_%d", coopIndex);
-	rallyName.format("Coop_Player_AI_%d_Rally", coopIndex);
-}
-
-//-------------------------------------------------------------------------------------------------
 void reset()
 {
 	s_numCoopSides = 0;

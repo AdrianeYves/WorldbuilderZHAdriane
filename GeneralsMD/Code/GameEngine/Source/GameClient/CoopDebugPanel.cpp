@@ -413,7 +413,7 @@ static AsciiString formatPlayerMask(Int mask)
 //-------------------------------------------------------------------------------------------------
 static void drawSettings(Int x, Int y, Int charWidth)
 {
-	const Int numLines = 14;
+	const Int numLines = 15;
 	drawBackground(x, y, 60 * charWidth + 2 * MARGIN, numLines * getRowHeight() + 2 * MARGIN);
 	x += MARGIN;
 	y += MARGIN;
@@ -443,7 +443,8 @@ static void drawSettings(Int x, Int y, Int charWidth)
 	drawSetting("On host leave", AsciiString(CoopOptions::OnHostLeaveNames[options.onHostLeave]), x, y, charWidth);
 	drawSetting("Share money", AsciiString(options.isMoneyShared ? "Yes" : "No"), x, y, charWidth);
 	drawSetting("Share tech bonuses", AsciiString(options.isTechShared ? "Yes" : "No"), x, y, charWidth);
-	drawSetting("AI allowed (players)", formatPlayerMask(options.allowAIMask & ~1), x, y, charWidth);	// CoopPlayer1 is the host
+	drawSetting("Skirmish AI (players)", formatPlayerMask(options.allowAIMask & ~options.mapAIMask), x, y, charWidth);
+	drawSetting("Map AI (players)", formatPlayerMask(options.allowAIMask & options.mapAIMask), x, y, charWidth);
 	drawSetting("Remove if empty (players)", formatPlayerMask(options.removeIfEmptyMask), x, y, charWidth);
 
 	// Players with the waypoint Coop_Player_N get a starting base and can choose its faction.

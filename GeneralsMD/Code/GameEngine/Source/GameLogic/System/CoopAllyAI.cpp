@@ -42,7 +42,6 @@
 #include "GameLogic/CoopCampaign.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/SidesList.h"
-#include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 
 namespace CoopAllyAI
@@ -201,10 +200,7 @@ void prepare(const GameInfo& gameInfo)
 			continue;
 
 		const Int sideIndex = findSideIndex(sideName);
-		AsciiString startName;
-		AsciiString rallyName;
-		CoopMapInfo::makeAIStartWaypointNames(sideIndex + 1, startName, rallyName);
-		if (sideIndex < 0 || !TheTerrainLogic->getWaypointByName(startName))
+		if (sideIndex < 0 || (gameInfo.getCoopOptions().mapAIMask & (1 << sideIndex)) != 0)
 			continue;
 
 		SidesInfo* side = TheSidesList->findSideInfo(sideName);
@@ -241,15 +237,6 @@ Bool isAllySide(const AsciiString& sideName)
 		return FALSE;
 	const Int sideIndex = findSideIndex(sideName);
 	return sideIndex >= 0 && (s_allyMask & (1 << sideIndex)) != 0;
-}
-
-//-------------------------------------------------------------------------------------------------
-Bool getStartWaypointNames(Int sideIndex, AsciiString& startName, AsciiString& rallyName)
-{
-	if (!TheGameInfo || sideIndex < 0 || sideIndex >= MAX_SLOTS || (s_allyMask & (1 << sideIndex)) == 0)
-		return FALSE;
-	CoopMapInfo::makeAIStartWaypointNames(sideIndex + 1, startName, rallyName);
-	return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------

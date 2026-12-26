@@ -41,8 +41,8 @@
 //     ShareMoney = No
 //     ShareTechBonuses = Yes
 //     RemoveCoopPlayer2IfEmpty = No    (also for 3 to 8. CoopPlayer1 is the host and never empty)
-//     AllowCoopPlayer2AI = Yes    (also for 3 to 8. No = the lobby offers no computer player for that slot.
-//                                  Computer players get the skirmish AI if the map has Coop_Player_AI_N)
+//     AllowCoopPlayer2AI = No    (also for 3 to 8. No = the lobby offers no computer player for that slot,
+//                                 Skirmish = it gets the skirmish AI, Map = the scripts of the map play it)
 //   End
 
 #pragma once
@@ -95,6 +95,10 @@ void parseMapDefinition(INI* ini);
 /// Field parser for a setting that each player has. Sets or clears the bit of the player in an Int. The
 /// user data is the number of the player, counted from 1. Accepts True and False as well as Yes and No.
 void parsePlayerFlag(INI* ini, void* instance, void* store, const void* userData);
+
+/// Field parser for AllowCoopPlayerNAI: No, Skirmish or Map. Yes is the same as Skirmish. The instance must be
+/// a Campaign and the user data is the number of the player, counted from 1.
+void parseAIType(INI* ini, void* instance, void* store, const void* userData);
 
 }
 

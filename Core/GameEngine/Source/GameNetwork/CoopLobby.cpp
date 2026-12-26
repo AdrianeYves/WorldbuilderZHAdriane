@@ -109,7 +109,7 @@ Bool isFactionChoiceAllowed(const GameInfo& game, const GameSlot& slot, Int side
 }
 
 //-------------------------------------------------------------------------------------------------
-// TheSuperHackers @feature AdrianeYves 26/12/2026 Computer players can be forbidden for each slot.
+// TheSuperHackers @feature AdrianeYves 26/12/2026 Computer players must be allowed for each slot.
 // They only ever sit in slots that own a side, so slot N is CoopPlayerN here.
 Bool isAIAllowed(const GameInfo& game, Int slotIndex)
 {

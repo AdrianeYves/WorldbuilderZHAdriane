@@ -55,13 +55,13 @@ static const FieldParse s_mapFieldParseTable[] =
 	{ "RemoveCoopPlayer6IfEmpty",			parsePlayerFlag,	(void*)6, offsetof(Campaign, m_removeIfEmptyMask) },
 	{ "RemoveCoopPlayer7IfEmpty",			parsePlayerFlag,	(void*)7, offsetof(Campaign, m_removeIfEmptyMask) },
 	{ "RemoveCoopPlayer8IfEmpty",			parsePlayerFlag,	(void*)8, offsetof(Campaign, m_removeIfEmptyMask) },
-	{ "AllowCoopPlayer2AI",					parsePlayerFlag,	(void*)2, offsetof(Campaign, m_allowAIMask) },
-	{ "AllowCoopPlayer3AI",					parsePlayerFlag,	(void*)3, offsetof(Campaign, m_allowAIMask) },
-	{ "AllowCoopPlayer4AI",					parsePlayerFlag,	(void*)4, offsetof(Campaign, m_allowAIMask) },
-	{ "AllowCoopPlayer5AI",					parsePlayerFlag,	(void*)5, offsetof(Campaign, m_allowAIMask) },
-	{ "AllowCoopPlayer6AI",					parsePlayerFlag,	(void*)6, offsetof(Campaign, m_allowAIMask) },
-	{ "AllowCoopPlayer7AI",					parsePlayerFlag,	(void*)7, offsetof(Campaign, m_allowAIMask) },
-	{ "AllowCoopPlayer8AI",					parsePlayerFlag,	(void*)8, offsetof(Campaign, m_allowAIMask) },
+	{ "AllowCoopPlayer2AI",					parseAIType,			(void*)2, 0 },
+	{ "AllowCoopPlayer3AI",					parseAIType,			(void*)3, 0 },
+	{ "AllowCoopPlayer4AI",					parseAIType,			(void*)4, 0 },
+	{ "AllowCoopPlayer5AI",					parseAIType,			(void*)5, 0 },
+	{ "AllowCoopPlayer6AI",					parseAIType,			(void*)6, 0 },
+	{ "AllowCoopPlayer7AI",					parseAIType,			(void*)7, 0 },
+	{ "AllowCoopPlayer8AI",					parseAIType,			(void*)8, 0 },
 	{ nullptr,													nullptr,							nullptr, 0 }
 };
 
@@ -135,6 +135,25 @@ void parsePlayerFlag(INI* ini, void* /*instance*/, void* store, const void* user
 }
 
 //-------------------------------------------------------------------------------------------------
+void parseAIType(INI* ini, void* instance, void* /*store*/, const void* userData)
+{
+	const char* token = ini->getNextToken();
+	const Int playerBit = 1 << ((Int)(intptr_t)userData - 1);
+	Campaign* settings = (Campaign*)instance;
+
+	const Bool isMapAI = stricmp(token, "Map") == 0;
+	const Bool isAllowed = isMapAI || stricmp(token, "Skirmish") == 0 || stricmp(token, "true") == 0
+		|| (stricmp(token, "false") != 0 && INI::scanBool(token));
+
+	settings->m_allowAIMask &= ~playerBit;
+	settings->m_mapAIMask &= ~playerBit;
+	if (isAllowed)
+		settings->m_allowAIMask |= playerBit;
+	if (isMapAI)
+		settings->m_mapAIMask |= playerBit;
+}
+
+//-------------------------------------------------------------------------------------------------
 void parseMapDefinition(INI* ini)
 {
 	// The block is skipped if it is in any other file.
@@ -196,6 +215,7 @@ void loadOptions(const AsciiString& mapName, CoopOptions& options)
 			s_options.isTechShared = campaign->m_shareTechBonuses;
 			s_options.removeIfEmptyMask = campaign->m_removeIfEmptyMask;
 			s_options.allowAIMask = campaign->m_allowAIMask;
+			s_options.mapAIMask = campaign->m_mapAIMask;
 			if (campaign->m_scaleEnemies)
 			{
 				s_options.enemyUnitsPercent = clampPercent(campaign->m_enemyUnitsPerExtraPlayer);

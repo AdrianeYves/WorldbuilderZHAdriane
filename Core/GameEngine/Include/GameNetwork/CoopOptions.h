@@ -76,8 +76,12 @@ struct CoopOptions
 	Int removeIfEmptyMask;
 
 	/// TheSuperHackers @feature AdrianeYves 26/12/2026 Bit N-1 is set if the host can select a computer player for
-	/// CoopPlayerN. It gets the skirmish AI if the map has the waypoint Coop_Player_AI_N. See CoopAllyAI.
+	/// CoopPlayerN. Off by default.
 	Int allowAIMask;
+
+	/// Bit N-1 is set if the scripts of the map play that computer player. If it is not set, it gets the
+	/// skirmish AI, see CoopAllyAI. Only has a meaning for the players in allowAIMask.
+	Int mapAIMask;
 };
 
 #endif // ENABLE_COOP_CAMPAIGN

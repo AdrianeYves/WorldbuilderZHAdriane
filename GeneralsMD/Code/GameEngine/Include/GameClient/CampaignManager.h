@@ -124,6 +124,7 @@ public:
 	Bool m_shareTechBonuses;						///< coop campaigns: the players all get the bonuses of their tech buildings
 	Int m_removeIfEmptyMask;						///< coop campaigns: CoopOptions::removeIfEmptyMask
 	Int m_allowAIMask;									///< coop campaigns: CoopOptions::allowAIMask
+	Int m_mapAIMask;										///< coop campaigns: CoopOptions::mapAIMask
 #endif
 };
 

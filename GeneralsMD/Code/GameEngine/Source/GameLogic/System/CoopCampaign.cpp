@@ -134,10 +134,6 @@ Bool getStartWaypointNames(const GameInfo& gameInfo, Int slotIndex, AsciiString&
 	if (sideIndex < 0)
 		return FALSE;
 
-	// TheSuperHackers @feature AdrianeYves 24/12/2026 A computer player with the skirmish AI starts at Coop_Player_AI_N.
-	if (CoopAllyAI::getStartWaypointNames(sideIndex, startName, rallyName))
-		return TRUE;
-
 	AsciiString start;
 	AsciiString rally;
 	CoopMapInfo::makeStartWaypointNames(sideIndex + 1, start, rally);

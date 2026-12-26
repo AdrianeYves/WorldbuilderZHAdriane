@@ -19,14 +19,13 @@
 // CoopAllyAI.h
 // The skirmish AI for computer players of coop maps.
 //
-// A CoopPlayerN side that a computer slot plays gets the regular skirmish AI if the map has the
-// waypoint Coop_Player_AI_N. The setting AllowCoopPlayerNAI = No keeps computer players out of the
-// slot in the lobby, see CoopLobby. The player gets the
-// command center and the starting units of its faction at that waypoint, and the scripts and teams of
-// its faction from Data\Scripts\SkirmishScripts.scb. Those are copied for the player, so the file and
+// A CoopPlayerN side that a computer slot plays gets the regular skirmish AI if the setting
+// AllowCoopPlayerNAI is Skirmish. Like a human player, it gets the command center and the starting units
+// of its faction if the map has the waypoint Coop_Player_N. It also gets the scripts and teams of its
+// faction from Data\Scripts\SkirmishScripts.scb. Those are copied for the player, so the file and
 // the skirmish games stay unchanged. The scripts, teams and name of the side in the map are kept.
 //
-// Without the waypoint the side keeps the AI of the map, as before.
+// If the setting is Map, the side only has the scripts of the map.
 
 #pragma once
 
@@ -51,10 +50,6 @@ void prepare(const GameInfo& gameInfo);
 
 /// TRUE if the map side of that name gets the skirmish AI in the current game.
 Bool isAllySide(const AsciiString& sideName);
-
-/// Names of the waypoints where the given side (counted from 0) gets the command center and the starting
-/// units: Coop_Player_AI_N and Coop_Player_AI_N_Rally. Returns FALSE if the side gets no skirmish AI.
-Bool getStartWaypointNames(Int sideIndex, AsciiString& startName, AsciiString& rallyName);
 
 /// Gives the player the scripts and teams of the skirmish AI of its faction, on top of those that the map
 /// has for it. Must be called while the player is created, for a side that isAllySide().
