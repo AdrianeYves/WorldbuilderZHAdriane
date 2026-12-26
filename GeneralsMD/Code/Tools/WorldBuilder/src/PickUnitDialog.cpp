@@ -60,6 +60,11 @@ BOOL ReplaceUnitDialog::OnInitDialog()
 	if (pWnd) 
 		pWnd->SetWindowText(m_missingName.str());
 
+	// MFC shows a modal dialog once the message queue is empty. That may never happen while the 3D view
+	// draws a big map with labels, and then the main window is locked with no dialog to be seen.
+	ShowWindow(SW_SHOWNORMAL);
+	UpdateWindow();
+
 	return TRUE;
 }
 

@@ -338,6 +338,7 @@ private:
 	Bool										m_showEntireMap; ///< True if drawing entire map instead of cached fast subset.
 	Bool										m_showShadows; ///< True if drawing shadows.
 	Bool										m_firstPaint;  ///< True if we haven't painted yet.
+	UINT										m_lastPaintEnd;	///< Tick count at the end of the last paint.
 	Bool										m_showLayersList;	///< Flag whether the layers list is visible or not.
 	Bool										m_showMapBoundaries;	///< Flag whether to show all the map boundaries or not
 	Bool										m_showWaveLines;	///< Flag whether to draw wave start->end overlay lines

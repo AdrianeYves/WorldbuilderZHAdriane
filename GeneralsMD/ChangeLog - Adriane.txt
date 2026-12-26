@@ -750,3 +750,11 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
     > No - the lobby offers no computer players for that slot
     > Yes (the default) - the host can select one, it gets the skirmish AI if the map has the waypoint Coop_Player_AI_N
     > Needs a game build that knows AllowCoopPlayerNAI, it replaces UseNewAI
+
+12/26/2026 -- Missing object dialog fix
+======================================================
+== Opening Maps ==
+- Fixed the Replace Missing Unit dialog staying hidden when a map with a missing object is opened with labels on
+    > WorldBuilder was locked and only made the error sound on each click
+    > The dialog now shows right away
+- The 3D view leaves a short gap between frames while a dialog is open, so other dialogs can't get stuck like that

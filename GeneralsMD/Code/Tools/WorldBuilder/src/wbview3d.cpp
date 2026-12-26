@@ -138,6 +138,7 @@ class SkeletonSceneClass;
 #define WINDOW_HEIGHT				480
 #define GLIDE_TIME					500  /* milliseconds a camera glide takes */
 #define UPDATE_TIME					16  /* 10 frames a second */
+#define MODAL_PAINT_GAP				50  /* ms between two frames while a modal dialog is open */
 
 /// Milliseconds from a precise clock (GetTickCount only moves every ~16 ms).
 static double preciseMsec(void)
@@ -702,6 +703,7 @@ WbView3d::WbView3d() :
 	m_animateModels(false),
 	m_animatedModelCount(0),
 	m_firstPaint(true),
+	m_lastPaintEnd(0),
 	m_groundLevel(10),
 	m_curTrackingZ(10),
 	m_ww3dInited(false),
@@ -3954,6 +3956,7 @@ void WbView3d::OnPaint()
 	}
 	drawLabels(hdc);
 	::EndPaint(m_hWnd, &ps);
+	m_lastPaintEnd = ::GetTickCount();
 	if (m_firstPaint) {
 		CMainFrame::GetMainFrame()->adjustWindowSize();
 		m_firstPaint = false;
@@ -4885,6 +4888,13 @@ void WbView3d::OnTimer(UINT nIDEvent)
 		inListenTick = false;
 	}
 	updateGlide();
+
+	// A modal dialog only shows once the message queue is empty, so frames that take longer than the timer
+	// must not follow each other without a gap while the main window is locked.
+	CWnd *pFrame = AfxGetMainWnd();
+	if (pFrame && !pFrame->IsWindowEnabled() && ::GetTickCount() - m_lastPaintEnd < MODAL_PAINT_GAP) {
+		return;
+	}
 	Invalidate(false);
 }
 
