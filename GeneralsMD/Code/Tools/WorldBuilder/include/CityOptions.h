@@ -69,6 +69,7 @@ struct CitySet
 	AsciiString parkingRoad;
 	AsciiString sidewalk;
 	Real sidewalkOffset;				///< from the road's edge to the sidewalk's middle, -1: touching the road
+	Bool endCaps;								///< end caps where a street stops at a main road of another type
 	Real buildingAngle;					///< turn added to every building, radians
 	Real lightAngle;						///< turn added to every street light, radians
 	std::vector<CityItem> buildings;

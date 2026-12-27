@@ -35,7 +35,7 @@ class CWorldBuilderDoc;
 enum
 {
 	CITY_GRID,				///< straight streets that cross the whole box
-	CITY_IRREGULAR,		///< a turned grid with uneven streets, cut by the box, some blocks joined into big ones
+	CITY_IRREGULAR,		///< streets that bend 45 degrees, fork in a Y or leave each other at an angle, uneven blocks
 	CITY_LINEAR,			///< one main street along the long side, side streets coming off it
 	CITY_SUPERBLOCKS,	///< blocks shaped like game pieces (T, L, squares, bars) that fill the whole box
 	CITY_RADIAL				///< a plaza in the middle, rings of blocks around it, main streets out to the box
