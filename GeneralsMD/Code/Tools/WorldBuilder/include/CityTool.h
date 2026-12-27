@@ -38,7 +38,8 @@ enum
 	CITY_IRREGULAR,		///< streets that bend 45 degrees, fork in a Y or leave each other at an angle, uneven blocks
 	CITY_LINEAR,			///< one main street along the long side, side streets coming off it
 	CITY_SUPERBLOCKS,	///< blocks shaped like game pieces (T, L, squares, bars) that fill the whole box
-	CITY_RADIAL				///< a plaza in the middle, rings of blocks around it, main streets out to the box
+	CITY_RADIAL,			///< a plaza in the middle, rings of blocks around it, main streets out to the box
+	CITY_METROPOLIS		///< a double main road through the middle, another one across it, a grid in each quarter
 };
 
 /// Everything the panel sets for one generate.

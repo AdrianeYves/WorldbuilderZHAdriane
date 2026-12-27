@@ -286,7 +286,8 @@ struct CityPoly
 	std::vector<Int> road;
 	std::vector<Bool> curve;	///< per side: part of a ring road (empty: none)
 	Bool plaza;								///< the park in the middle of the Radial layout
-	CityPoly() : plaza(false) {}
+	Bool median;							///< the strip between the halves of a Metropolis double road
+	CityPoly() : plaza(false), median(false) {}
 	Bool curved(Int i) const { return i < (Int)curve.size() && curve[i]; }
 };
 
@@ -543,6 +544,9 @@ private:
 	Int lineClass(Int k, Int n) const;
 	void makeGridBlocks(void);
 	void makeLinearBlocks(void);
+	void alignSplits(const std::vector<Real> &fixed, std::vector<Real> &moved);
+	void makeMetropolisBlocks(void);
+	void addMedian(Bool uIsX, Real u0, Real u1, Real mid, Real half, const std::vector<Real> &low, const std::vector<Real> &high, Int startCls, Int endCls);
 	void makeIrregularBlocks(void);
 	Real junctionWidth(Int cls) const;
 	Bool addNode(CityCut *cut, const CityPt &p, Real reach, Bool square);
@@ -558,6 +562,7 @@ private:
 	void addRect(Real ax, Real ay, Real bx, Real by, Int south, Int east, Int north, Int west);
 	void makeRoads(void);
 	void doBlock(const CityPoly &b);
+	void doMedian(const CityPoly &b);
 	void doAlley(const CityPoly &b);
 	void addAlleyPiece(const CityPt &a, const CityPt &b, Bool straight, Bool capEnd);
 	void doParking(const std::vector<CityPt> &lot);
@@ -784,6 +789,24 @@ void CityGenerator::makeGridBlocks(void)
 	}
 }
 
+/// Moves the streets of one side of a main street onto those of the other side: always when they
+/// would meet it too close together, sometimes when they are near.
+void CityGenerator::alignSplits(const std::vector<Real> &fixed, std::vector<Real> &moved)
+{
+	Real tooClose = m_half[ROAD_MAIN] + m_half[ROAD_SECONDARY] + 10.0f;
+	for (size_t i = 1; i + 1 < moved.size(); i++) {
+		Real best = 1e9f, at = moved[i];
+		for (size_t j = 1; j + 1 < fixed.size(); j++) {
+			Real d = (Real)fabs(moved[i] - fixed[j]);
+			if (d < best) {
+				best = d;
+				at = fixed[j];
+			}
+		}
+		if (best < tooClose || (best < m_s.blockWidth * 0.5f && m_rnd.chance(35))) moved[i] = at;
+	}
+}
+
 /// A main street along the long side, side streets on both sides of it. Some side streets line up
 /// with one on the other side and cross the main street, the others meet it in a T. Two T
 /// junctions too close together become a crossing.
@@ -796,18 +819,7 @@ void CityGenerator::makeLinearBlocks(void)
 	std::vector<Real> sides[2];
 	makeSplits(v0, v1, m_s.blockWidth, sides[0]);
 	makeSplits(v0, v1, m_s.blockWidth, sides[1]);
-	Real tooClose = m_half[ROAD_MAIN] + m_half[ROAD_SECONDARY] + 10.0f;
-	for (size_t i = 1; i + 1 < sides[1].size(); i++) {
-		Real best = 1e9f, at = sides[1][i];
-		for (size_t j = 1; j + 1 < sides[0].size(); j++) {
-			Real d = (Real)fabs(sides[1][i] - sides[0][j]);
-			if (d < best) {
-				best = d;
-				at = sides[0][j];
-			}
-		}
-		if (best < tooClose || (best < m_s.blockWidth * 0.5f && m_rnd.chance(35))) sides[1][i] = at;
-	}
+	alignSplits(sides[0], sides[1]);
 	const Int ring = m_s.edgeRoad ? ROAD_SECONDARY : ROAD_NONE;
 	for (Int s = 0; s < 2; s++) {
 		Real ua = s == 0 ? u0 : mid, ub = s == 0 ? mid : u1;
@@ -1411,6 +1423,134 @@ void CityGenerator::makeSuperBlocks(void)
 	#undef SIDE_OF
 }
 
+/// A strip between the two halves of a double road, u along it. low and high are the streets that
+/// meet it from each side; where one lines up with one across, it goes on through the strip.
+void CityGenerator::addMedian(Bool uIsX, Real u0, Real u1, Real mid, Real half, const std::vector<Real> &low, const std::vector<Real> &high, Int startCls, Int endCls)
+{
+	std::vector<Real> cuts;
+	cuts.push_back(u0);
+	for (size_t i = 0; i < low.size(); i++) {
+		if (low[i] < u0 + 1 || low[i] > u1 - 1) continue;
+		for (size_t j = 0; j < high.size(); j++) {
+			if ((Real)fabs(low[i] - high[j]) < 0.5f) {
+				cuts.push_back(low[i]);
+				break;
+			}
+		}
+	}
+	cuts.push_back(u1);
+	std::sort(cuts.begin(), cuts.end());
+	for (size_t k = 0; k + 1 < cuts.size(); k++) {
+		if (cuts[k+1] - cuts[k] < 1.0f) continue;
+		Int from = k == 0 ? startCls : ROAD_SECONDARY;
+		Int to = k + 2 == cuts.size() ? endCls : ROAD_SECONDARY;
+		if (uIsX) addRect(cuts[k], mid - half, cuts[k+1], mid + half, ROAD_MAIN, to, ROAD_MAIN, from);
+		else addRect(mid - half, cuts[k], mid + half, cuts[k+1], from, ROAD_MAIN, to, ROAD_MAIN);
+		m_blocks.back().median = true;
+	}
+}
+
+/// Like the middle of Hong Kong in CHI02: a double main road (two main roads with a strip of trees
+/// and lights between them) along the long side, another one across it in the middle, and a grid of
+/// blocks in each quarter, some joined into big ones.
+void CityGenerator::makeMetropolisBlocks(void)
+{
+	const Bool wide = (m_x1 - m_x0) >= (m_y1 - m_y0);
+	const Real u0 = wide ? m_x0 : m_y0, u1 = wide ? m_x1 : m_y1;
+	const Real v0 = wide ? m_y0 : m_x0, v1 = wide ? m_y1 : m_x1;
+	// From the middle of the double road to the middle of each half: 19 between them, as in CHI02.
+	const Real half = m_half[ROAD_MAIN] + 9.5f;
+	const Real least = half + m_half[ROAD_MAIN] + m_half[ROAD_SECONDARY] + 60.0f;	// room for a block beside it
+	if (v1 - v0 < 2 * least) {
+		makeLinearBlocks();	// no room for a double road
+		return;
+	}
+	const Bool avenue = u1 - u0 >= 2 * max(least, half + m_s.blockWidth);
+	const Real sway = m_s.variation * 0.0015f;
+	Real vm = (Real)floor((v0 + v1) / 2 + m_rnd.real(-1.0f, 1.0f) * sway * (v1 - v0 - 2 * least) + 0.5f);
+	Real um = (Real)floor((u0 + u1) / 2 + m_rnd.real(-1.0f, 1.0f) * sway * (u1 - u0 - 2 * least) + 0.5f);
+	const Int edge = m_s.edgeRoad ? ROAD_SECONDARY : ROAD_NONE;
+
+	// Streets along the double road, on each side of it; streets to it, in each quarter.
+	std::vector<Real> rows[2], cols[2][2];
+	makeSplits(v0, vm - half, m_s.blockDepth, rows[0]);
+	makeSplits(vm + half, v1, m_s.blockDepth, rows[1]);
+	const Int parts = avenue ? 2 : 1;
+	Int p, s;
+	for (p = 0; p < parts; p++) {
+		Real from = p == 0 ? u0 : um + half;
+		Real to = (p == 0 && avenue) ? um - half : u1;
+		makeSplits(from, to, m_s.blockWidth, cols[p][0]);
+		makeSplits(from, to, m_s.blockWidth, cols[p][1]);
+		alignSplits(cols[p][0], cols[p][1]);
+	}
+
+	// Where streets meet the double road from each side, and the one across it (per side of the
+	// first, then per side of the second).
+	std::vector<Real> meet[2], cross[2][2];
+	Bool keptBig = m_s.landmarks <= 0 || m_set->landmarks.empty();
+	for (s = 0; s < 2; s++) {
+		for (p = 0; p < parts; p++) {
+			// Two streets moved onto the same one leave a column of no width.
+			std::vector<Real> us;
+			size_t c;
+			for (c = 0; c < cols[p][s].size(); c++) {
+				if (us.empty() || cols[p][s][c] - us.back() > 1.0f) us.push_back(cols[p][s][c]);
+			}
+			const std::vector<Real> &vs = rows[s];
+			const Int nu = (Int)us.size() - 1, nv = (Int)vs.size() - 1;
+			std::vector<Bool> taken(nu * nv, false);
+			for (Int i = 0; i < nu; i++) {
+				for (Int j = 0; j < nv; j++) {
+					if (taken[i * nv + j]) continue;
+					Int a = 1, b = 1;
+					if (!keptBig && i + 1 < nu && j + 1 < nv && m_rnd.chance(40)) {
+						a = b = 2;	// one for a landmark
+					} else if (m_rnd.chance(15)) {
+						Int shape = m_rnd.range(0, 2);
+						a = shape != 1 ? 2 : 1;
+						b = shape != 0 ? 2 : 1;
+					}
+					Int ii, jj;
+					Bool fits = i + a <= nu && j + b <= nv;
+					for (ii = i; ii < i + a && fits; ii++) {
+						for (jj = j; jj < j + b && fits; jj++) {
+							if (taken[ii * nv + jj]) fits = false;
+						}
+					}
+					if (!fits) a = b = 1;
+					if (a == 2 && b == 2) keptBig = true;
+					for (ii = i; ii < i + a; ii++) {
+						for (jj = j; jj < j + b; jj++) taken[ii * nv + jj] = true;
+					}
+					Int lowU = i > 0 ? ROAD_SECONDARY : (p == 0 ? edge : ROAD_MAIN);
+					Int highU = i + a < nu ? ROAD_SECONDARY : ((p == 0 && avenue) ? ROAD_MAIN : edge);
+					Int lowV = j > 0 ? ROAD_SECONDARY : (s == 0 ? edge : ROAD_MAIN);
+					Int highV = j + b < nv ? ROAD_SECONDARY : (s == 0 ? ROAD_MAIN : edge);
+					if (wide) addRect(us[i], vs[j], us[i+a], vs[j+b], lowV, highU, highV, lowU);
+					else addRect(vs[j], us[i], vs[j+b], us[i+a], lowU, highV, highU, lowV);
+					if (lowV == ROAD_MAIN || highV == ROAD_MAIN) {
+						if (i > 0) meet[s].push_back(us[i]);
+					}
+					if (avenue && (p == 0 ? i + a == nu : i == 0) && j > 0) cross[s][p].push_back(vs[j]);
+				}
+			}
+		}
+	}
+
+	if (!avenue) {
+		addMedian(wide, u0, u1, vm, half, meet[0], meet[1], edge, edge);
+		return;
+	}
+	addMedian(wide, u0, um - half, vm, half, meet[0], meet[1], edge, ROAD_MAIN);
+	addMedian(wide, um + half, u1, vm, half, meet[0], meet[1], ROAD_MAIN, edge);
+	addMedian(!wide, v0, vm - half, um, half, cross[0][0], cross[0][1], edge, ROAD_MAIN);
+	addMedian(!wide, vm + half, v1, um, half, cross[1][0], cross[1][1], ROAD_MAIN, edge);
+	// The middle of the crossing.
+	std::vector<Real> none;
+	addMedian(wide, um - half, um + half, vm, half, none, none, ROAD_MAIN, ROAD_MAIN);
+}
+
 static CityPt polarPt(Real cx, Real cy, Real r, Real a)
 {
 	return makePt(cx + r * (Real)cos(a), cy + r * (Real)sin(a));
@@ -1669,8 +1809,10 @@ void CityGenerator::makeRoads(void)
 			if (len - cutA - cutB < 10.0f) continue;
 			a.x += dx * cutA; a.y += dy * cutA;
 			b.x -= dx * cutB; b.y -= dy * cutB;
-			if (m_set->endCaps && cutA > 0) capA = FLAG_ROAD_JOIN;
-			if (m_set->endCaps && cutB > 0) capB = FLAG_ROAD_JOIN;
+			// Not on a short piece, like a street through the middle of a double road.
+			const Bool caps = m_set->endCaps && len - cutA - cutB > 2 * m_half[ROAD_SECONDARY];
+			if (caps && cutA > 0) capA = FLAG_ROAD_JOIN;
+			if (caps && cutB > 0) capB = FLAG_ROAD_JOIN;
 		}
 		addRoad(m_roadName[pieces[i].cls], a, b, !pieces[i].curve, capA, capB);
 	}
@@ -1683,6 +1825,7 @@ void CityGenerator::build(void)
 	else if (m_s.layout == CITY_IRREGULAR) makeIrregularBlocks();
 	else if (m_s.layout == CITY_SUPERBLOCKS) makeSuperBlocks();
 	else if (m_s.layout == CITY_RADIAL) makeRadialBlocks();
+	else if (m_s.layout == CITY_METROPOLIS) makeMetropolisBlocks();
 	else makeGridBlocks();
 	makeRoads();
 	for (size_t i = 0; i < m_blocks.size(); i++) {
@@ -1707,6 +1850,10 @@ void CityGenerator::sideLine(const CityPoly &b, Int side, Real offset, Real neig
 
 void CityGenerator::doBlock(const CityPoly &b)
 {
+	if (b.median) {
+		doMedian(b);
+		return;
+	}
 	const Int n = (Int)b.p.size();
 	std::vector<Real> off(n);
 	Int side;
@@ -1734,7 +1881,7 @@ void CityGenerator::doBlock(const CityPoly &b)
 	Bool walled = haveLot && !parking && !landmark && !b.plaza && !m_set->walls.empty() && m_rnd.chance(m_s.walls)
 		&& doWall(lot, b, &inner);
 
-	// Alleys only in the rectangles of the Grid, Linear and Super blocks layouts.
+	// Alleys only in the rectangles of the Grid, Linear, Super blocks and Metropolis layouts.
 	if (!parking && !landmark && !walled && !b.plaza && m_alleyHalf > 0 && m_s.layout != CITY_IRREGULAR && m_s.layout != CITY_RADIAL
 		&& n == 4 && m_rnd.chance(m_s.alleys)) doAlley(b);
 
@@ -1795,6 +1942,42 @@ void CityGenerator::doBlock(const CityPoly &b)
 		if (!insidePoly(lot, x, y, 0)) continue;
 		const std::vector<CityItem> &list = i < trash ? m_set->trash : m_set->bushes;
 		if (!list.empty()) placeProp(list, x, y, 0, true);
+	}
+}
+
+/// The strip between the halves of a double road: pairs of street lights back to back, trees
+/// between them, nothing else.
+void CityGenerator::doMedian(const CityPoly &b)
+{
+	// Blocks are rectangles here: 0 south, 1 east, 2 north, 3 west.
+	const Real w = b.p[2].x - b.p[0].x, h = b.p[2].y - b.p[0].y;
+	const Bool alongX = w > h;
+	const Real len = max(w, h), across = min(w, h);
+	if (len < across * 1.2f) return;	// the middle of the crossing
+	const Real gap = across / 2 - m_half[ROAD_MAIN];	// from the middle to the road's edge
+	const Real t0 = m_half[b.road[alongX ? 3 : 0]] + gap;
+	const Real t1 = len - m_half[b.road[alongX ? 1 : 2]] - gap;
+	if (t1 - t0 < 20.0f) return;
+	const Real dx = alongX ? 1.0f : 0.0f, dy = alongX ? 0.0f : 1.0f;
+	const CityPt a = alongX ? makePt(b.p[0].x, b.p[0].y + across / 2) : makePt(b.p[0].x + across / 2, b.p[0].y);
+	Int i;
+	if (m_s.lights > 0 && !m_set->lights.empty()) {
+		const Real spacing = 120.0f * 100.0f / m_s.lights;
+		const Int count = max(1, (Int)((t1 - t0) / spacing));
+		for (i = 0; i < count; i++) {
+			Real t = t0 + (i + 0.5f) * (t1 - t0) / count;
+			for (Int side = -1; side <= 1; side += 2) {
+				Real nx = -dy * side, ny = dx * side;	// to the half on this side
+				placeProp(m_set->lights, a.x + dx*t + nx*gap*0.6f, a.y + dy*t + ny*gap*0.6f, (Real)atan2(ny, nx) + m_set->lightAngle, false);
+			}
+		}
+	}
+	if (m_s.bushes > 0 && !m_set->bushes.empty()) {
+		const Int count = (Int)((t1 - t0) / 50.0f * m_s.bushes / 50.0f);
+		for (i = 0; i < count; i++) {
+			Real t = t0 + (i + m_rnd.real(0.3f, 0.7f)) * (t1 - t0) / count;
+			placeProp(m_set->bushes, a.x + dx*t, a.y + dy*t, 0, true);
+		}
 	}
 }
 
