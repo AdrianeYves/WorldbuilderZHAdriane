@@ -770,3 +770,17 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
     > Says what it removes and asks first, one undo brings everything back
     > Other scripts that still mention a removed player are listed and not changed
 - Also cleans up after coop players that were removed in the Player List
+
+12/27/2026 -- Irregular city layout and American Town
+======================================================
+== City Tool ==
+- The Irregular layout is new, before it was only a turned grid
+    > Streets run straight, bend 45 degrees and go on, fork in a Y, leave another street at 45 degrees (angled Y) or end in a T
+    > The angles are the ones the game has junction pieces for
+    > Angled Ys are only made between streets of the same road type
+    > With Landmarks % above 0 it tries to keep one big block free for a landmark
+== City Sets ==
+- American Town - the objects and road types of Bear Town Beatdown, BrickWall04 walls
+- Town Park landmark
+- New set option EndCaps = 1 - streets that stop at a main road of another type get an end cap
+    > A CitySets.ini that is already there is not changed, the new set has to be added to it
