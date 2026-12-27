@@ -113,6 +113,7 @@ protected:
 	afx_msg void OnSetChanged();
 	afx_msg void OnEditSets();
 	afx_msg void OnReloadSets();
+	afx_msg void OnResetSets();
 	afx_msg void OnNewSeed();
 	afx_msg void OnGenerate();
 	afx_msg void OnRegenerate();
@@ -133,7 +134,7 @@ protected:
 	void saveSettings(void);
 	void selectRoad(Int comboId, const AsciiString &name);
 	static AsciiString getSetsFile(void);
-	static void writeDefaultSets(const AsciiString &path);
+	static Bool writeDefaultSets(const AsciiString &path);
 };
 
 #endif

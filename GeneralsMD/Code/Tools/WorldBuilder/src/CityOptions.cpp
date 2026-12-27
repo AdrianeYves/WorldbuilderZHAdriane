@@ -29,6 +29,7 @@
 
 #define CITY_SECTION "CityOptionPanel"
 #define CITY_SETS_FILE "CitySets.ini"
+#define CITY_SETS_OLD_FILE "CitySets_old.ini"
 
 #ifndef INVALID_FILE_ATTRIBUTES
 #define INVALID_FILE_ATTRIBUTES ((DWORD)-1)
@@ -47,8 +48,10 @@ static const char *const SAME_ROAD = "(Same as road)";
 static const char *const NO_ROAD = "(None)";
 static const char *const LANDMARK_PREFIX = "Landmark ";
 
-// The set written the first time the tool is used: the town objects of the China coop mission 2.
-static const char *const s_defaultSets =
+// The sets of the tool. CitySets.ini starts as a copy of these, and the Reset button makes it one again.
+// One string per section: the compiler has a limit on the length of a string.
+static const char *const s_defaultSets[] =
+{
 	"; City sets of the WorldBuilder City tool. Each [section] is a set. Add your own sets, then press\r\n"
 	"; Reload in the City panel.\r\n"
 	";\r\n"
@@ -69,14 +72,16 @@ static const char *const s_defaultSets =
 	"; Landmark = name of a [Landmark ...] section, then optional weight. A landmark takes a whole block\r\n"
 	";   it fits in, each one at most once per town.\r\n"
 	"; Wall, WallCorner, WallGate = pieces of the walls around the walled blocks (Walls % in the panel),\r\n"
-	";   like Building. No WallGate: the gates are openings one wall piece wide. WallLength = length of one wall piece (empty: from the object), WallAngle =\r\n"
+	";   like Building. No WallGate: the gates are openings one wall piece wide.\r\n"
+	";   WallLength = length of one wall piece (empty: from the object), WallAngle =\r\n"
 	";   degrees added to the wall pieces (0: the object's x along the wall). WallOffset = how far the\r\n"
 	";   wall and gate pieces sit outside the corner pieces.\r\n"
 	"; Market = stalls, carts and crates of a walled block: with these, walled blocks are markets.\r\n"
 	";\r\n"
 	"; [Landmark Name] sections are not sets: they are groups of objects always placed together.\r\n"
 	";   Piece = object name, x, y, degrees   (spot and turn from the middle of the landmark)\r\n"
-	"\r\n"
+	"\r\n",
+
 	"[Generic City]\r\n"
 	"Road = FourLane\r\n"
 	"AlleyRoad = TwoLane\r\n"
@@ -115,7 +120,6 @@ static const char *const s_defaultSets =
 	"Bush = TreeBonsai01\r\n"
 	"Bush = TreeBonsai02\r\n"
 	"Bush = TreeCherryBlossom01\r\n"
-	"Bush = PlanterSquare\r\n"
 	"Light = AsianStreetLight\r\n"
 	"Car = CarAsian1, 3\r\n"
 	"Car = CarAsian2, 3\r\n"
@@ -128,11 +132,11 @@ static const char *const s_defaultSets =
 	"StreetProp = AsianPhoneBooth, 2\r\n"
 	"StreetProp = BusStop\r\n"
 	"StreetProp = AsianTrashDumpster, 2\r\n"
-	"StreetProp = PlanterRound, 2\r\n"
 	"Landmark = Soccer Stadium\r\n"
 	"Wall = ChainLinkFence06\r\n"
 	"WallLength = 27\r\n"
-	"\r\n"
+	"\r\n",
+
 	"[Middle East Town]\r\n"
 	"Road = TwoLaneOld2\r\n"
 	"AlleyRoad = Sidewalk2\r\n"
@@ -233,7 +237,8 @@ static const char *const s_defaultSets =
 	"Market = BigWoodenBarrels, 2\r\n"
 	"Market = Barrel\r\n"
 	"Market = SalvageCrate\r\n"
-	"\r\n"
+	"\r\n",
+
 	"[American Town]\r\n"
 	"Road = Cobblestone\r\n"
 	"MainRoad = TwoLaneDark\r\n"
@@ -311,7 +316,6 @@ static const char *const s_defaultSets =
 	"StreetProp = BikeRack, 3\r\n"
 	"StreetProp = PhoneBooth, 2\r\n"
 	"StreetProp = FireHydrantRed, 3\r\n"
-	"StreetProp = PlanterRound, 2\r\n"
 	"StreetProp = TrashCanA, 2\r\n"
 	"StreetProp = MailBox, 1, 90\r\n"
 	"StreetProp = VendingMachine, 1, 90\r\n"
@@ -321,7 +325,8 @@ static const char *const s_defaultSets =
 	"Landmark = Soccer Stadium\r\n"
 	"Wall = BrickWall04\r\n"
 	"WallLength = 38\r\n"
-	"\r\n"
+	"\r\n",
+
 	"[Landmark Town Park]\r\n"
 	"Piece = ParkPavilion, 0, 0, -45\r\n"
 	"Piece = ParkBench, 35, 20, 178\r\n"
@@ -333,7 +338,96 @@ static const char *const s_defaultSets =
 	"Piece = TreeSpruce, 81, -19, -158\r\n"
 	"Piece = TreePine2, 91, -4, 26\r\n"
 	"Piece = TreePine2, 23, -23, -134\r\n"
-	"\r\n"
+	"\r\n",
+
+	"[Tropical Harbor]\r\n"
+	"Road = TwoLaneDark\r\n"
+	"MainRoad = FourLaneDark\r\n"
+	"AlleyRoad = SandRoad1\r\n"
+	"ParkingRoad = ParkingLines\r\n"
+	"Sidewalk = Sidewalk2\r\n"
+	"SidewalkOffset = 5\r\n"
+	"BuildingAngle = 0\r\n"
+	"LightAngle = 90\r\n"
+	"Building = AmericanHome01, 2\r\n"
+	"Building = AmericanHome02, 2, 180\r\n"
+	"Building = AmericanShop01, 3\r\n"
+	"Building = AmericanShop02, 3, 180\r\n"
+	"Building = AmericanFastFood, 2, 180\r\n"
+	"Building = AmericanGasStation, 1, -90\r\n"
+	"Building = WaterfrontWherehouse01, 2, -90\r\n"
+	"Building = WaterfrontWherehouse02, 2, 180\r\n"
+	"Building = QuonsetHut01, 1, 180\r\n"
+	"Building = MogadishuSmallApartment, 3\r\n"
+	"Building = MogadishuHouse01, 2, 90\r\n"
+	"Building = MogadishuHouse09, 1, 90\r\n"
+	"Building = MogadishuHouse11, 1, 90\r\n"
+	"Building = MogadishuHouse12, 1, 90\r\n"
+	"Building = MogadishuHighrise01\r\n"
+	"Building = MogadishuHighrise03, 2\r\n"
+	"Building = EuroHighrise2, 2, -90\r\n"
+	"Building = CivilianHighrise02, 1, -90\r\n"
+	"Building = AsianDealership\r\n"
+	"Building = AsianElectricRetail\r\n"
+	"Building = AsiaApartment02\r\n"
+	"Building = ConvienceStore\r\n"
+	"Building = EnglishTVStatio\r\n"
+	"Trash = TrashPaper01\r\n"
+	"Trash = TrashPaper02\r\n"
+	"Trash = TrashPaper03\r\n"
+	"Trash = Barrel, 2\r\n"
+	"Trash = TirePile\r\n"
+	"Trash = Crate\r\n"
+	"Trash = CargoNet\r\n"
+	"Bush = TreePalm1short, 6\r\n"
+	"Bush = TreePalm03, 4\r\n"
+	"Bush = TreePalm2short, 3\r\n"
+	"Bush = TreePalm2, 2\r\n"
+	"Bush = TreePalm04, 2\r\n"
+	"Bush = Hedge1\r\n"
+	"Light = StreetLamp03\r\n"
+	"Car = CarSUV01, 3\r\n"
+	"Car = CarSport02, 2\r\n"
+	"Car = CarSport01, 2\r\n"
+	"Car = CarCompact, 2\r\n"
+	"Car = CarAsian1\r\n"
+	"Car = CarAsian2\r\n"
+	"Car = CarSedan01\r\n"
+	"Car = CarCamaro\r\n"
+	"Car = CarBug3\r\n"
+	"Car = CarEuroVan1\r\n"
+	"Car = CarTaxiCab01\r\n"
+	"StreetProp = ParkBench, 3, 90\r\n"
+	"StreetProp = SidewalkCafeSet, 2\r\n"
+	"StreetProp = FoodCart, 2\r\n"
+	"StreetProp = MarketVender01\r\n"
+	"StreetProp = MarketVender02\r\n"
+	"StreetProp = MarketVender03\r\n"
+	"StreetProp = TrashCanA, 2\r\n"
+	"StreetProp = TrashDumpster\r\n"
+	"StreetProp = BikeRack\r\n"
+	"Landmark = Drive-In Cinema, 2\r\n"
+	"Landmark = Soccer Stadium\r\n"
+	"Wall = StoneWall02\r\n"
+	"WallLength = 30\r\n"
+	"\r\n",
+
+	"[Landmark Drive-In Cinema]\r\n"
+	"Piece = AmericanDriveInScreen, 0, 0, 0\r\n"
+	"Piece = AmericanDriveInSpeaker, -88, -99, -176\r\n"
+	"Piece = AmericanDriveInSpeaker, -53, -99, 175\r\n"
+	"Piece = AmericanDriveInSpeaker, -18, -99, 180\r\n"
+	"Piece = AmericanDriveInSpeaker, 17, -99, -176\r\n"
+	"Piece = AmericanDriveInSpeaker, 52, -99, 175\r\n"
+	"Piece = AmericanDriveInSpeaker, 87, -99, 180\r\n"
+	"Piece = AmericanDriveInSpeaker, -87, -155, -176\r\n"
+	"Piece = AmericanDriveInSpeaker, -52, -155, 175\r\n"
+	"Piece = AmericanDriveInSpeaker, -18, -155, 180\r\n"
+	"Piece = AmericanDriveInSpeaker, 17, -155, -176\r\n"
+	"Piece = AmericanDriveInSpeaker, 52, -155, 175\r\n"
+	"Piece = AmericanDriveInSpeaker, 87, -155, 180\r\n"
+	"\r\n",
+
 	"[Landmark Soccer Stadium]\r\n"
 	"Piece = SoccerStadiumField, 0, 0, 0\r\n"
 	"Piece = SoccerStadiumGoal, -76, 2, 0\r\n"
@@ -361,7 +455,9 @@ static const char *const s_defaultSets =
 	"Piece = SoccerStadiumLight, -141, 0, 0\r\n"
 	"Piece = SoccerStadiumLight, -120, 87, -45\r\n"
 	"Piece = SoccerStadiumLight, -30, 108, -90\r\n"
-	"Piece = SoccerStadiumLight, 29, 108, -90\r\n";
+	"Piece = SoccerStadiumLight, 29, 108, -90\r\n",
+};
+#define NUM_DEFAULT_SETS (sizeof(s_defaultSets) / sizeof(s_defaultSets[0]))
 
 CityOptions::CityOptions(CWnd* pParent /*=NULL*/) :
 	m_updating(false)
@@ -377,6 +473,7 @@ BEGIN_MESSAGE_MAP(CityOptions, COptionsPanel)
 	ON_CBN_SELCHANGE(IDC_CITY_SET, OnSetChanged)
 	ON_BN_CLICKED(IDC_CITY_EDIT_SETS, OnEditSets)
 	ON_BN_CLICKED(IDC_CITY_RELOAD_SETS, OnReloadSets)
+	ON_BN_CLICKED(IDC_CITY_RESET_SETS, OnResetSets)
 	ON_BN_CLICKED(IDC_CITY_NEW_SEED, OnNewSeed)
 	ON_BN_CLICKED(IDC_CITY_GENERATE, OnGenerate)
 	ON_BN_CLICKED(IDC_CITY_REGENERATE, OnRegenerate)
@@ -421,13 +518,17 @@ AsciiString CityOptions::getSetsFile(void)
 	return path;
 }
 
-void CityOptions::writeDefaultSets(const AsciiString &path)
+/// Writes the sets of the tool to the file. False if it can't be written.
+Bool CityOptions::writeDefaultSets(const AsciiString &path)
 {
 	FILE *fp = fopen(path.str(), "wb");
-	if (fp) {
-		fwrite(s_defaultSets, 1, strlen(s_defaultSets), fp);
-		fclose(fp);
+	if (!fp) return false;
+	Bool ok = true;
+	for (Int i = 0; i < (Int)NUM_DEFAULT_SETS; i++) {
+		if (fputs(s_defaultSets[i], fp) < 0) ok = false;
 	}
+	if (fclose(fp) != 0) ok = false;
+	return ok;
 }
 
 static AsciiString trimmed(const char *start, const char *end)
@@ -507,7 +608,13 @@ void CityOptions::loadSets(void)
 {
 	AsciiString path = getSetsFile();
 	if (GetFileAttributes(path.str()) == INVALID_FILE_ATTRIBUTES) {
-		writeDefaultSets(path);
+		if (!writeDefaultSets(path)) {
+			// The folder can't be written: the tool's own sets, from a temporary copy.
+			char temp[_MAX_PATH];
+			GetTempPath(sizeof(temp), temp);
+			path.format("%s%s", temp, CITY_SETS_FILE);
+			writeDefaultSets(path);
+		}
 	}
 	m_sets.clear();
 
@@ -917,6 +1024,27 @@ void CityOptions::OnEditSets()
 
 void CityOptions::OnReloadSets()
 {
+	loadSets();
+}
+
+/// Puts the tool's own sets back in CitySets.ini. The old file is kept next to it.
+void CityOptions::OnResetSets()
+{
+	AsciiString path = getSetsFile();
+	AsciiString old;
+	old.format("%s%s", TheGlobalData->getPath_UserData().str(), CITY_SETS_OLD_FILE);
+	CString text;
+	text.Format("Reset all city sets to the ones of WorldBuilder?\n\n"
+		"Your changes to %s and the sets you added are replaced. The current file is kept as %s, "
+		"in the same folder.", CITY_SETS_FILE, CITY_SETS_OLD_FILE);
+	if (AfxMessageBox(text, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
+	if (GetFileAttributes(path.str()) != INVALID_FILE_ATTRIBUTES && !CopyFile(path.str(), old.str(), FALSE)) {
+		AfxMessageBox("The current file could not be copied, so nothing was reset.", MB_OK | MB_ICONERROR);
+		return;
+	}
+	if (!writeDefaultSets(path)) {
+		AfxMessageBox("The city sets file could not be written.", MB_OK | MB_ICONERROR);
+	}
 	loadSets();
 }
 

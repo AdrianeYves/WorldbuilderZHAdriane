@@ -260,6 +260,7 @@
 #define IDC_CITY_LANDMARKS              1533
 #define IDC_CITY_WALLS                  1534
 #define IDC_CITY_RINGS                  1535
+#define IDC_CITY_RESET_SETS             1536
 #define IDC_ROAD_CIRCLE                 1490
 #define IDC_ROAD_CIRCLE_POINTS          1491
 #define IDC_ROAD_TREEVIEW               1029
