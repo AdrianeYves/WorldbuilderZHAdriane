@@ -715,3 +715,19 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - Tropical Harbor - the town objects of MD_GLA04 with palms, TwoLaneDark and FourLaneDark roads, StoneWall02 walls
 - Drive-In Cinema landmark
 - Removed the planters from all sets
+
+12/27/2026 -- Metropolis city layout and European Town
+======================================================
+== City Tool ==
+- New Metropolis layout, after the middle of Hong Kong in CHI02
+    > A double main road along the long side of the box, two main roads with a strip between them, and a second one across it
+    > Side streets end at the near road, where two line up from both sides they cross the strip
+    > Pairs of street lights and trees on the strip, Lights and Bushes set how many
+    > A grid of blocks in each quarter, some joined into big ones
+    > A box too small for the second double road gets one, a box too small for one gets the Linear layout
+- End caps are left out on very short street pieces
+== City Sets ==
+- European Town - the town objects of MD_GLA05, Cobblestone and TwoLaneDark roads, PicketFence02 fences
+- Fountain Square and Graveyard landmarks
+- Generic City - the street lights now face the road (LightAngle = 90)
+    > A CitySets.ini that is already there is not changed, use Reset or change it by hand
