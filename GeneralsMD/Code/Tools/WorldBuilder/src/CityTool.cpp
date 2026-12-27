@@ -361,6 +361,13 @@ static Bool polyCornerInBox(const CityBox &b, const std::vector<CityPt> &p)
 	return false;
 }
 
+/// A rectangle along the map axes, its sides in order: south, east, north, west.
+static Bool isRectangle(const std::vector<CityPt> &p)
+{
+	return p.size() == 4 && (Real)fabs(p[0].y - p[1].y) < 0.1f && (Real)fabs(p[1].x - p[2].x) < 0.1f
+		&& (Real)fabs(p[2].y - p[3].y) < 0.1f && (Real)fabs(p[3].x - p[0].x) < 0.1f && p[2].x > p[0].x && p[2].y > p[0].y;
+}
+
 /// Where the lines p1 + t*d1 and p2 + s*d2 meet.
 static Bool lineMeet(const CityPt &p1, Real d1x, Real d1y, const CityPt &p2, Real d2x, Real d2y, CityPt *out)
 {
@@ -527,7 +534,7 @@ public:
 	MapObject *m_head, *m_tail;
 	Int m_numObjects, m_numBuildings, m_numRoadPieces, m_numProps, m_numLandmarks;
 	std::vector<CityPoly> m_blocks;
-	std::vector<CityNode> m_nodes;	///< Irregular: every junction and bend so far
+	std::vector<CityNode> m_nodes;	///< Irregular and Ring road: every junction and bend so far
 	std::vector<CityBox> m_obstacles;
 	std::vector<CityBox> m_buildings;
 	std::vector<CityEntry> m_made;
@@ -548,6 +555,8 @@ private:
 	void makeMetropolisBlocks(void);
 	void addMedian(Bool uIsX, Real u0, Real u1, Real mid, Real half, const std::vector<Real> &low, const std::vector<Real> &high, Int startCls, Int endCls);
 	void makeIrregularBlocks(void);
+	void cutBlocks(std::vector<CityPoly> &work, Int mains);
+	void makeRingBlocks(void);
 	Real junctionWidth(Int cls) const;
 	Bool addNode(CityCut *cut, const CityPt &p, Real reach, Bool square);
 	Bool addSideNode(CityCut *cut, const CityPoly &poly, Int side, const CityPt &dir, const CityPt &p, Real hx, Real hy);
@@ -1159,38 +1168,15 @@ Real CityGenerator::applyCut(const CityPoly &poly, const CityCut &cut, Real smal
 	return worst;
 }
 
-/// Streets like those of the Bear Town map: they run straight, bend 45 degrees and go on, fork in
-/// a Y, leave another street at 45 degrees (an angled Y) or end on it in a T. The box is cut by one
-/// street after another until the blocks have the block size. Every street goes in one of eight
-/// directions, so each junction is one the road renderer has a piece for.
-void CityGenerator::makeIrregularBlocks(void)
+/// Cuts the blocks of work by one random street after another until they have the block size, and
+/// moves them to m_blocks. The first streets are main streets, as many as mains. m_nodes has the
+/// junctions and bends that are there already.
+void CityGenerator::cutBlocks(std::vector<CityPoly> &work, Int mains)
 {
-	m_nodes.clear();
-	const Int edge = m_s.edgeRoad ? ROAD_SECONDARY : ROAD_NONE;
-	CityPoly box;
-	box.p.push_back(makePt(m_x0, m_y0));
-	box.p.push_back(makePt(m_x1, m_y0));
-	box.p.push_back(makePt(m_x1, m_y1));
-	box.p.push_back(makePt(m_x0, m_y1));
-	Int i;
-	for (i = 0; i < 4; i++) {
-		box.road.push_back(edge);
-		CityNode node;
-		node.p = box.p[i];
-		node.reach = junctionWidth(edge) * 0.5f;
-		node.tee = false;
-		m_nodes.push_back(node);
-	}
-
 	const Real target = max(m_s.blockWidth * m_s.blockDepth, 2500.0f);
-	const Real blocks = polyArea(box.p) / target;
-	// About as many main streets as the Grid layout has.
-	Int mains = m_s.mainEvery > 0 ? max(1, (Int)floor(2.0f * (Real)sqrt(blocks) / m_s.mainEvery + 0.5f)) : 0;
 	Bool keptBig = m_s.landmarks <= 0 || m_set->landmarks.empty();
 	static const Int weights[2][CUT_SHAPES] = { { 35, 25, 15, 25 }, { 15, 30, 25, 30 } };	// secondary, main
 
-	std::vector<CityPoly> work;
-	work.push_back(box);
 	while (!work.empty()) {
 		// The biggest block is cut next, so the first streets are the long ones.
 		size_t big = 0, w;
@@ -1247,6 +1233,193 @@ void CityGenerator::makeIrregularBlocks(void)
 		}
 		work.insert(work.end(), bestParts.begin(), bestParts.end());
 	}
+}
+
+/// Streets like those of the Bear Town map: they run straight, bend 45 degrees and go on, fork in
+/// a Y, leave another street at 45 degrees (an angled Y) or end on it in a T. The box is cut by one
+/// street after another until the blocks have the block size. Every street goes in one of eight
+/// directions, so each junction is one the road renderer has a piece for.
+void CityGenerator::makeIrregularBlocks(void)
+{
+	m_nodes.clear();
+	const Int edge = m_s.edgeRoad ? ROAD_SECONDARY : ROAD_NONE;
+	CityPoly box;
+	box.p.push_back(makePt(m_x0, m_y0));
+	box.p.push_back(makePt(m_x1, m_y0));
+	box.p.push_back(makePt(m_x1, m_y1));
+	box.p.push_back(makePt(m_x0, m_y1));
+	Int i;
+	for (i = 0; i < 4; i++) {
+		box.road.push_back(edge);
+		CityNode node;
+		node.p = box.p[i];
+		node.reach = junctionWidth(edge) * 0.5f;
+		node.tee = false;
+		m_nodes.push_back(node);
+	}
+
+	const Real target = max(m_s.blockWidth * m_s.blockDepth, 2500.0f);
+	const Real blocks = polyArea(box.p) / target;
+	// About as many main streets as the Grid layout has.
+	Int mains = m_s.mainEvery > 0 ? max(1, (Int)floor(2.0f * (Real)sqrt(blocks) / m_s.mainEvery + 0.5f)) : 0;
+	std::vector<CityPoly> work;
+	work.push_back(box);
+	cutBlocks(work, mains);
+}
+
+/// A main road around the center: an octagon with a grid and a park inside, main roads out from
+/// the middle of its sides, and streets from its slanted sides to the corners of the box. The
+/// strip outside is equally wide on every side, so those run at 45 degrees right into the corners.
+/// With a road around the box they bend before that and meet it at 90 degrees.
+/// The blocks outside are cut like the Irregular ones.
+void CityGenerator::makeRingBlocks(void)
+{
+	m_nodes.clear();
+	const Real cx = (m_x0 + m_x1) / 2, cy = (m_y0 + m_y1) / 2;
+	const Real hw = (m_x1 - m_x0) / 2, hh = (m_y1 - m_y0) / 2;
+	const Real width = max(junctionWidth(ROAD_MAIN), junctionWidth(ROAD_SECONDARY));
+	// Room between a bend of the ring and a street next to it.
+	const Real beside = width * 1.1f + 15.0f;
+	// How much the slanted sides cut off the corners; a street leaves the middle of each.
+	const Real slant = max(min(m_s.blockWidth, m_s.blockDepth) * 0.6f, beside * 1.5f);
+	const Real strip = max(min(hw, hh) * 0.4f, m_s.blockDepth * 0.8f);
+	const Real rx = hw - strip, ry = hh - strip;	// from the middle to the ring
+	if (rx < slant + beside || ry < slant + beside) {
+		makeGridBlocks();	// no room for a ring
+		return;
+	}
+	const Int edge = m_s.edgeRoad ? ROAD_SECONDARY : ROAD_NONE;
+
+	// The streets inside; they only meet the straight sides of the ring.
+	std::vector<Real> lines[2];
+	size_t k;
+	for (Int axis = 0; axis < 2; axis++) {
+		const Real mid = axis == 0 ? cx : cy, reach = axis == 0 ? rx : ry;
+		const Real block = axis == 0 ? m_s.blockWidth : m_s.blockDepth;
+		const Real inner = reach - slant - beside;
+		std::vector<Real> &at = lines[axis];
+		if (2 * inner < max(block * 0.6f, 2 * beside)) at.push_back(mid);
+		else makeSplits(mid - inner, mid + inner, block, at);
+		at.insert(at.begin(), mid - reach);
+		at.push_back(mid + reach);
+	}
+	const std::vector<Real> &xs = lines[0], &ys = lines[1];
+	const Int nx = (Int)xs.size() - 1, ny = (Int)ys.size() - 1;
+	const Int mx = (nx + 1) / 2, my = (ny + 1) / 2;	// the streets that go on out of the ring as main roads
+	for (Int i = 0; i < nx; i++) {
+		for (Int j = 0; j < ny; j++) {
+			addRect(xs[i], ys[j], xs[i+1], ys[j+1],
+				j == 0 ? ROAD_MAIN : ROAD_SECONDARY, i == nx - 1 ? ROAD_MAIN : ROAD_SECONDARY,
+				j == ny - 1 ? ROAD_MAIN : ROAD_SECONDARY, i == 0 ? ROAD_MAIN : ROAD_SECONDARY);
+			CityPoly &poly = m_blocks.back();
+			if ((i == 0 || i == nx - 1) && (j == 0 || j == ny - 1)) {
+				const Real a = i == 0 ? -COS45 : COS45, b = j == 0 ? -COS45 : COS45;
+				clipBlock(poly, a, b, a * cx + b * cy + (rx + ry - slant) * COS45, ROAD_MAIN);
+			}
+			if (nx >= 3 && ny >= 3 && i == min(mx, nx - 2) && j == min(my, ny - 2)) poly.plaza = true;	// a park
+		}
+	}
+
+	// The roads out, counterclockwise from the east: where they leave the ring and the box, and
+	// the bend of the ring after each.
+	const Real sx = xs[mx], sy = ys[my];
+	const Real fromAt[8][2] = {
+		{ cx + rx, sy }, { cx + rx - slant / 2, cy + ry - slant / 2 },
+		{ sx, cy + ry }, { cx - rx + slant / 2, cy + ry - slant / 2 },
+		{ cx - rx, sy }, { cx - rx + slant / 2, cy - ry + slant / 2 },
+		{ sx, cy - ry }, { cx + rx - slant / 2, cy - ry + slant / 2 } };
+	const Real toAt[8][2] = {
+		{ m_x1, sy }, { m_x1, m_y1 }, { sx, m_y1 }, { m_x0, m_y1 },
+		{ m_x0, sy }, { m_x0, m_y0 }, { sx, m_y0 }, { m_x1, m_y0 } };
+	const Real bendAt[8][2] = {
+		{ cx + rx, cy + ry - slant }, { cx + rx - slant, cy + ry },
+		{ cx - rx + slant, cy + ry }, { cx - rx, cy + ry - slant },
+		{ cx - rx, cy - ry + slant }, { cx - rx + slant, cy - ry },
+		{ cx + rx - slant, cy - ry }, { cx + rx, cy - ry + slant } };
+	CityPt from[8], to[8], bend[8];
+	Int r;
+	for (r = 0; r < 8; r++) {
+		from[r] = makePt(fromAt[r][0], fromAt[r][1]);
+		to[r] = makePt(toAt[r][0], toAt[r][1]);
+		bend[r] = makePt(bendAt[r][0], bendAt[r][1]);
+	}
+	// With an edge road: where the streets to the corners bend, and if the corner comes after their
+	// new end, counterclockwise, or before it.
+	CityPt mid[8], corner[8];
+	Bool after[8];
+	for (r = 1; r < 8 && edge != ROAD_NONE; r += 2) {
+		const Bool alongX = m_rnd.chance(50);
+		const Real part = m_rnd.real(0.4f, 0.55f);
+		corner[r] = to[r];
+		mid[r] = makePt(from[r].x + (to[r].x - from[r].x) * part, from[r].y + (to[r].y - from[r].y) * part);
+		to[r] = alongX ? makePt(corner[r].x, mid[r].y) : makePt(mid[r].x, corner[r].y);
+		after[r] = alongX == (r == 1 || r == 5);
+	}
+	std::vector<CityPoly> work;
+	CityNode node;
+	node.tee = false;
+	for (r = 0; r < 8; r++) {
+		const Int next = (r + 1) % 8;
+		const Bool bends = edge != ROAD_NONE && r % 2 == 1, nextBends = edge != ROAD_NONE && r % 2 == 0;
+		const Int cls = r % 2 == 0 ? ROAD_MAIN : ROAD_SECONDARY, nextCls = r % 2 == 0 ? ROAD_SECONDARY : ROAD_MAIN;
+		CityPoly poly;
+		poly.p.push_back(from[r]);
+		poly.road.push_back(cls);
+		if (bends) {
+			poly.p.push_back(mid[r]);
+			poly.road.push_back(cls);
+		}
+		poly.p.push_back(to[r]);
+		poly.road.push_back(edge);
+		if ((bends && after[r]) || (nextBends && !after[next])) {
+			poly.p.push_back(corner[bends ? r : next]);
+			poly.road.push_back(edge);
+		}
+		poly.p.push_back(to[next]);
+		poly.road.push_back(nextCls);
+		if (nextBends) {
+			poly.p.push_back(mid[next]);
+			poly.road.push_back(nextCls);
+		}
+		poly.p.push_back(from[next]);
+		poly.road.push_back(ROAD_MAIN);
+		poly.p.push_back(bend[r]);
+		poly.road.push_back(ROAD_MAIN);
+		work.push_back(poly);
+		node.p = from[r];
+		node.reach = width * 0.6f;
+		m_nodes.push_back(node);
+		node.p = to[r];
+		node.reach = width * 0.7f;
+		m_nodes.push_back(node);
+		node.p = bend[r];
+		node.reach = width * 0.5f;
+		m_nodes.push_back(node);
+		if (bends) {
+			node.p = mid[r];
+			m_nodes.push_back(node);
+			node.p = corner[r];
+			m_nodes.push_back(node);
+		}
+	}
+	// The other streets that end on the ring from inside: one outside can go on from there.
+	node.tee = true;
+	node.reach = width * 0.6f;
+	for (k = 1; k + 1 < xs.size(); k++) {
+		if ((Int)k == mx) continue;
+		node.p = makePt(xs[k], cy - ry);
+		m_nodes.push_back(node);
+		node.p = makePt(xs[k], cy + ry);
+		m_nodes.push_back(node);
+	}
+	for (k = 1; k + 1 < ys.size(); k++) {
+		if ((Int)k == my) continue;
+		node.p = makePt(cx - rx, ys[k]);
+		m_nodes.push_back(node);
+		node.p = makePt(cx + rx, ys[k]);
+		m_nodes.push_back(node);
+	}
+	cutBlocks(work, 0);
 }
 
 /// The pieces of the Super blocks layout, as cells (x, y), in one turn.
@@ -1826,6 +1999,7 @@ void CityGenerator::build(void)
 	else if (m_s.layout == CITY_SUPERBLOCKS) makeSuperBlocks();
 	else if (m_s.layout == CITY_RADIAL) makeRadialBlocks();
 	else if (m_s.layout == CITY_METROPOLIS) makeMetropolisBlocks();
+	else if (m_s.layout == CITY_RING) makeRingBlocks();
 	else makeGridBlocks();
 	makeRoads();
 	for (size_t i = 0; i < m_blocks.size(); i++) {
@@ -1881,9 +2055,9 @@ void CityGenerator::doBlock(const CityPoly &b)
 	Bool walled = haveLot && !parking && !landmark && !b.plaza && !m_set->walls.empty() && m_rnd.chance(m_s.walls)
 		&& doWall(lot, b, &inner);
 
-	// Alleys only in the rectangles of the Grid, Linear, Super blocks and Metropolis layouts.
+	// Alleys only in blocks that are rectangles along the map axes.
 	if (!parking && !landmark && !walled && !b.plaza && m_alleyHalf > 0 && m_s.layout != CITY_IRREGULAR && m_s.layout != CITY_RADIAL
-		&& n == 4 && m_rnd.chance(m_s.alleys)) doAlley(b);
+		&& isRectangle(b.p) && m_rnd.chance(m_s.alleys)) doAlley(b);
 
 	for (side = 0; side < n; side++) {
 		if (!b.road[side]) continue;
