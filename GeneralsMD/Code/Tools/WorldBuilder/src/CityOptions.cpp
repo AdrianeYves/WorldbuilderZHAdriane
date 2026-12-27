@@ -39,9 +39,9 @@ CityOptions *CityOptions::m_staticThis = NULL;
 std::vector<CitySet> CityOptions::m_sets;
 Int CityOptions::m_currentSet = -1;
 
-static const char *const s_layoutNames[] = { "Grid", "Linear", "Irregular", "Super blocks", "Radial", "Metropolis" };
-static const Int s_layouts[] = { CITY_GRID, CITY_LINEAR, CITY_IRREGULAR, CITY_SUPERBLOCKS, CITY_RADIAL, CITY_METROPOLIS };
-#define NUM_LAYOUTS 6
+static const char *const s_layoutNames[] = { "Grid", "Linear", "Irregular", "Super blocks", "Radial", "Metropolis", "Ring road" };
+static const Int s_layouts[] = { CITY_GRID, CITY_LINEAR, CITY_IRREGULAR, CITY_SUPERBLOCKS, CITY_RADIAL, CITY_METROPOLIS, CITY_RING };
+#define NUM_LAYOUTS 7
 static const char *const s_cornerNames[] = { "Broad curve", "Tight curve", "Angled" };
 static const char *const NO_SIDEWALK = "(None)";
 static const char *const SAME_ROAD = "(Same as road)";

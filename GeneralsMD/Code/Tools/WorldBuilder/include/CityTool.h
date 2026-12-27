@@ -39,7 +39,8 @@ enum
 	CITY_LINEAR,			///< one main street along the long side, side streets coming off it
 	CITY_SUPERBLOCKS,	///< blocks shaped like game pieces (T, L, squares, bars) that fill the whole box
 	CITY_RADIAL,			///< a plaza in the middle, rings of blocks around it, main streets out to the box
-	CITY_METROPOLIS		///< a double main road through the middle, another one across it, a grid in each quarter
+	CITY_METROPOLIS,	///< a double main road through the middle, another one across it, a grid in each quarter
+	CITY_RING					///< a main road around the center, a grid inside, roads out to the sides and corners of the box
 };
 
 /// Everything the panel sets for one generate.

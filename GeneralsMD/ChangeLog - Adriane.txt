@@ -731,3 +731,13 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - Fountain Square and Graveyard landmarks
 - Generic City - the street lights now face the road (LightAngle = 90)
     > A CitySets.ini that is already there is not changed, use Reset or change it by hand
+
+12/27/2026 -- Ring road city layout
+======================================================
+== City Tool ==
+- New Ring road layout - a main road with slanted corners around the center
+    > A grid of streets and a park inside it
+    > Main roads out to each side of the box, streets from the slanted corners to the corners of the box
+    > With Road around the box edge those streets bend and meet the edge road at 90 degrees
+    > The blocks outside are cut like the Irregular ones, with bends, Ys and angled Ys
+    > A box too small for a ring gets the Grid layout
