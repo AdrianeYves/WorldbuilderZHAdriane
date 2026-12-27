@@ -115,7 +115,7 @@ void start(const AsciiString& flagName, Bool flagValue, const AsciiString& quest
 	vote.flagName = flagName;
 	vote.flagValue = flagValue;
 	vote.question = question;
-	vote.seconds = max(0, seconds);
+	vote.seconds = std::max(0, seconds);
 	vote.options = options;
 	vote.endFrame = 0;
 	vote.isRejected = FALSE;

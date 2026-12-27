@@ -118,7 +118,7 @@ AsciiString getNextMap(const AsciiString& mapName)
 //-------------------------------------------------------------------------------------------------
 static Int clampPercent(Int percent)
 {
-	return clamp(0, percent, (Int)CoopOptions::MAX_PERCENT);
+	return std::clamp(percent, 0, (Int)CoopOptions::MAX_PERCENT);
 }
 
 //-------------------------------------------------------------------------------------------------

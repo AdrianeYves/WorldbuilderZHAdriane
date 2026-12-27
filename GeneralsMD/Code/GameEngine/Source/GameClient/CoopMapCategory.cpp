@@ -68,7 +68,7 @@ void createButton(GameWindow* officialButton, GameWindow* unofficialButton)
 	officialButton->winGetPosition(&left, &top);
 	officialButton->winGetSize(&width, &height);
 	unofficialButton->winGetPosition(&right, &unused);
-	const Int gap = max(0, (right - left - width) / 2);
+	const Int gap = std::max(0, (right - left - width) / 2);
 	unofficialButton->winGetSize(&width, &unused);
 	right += width;
 	width = (right - left - gap * (BUTTON_COUNT - 1)) / BUTTON_COUNT;

@@ -82,13 +82,13 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 
 #if ENABLE_COOP_CAMPAIGN
 	// TheSuperHackers @feature AdrianeYves 16/12/2026 Shared money of coop campaigns.
-	const UnsignedInt ownAmount = min(amountToWithdraw, m_money);
+	const UnsignedInt ownAmount = std::min(amountToWithdraw, m_money);
 	m_money -= ownAmount;
 
 	UnsignedInt missingAmount = amountToWithdraw - ownAmount;
 	for (Money* other = m_nextInPool; missingAmount > 0 && other && other != this; other = other->m_nextInPool)
 	{
-		const UnsignedInt otherAmount = min(missingAmount, other->m_money);
+		const UnsignedInt otherAmount = std::min(missingAmount, other->m_money);
 		other->m_money -= otherAmount;
 		missingAmount -= otherAmount;
 	}

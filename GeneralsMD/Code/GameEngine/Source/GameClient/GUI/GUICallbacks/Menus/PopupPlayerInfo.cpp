@@ -60,6 +60,8 @@
 
 #include "WWDownload/Registry.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 // window ids ------------------------------------------------------------------------------
@@ -388,8 +390,6 @@ void BattleHonorTooltip(GameWindow *window,
 			TheMouse->setCursorTooltip( TheGameText->fetch("TOOLTIP:BattleHonorFairPlay"), -1, nullptr, tooltipWidth );
 		else if(BitIsSet(battleHonor, BATTLE_HONOR_APOCALYPSE))
 			TheMouse->setCursorTooltip( TheGameText->fetch("TOOLTIP:BattleHonorApocalypse"), -1, nullptr, tooltipWidth );
-		else if(BitIsSet(battleHonor, BATTLE_HONOR_OFFICERSCLUB))
-			TheMouse->setCursorTooltip( TheGameText->fetch("TOOLTIP:BattleHonorOfficersClub"), -1, nullptr, tooltipWidth );
 		else if(BitIsSet(battleHonor, BATTLE_HONOR_CHALLENGE_MODE))
 			TheMouse->setCursorTooltip( TheGameText->fetch("TOOLTIP:BattleHonorCampaignChallenge"), -1, nullptr, tooltipWidth );
 		else if(BitIsSet(battleHonor, BATTLE_HONOR_ULTIMATE))
@@ -501,7 +501,7 @@ void InsertBattleHonor(GameWindow *list, const Image *image, Bool enabled, Int i
 	{
 		column = 0;
 		row = row + 1 + rowsToSkip;
-		rowsToSkip = max(rowsToSkip-1, 0);
+		rowsToSkip = std::max(0, rowsToSkip-1);
 	}
 }
 
@@ -716,12 +716,6 @@ static void populateBattleHonors(const PSPlayerStats& stats, Int battleHonors, I
 			BATTLE_HONOR_CHALLENGE, row, column);
 	}
 	*/
-
-	if (TheGameSpyInfo->didPlayerPreorder(stats.id))
-	{
-		InsertBattleHonor(list, TheMappedImageCollection->findImageByName("OfficersClub"), TRUE,
-			BATTLE_HONOR_OFFICERSCLUB, row, column);
-	}
 }
 
 Int GetFavoriteSide( const PSPlayerStats& stats )
@@ -789,7 +783,7 @@ Int CalculateRank( const PSPlayerStats& stats )
 		rankPoints += 1 * TheRankPointValues->m_completedSoloCampaigns;
 	}
 
-	rankPoints = max(0, rankPoints); // clip off negative values, since discons can push us below 0.
+	rankPoints = std::max(rankPoints, 0); // clip off negative values, since discons can push us below 0.
 
 	return rankPoints;
 
@@ -918,7 +912,7 @@ void PopulatePlayerInfoWindows( AsciiString parentWindowName )
 	win = findWindow(nullptr, parentWindowName, "StaticTextStreakValue");
 	if(win)
 	{
-		Int streak = max(stats.lossesInARow, stats.winsInARow);
+		Int streak = std::max(stats.winsInARow, stats.lossesInARow);
 		uStr.format(L"%d", streak);
 		GadgetStaticTextSetText(win, uStr);
 	}
@@ -1119,21 +1113,6 @@ void HandlePersistentStorageResponses()
 					GameSpyCloseOverlay(GSOVERLAY_PLAYERINFO);
 				}
 				break;
-			case PSResponse::PSRESPONSE_PREORDER:
-				{
-					if (resp.preorder)
-					{
-						SetUnsignedIntInRegistry("", "Preorder", 1);
-						TheGameSpyInfo->markPlayerAsPreorder( TheGameSpyInfo->getLocalProfileID() );
-
-						// force an update of our shtuff
-						PSResponse newResp;
-						newResp.responseType = PSResponse::PSRESPONSE_PLAYERSTATS;
-						newResp.player = TheGameSpyPSMessageQueue->findPlayerStatsByID(TheGameSpyInfo->getLocalProfileID());
-						TheGameSpyPSMessageQueue->addResponse(newResp);
-					}
-				}
-				break;
 			case PSResponse::PSRESPONSE_PLAYERSTATS:
 				{
 					DEBUG_LOG(("LocalProfileID %d, resp.player.id %d, resp.player.locale %d", TheGameSpyInfo->getLocalProfileID(), resp.player.id, resp.player.locale));
@@ -1182,11 +1161,8 @@ void HandlePersistentStorageResponses()
 						else
 							req.statsToPush.side = favorite;
 
-						Bool isPreorder = TheGameSpyInfo->didPlayerPreorder( TheGameSpyInfo->getLocalProfileID() );
-						req.statsToPush.preorder = isPreorder;
-
-						DEBUG_LOG(("PEERREQUEST_PUSHSTATS: stats will be %d,%d,%d,%d,%d,%d",
-							req.statsToPush.locale, req.statsToPush.wins, req.statsToPush.losses, req.statsToPush.rankPoints, req.statsToPush.side, req.statsToPush.preorder));
+						DEBUG_LOG(("PEERREQUEST_PUSHSTATS: stats will be %d,%d,%d,%d,%d",
+							req.statsToPush.locale, req.statsToPush.wins, req.statsToPush.losses, req.statsToPush.rankPoints, req.statsToPush.side));
 						TheGameSpyPeerMessageQueue->addRequest(req);
 					}
 					TheGameSpyPSMessageQueue->trackPlayerStats(resp.player);
@@ -1246,7 +1222,6 @@ void HandlePersistentStorageResponses()
 							r.locale = info->m_locale.str();
 							r.player.rankPoints = info->m_rankPoints;
 							r.player.side = info->m_side;
-							r.player.preorder = info->m_preorder;
 							TheGameSpyPeerMessageQueue->addResponse(r);
 							break;
 						}

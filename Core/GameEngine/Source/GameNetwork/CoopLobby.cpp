@@ -334,7 +334,7 @@ static void drawColorBox(GameWindow* window, WinInstanceData* data)
 		Int x, y, width, height;
 		window->winGetScreenPosition(&x, &y);
 		window->winGetSize(&width, &height);
-		const Int margin = max(3, height / 5);
+		const Int margin = std::max(3, height / 5);
 		if (width <= 2 * margin || height <= 2 * margin)
 			return;
 		TheWindowManager->winFillRect(box.color, 1.0f, x + margin, y + margin, x + width - margin, y + height - margin);

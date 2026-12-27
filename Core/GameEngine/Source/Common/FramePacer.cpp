@@ -27,6 +27,8 @@
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/NetworkInterface.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 FramePacer* TheFramePacer = nullptr;
 
@@ -70,7 +72,7 @@ void FramePacer::update()
 		}
 		else
 		{
-			m_logicFramePhase = min(1.0f, m_logicFramePhase + timeScale);
+			m_logicFramePhase = std::min(m_logicFramePhase + timeScale, 1.0f);
 		}
 	}
 }
@@ -169,6 +171,15 @@ Bool FramePacer::isGameHalted() const
 	return m_isGameHalted;
 }
 
+Bool FramePacer::isLogicFastForwarding() const
+{
+#if defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	return TheGlobalData->m_TiVOFastMode;
+#else
+	return TheGlobalData->m_TiVOFastMode && TheGameLogic->isInReplayGame();
+#endif
+}
+
 void FramePacer::setLogicTimeScaleFps( Int fps )
 {
 	m_logicTimeScaleFPS = fps;
@@ -223,7 +234,7 @@ Real FramePacer::getActualLogicTimeScaleRatio(LogicTimeQueryFlags flags) const
 Real FramePacer::getActualLogicTimeScaleOverFpsRatio(LogicTimeQueryFlags flags) const
 {
 	// Clamps ratio to min 1, because the logic frame rate is currently capped by the render frame rate.
-	return min(1.0f, (Real)getActualLogicTimeScaleFps(flags) / getUpdateFps());
+	return std::min((Real)getActualLogicTimeScaleFps(flags) / getUpdateFps(), 1.0f);
 }
 
 Real FramePacer::getLogicTimeStepSeconds(LogicTimeQueryFlags flags) const

@@ -163,7 +163,7 @@ static Real computeBaseRadius(Player& player, const Coord3D& center)
 	for (BuildListInfo* info = player.getBuildList(); info; info = info->getNext())
 	{
 		if (info->getTemplateName().isNotEmpty())
-			radius = max(radius, distance2D(*info->getLocation(), center));
+			radius = std::max(radius, distance2D(*info->getLocation(), center));
 	}
 	return radius;
 }
@@ -229,7 +229,7 @@ static Bool findEnemyBase(const Player& enemy, const Coord3D& from, Coord3D& bas
 	{
 		if (isLiveObjectOf(obj, enemy) && obj->isKindOf(KINDOF_STRUCTURE) && (!nearestIsBase || isBaseStructure(obj))
 			&& distance2D(*obj->getPosition(), nearestPos) <= ENEMY_BASE_CLUSTER_RADIUS)
-			baseRadius = max(baseRadius, distance2D(*obj->getPosition(), baseCenter));
+			baseRadius = std::max(baseRadius, distance2D(*obj->getPosition(), baseCenter));
 	}
 	return TRUE;
 }
@@ -258,8 +258,8 @@ static void clampToMap(Coord3D& pos)
 {
 	Region3D extent;
 	TheTerrainLogic->getMaximumPathfindExtent(&extent);
-	pos.x = clamp(extent.lo.x + MAP_EDGE_MARGIN, pos.x, extent.hi.x - MAP_EDGE_MARGIN);
-	pos.y = clamp(extent.lo.y + MAP_EDGE_MARGIN, pos.y, extent.hi.y - MAP_EDGE_MARGIN);
+	pos.x = std::clamp(pos.x, extent.lo.x + MAP_EDGE_MARGIN, extent.hi.x - MAP_EDGE_MARGIN);
+	pos.y = std::clamp(pos.y, extent.lo.y + MAP_EDGE_MARGIN, extent.hi.y - MAP_EDGE_MARGIN);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -428,7 +428,7 @@ static Bool isWalkable(const LocomotorSet& locomotors, Real x, Real y)
 /// TRUE if nothing blocks the straight line between the two points.
 static Bool isClearLine(const LocomotorSet& locomotors, const Coord3D& from, const Coord3D& to)
 {
-	const Int numSteps = max(1, (Int)(distance2D(from, to) / TRACE_STEP));
+	const Int numSteps = std::max(1, (Int)(distance2D(from, to) / TRACE_STEP));
 	for (Int i = 1; i < numSteps; ++i)
 	{
 		const Real t = (Real)i / numSteps;
@@ -455,8 +455,8 @@ struct Grid
 	Bool isOpenAt(Int x, Int y) const { return isInside(x, y) && isOpen[getIndex(x, y)] != 0; }
 	Int getCellAt(const Coord3D& pos) const
 	{
-		const Int x = clamp(0, (Int)((pos.x - originX) / cellSize), width - 1);
-		const Int y = clamp(0, (Int)((pos.y - originY) / cellSize), height - 1);
+		const Int x = std::clamp((Int)((pos.x - originX) / cellSize), 0, width - 1);
+		const Int y = std::clamp((Int)((pos.y - originY) / cellSize), 0, height - 1);
 		return getIndex(x, y);
 	}
 
@@ -498,7 +498,7 @@ static void computeClearance(const Grid& grid, std::vector<Int>& clearance)
 			for (Int k = 0; k < 4; ++k)
 			{
 				if (grid.isInside(x + forward[k][0], y + forward[k][1]))
-					value = min(value, clearance[grid.getIndex(x + forward[k][0], y + forward[k][1])] + 1);
+					value = std::min(value, clearance[grid.getIndex(x + forward[k][0], y + forward[k][1])] + 1);
 			}
 		}
 	}
@@ -510,7 +510,7 @@ static void computeClearance(const Grid& grid, std::vector<Int>& clearance)
 			for (Int k = 0; k < 4; ++k)
 			{
 				if (grid.isInside(x - forward[k][0], y - forward[k][1]))
-					value = min(value, clearance[grid.getIndex(x - forward[k][0], y - forward[k][1])] + 1);
+					value = std::min(value, clearance[grid.getIndex(x - forward[k][0], y - forward[k][1])] + 1);
 			}
 		}
 	}
@@ -533,7 +533,7 @@ static void markRoads(const Grid& grid, std::vector<UnsignedByte>& isRoad)
 			if (!link || link->getID() >= FIRST_WAYPOINT_ID)
 				continue;
 			const Coord3D* to = link->getLocation();
-			const Int numSteps = max(1, (Int)(distance2D(*from, *to) / (grid.cellSize * 0.5f)));
+			const Int numSteps = std::max(1, (Int)(distance2D(*from, *to) / (grid.cellSize * 0.5f)));
 			for (Int step = 0; step <= numSteps; ++step)
 			{
 				Coord3D pos;
@@ -565,11 +565,11 @@ static void buildGrid(Grid& grid, const LocomotorSet& locomotors)
 	TheTerrainLogic->getMaximumPathfindExtent(&extent);
 	const Real sizeX = extent.hi.x - extent.lo.x;
 	const Real sizeY = extent.hi.y - extent.lo.y;
-	grid.cellSize = max(MIN_GRID_CELL_SIZE, max(sizeX, sizeY) / MAX_GRID_SIZE);
+	grid.cellSize = std::max(MIN_GRID_CELL_SIZE, std::max(sizeX, sizeY) / MAX_GRID_SIZE);
 	grid.originX = extent.lo.x;
 	grid.originY = extent.lo.y;
-	grid.width = max(1, (Int)(sizeX / grid.cellSize));
-	grid.height = max(1, (Int)(sizeY / grid.cellSize));
+	grid.width = std::max(1, (Int)(sizeX / grid.cellSize));
+	grid.height = std::max(1, (Int)(sizeY / grid.cellSize));
 	const Int numCells = grid.getNumCells();
 	grid.isOpen.assign(numCells, 0);
 	grid.cost.assign(numCells, 0);
@@ -617,7 +617,7 @@ static Int findOpenCell(const Grid& grid, const Coord3D& pos, Int maxRings = OPE
 		{
 			for (Int dx = -ring; dx <= ring; ++dx)
 			{
-				if (max(abs(dx), abs(dy)) != ring || !grid.isOpenAt(cellX + dx, cellY + dy))
+				if (std::max(abs(dx), abs(dy)) != ring || !grid.isOpenAt(cellX + dx, cellY + dy))
 					continue;
 				const Int index = grid.getIndex(cellX + dx, cellY + dy);
 				const Real dist = distance2D(grid.getCenter(index), pos);
@@ -676,7 +676,7 @@ static Bool findGridPath(const Grid& grid, Int start, const Coord3D& goal, Real 
 					continue;
 				costSoFar[next] = cost;
 				cameFrom[next] = index;
-				const Real nextGoalDistance = max(0.0f, distance2D(grid.getCenter(next), goal) - goalRadius);
+				const Real nextGoalDistance = std::max(0.0f, distance2D(grid.getCenter(next), goal) - goalRadius);
 				open.push(Entry(cost + (Int)(nextGoalDistance / grid.cellSize * STEP_COST), next));
 			}
 		}
@@ -706,7 +706,7 @@ static Real getPathCostPart(const Coord3D& pos, const Coord3D& base, Real baseRa
 {
 	const Real fromBase = distance2D(pos, base) - baseRadius;
 	const Real fromEnemyBase = distance2D(pos, enemyBase) - enemyRadius;
-	return clamp(0.0f, min(fromBase, fromEnemyBase) / OUTER_PERIMETER_EXTRA, 1.0f);
+	return std::clamp(std::min(fromBase, fromEnemyBase) / OUTER_PERIMETER_EXTRA, 0.0f, 1.0f);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -721,13 +721,13 @@ static void addPathCost(const Grid& grid, const std::vector<Int>& path, Real spa
 	{
 		const Int pathX = path[i] % grid.width;
 		const Int pathY = path[i] / grid.width;
-		for (Int y = max(0, pathY - reach); y <= min(grid.height - 1, pathY + reach); ++y)
+		for (Int y = std::max(0, pathY - reach); y <= std::min(grid.height - 1, pathY + reach); ++y)
 		{
-			for (Int x = max(0, pathX - reach); x <= min(grid.width - 1, pathX + reach); ++x)
+			for (Int x = std::max(0, pathX - reach); x <= std::min(grid.width - 1, pathX + reach); ++x)
 			{
 				const Real dist = sqrtf((Real)(sqr(x - pathX) + sqr(y - pathY))) * grid.cellSize;
 				Real& cellNearest = nearest[grid.getIndex(x, y)];
-				cellNearest = min(cellNearest, dist);
+				cellNearest = std::min(cellNearest, dist);
 			}
 		}
 	}
@@ -816,7 +816,7 @@ static Real distanceToSegment(const Coord3D& pos, const Coord3D& a, const Coord3
 	const Real dx = b.x - a.x;
 	const Real dy = b.y - a.y;
 	const Real lengthSqr = dx * dx + dy * dy;
-	const Real t = lengthSqr > 0.0f ? clamp(0.0f, ((pos.x - a.x) * dx + (pos.y - a.y) * dy) / lengthSqr, 1.0f) : 0.0f;
+	const Real t = lengthSqr > 0.0f ? std::clamp(((pos.x - a.x) * dx + (pos.y - a.y) * dy) / lengthSqr, 0.0f, 1.0f) : 0.0f;
 	return sqrtf(sqr(pos.x - (a.x + dx * t)) + sqr(pos.y - (a.y + dy * t)));
 }
 
@@ -838,8 +838,8 @@ static void computeGuideCost(const Grid& grid, const Coord3D& base, const Coord3
 		const Coord3D center = grid.getCenter(index);
 		Real nearest = distanceToSegment(center, points[0], points[1]);
 		for (Int i = 2; i < NUM_GUIDE_POINTS; ++i)
-			nearest = min(nearest, distanceToSegment(center, points[i - 1], points[i]));
-		guideCost[index] = (Int)(GUIDE_COST * min(nearest / width, GUIDE_COST_LIMIT));
+			nearest = std::min(nearest, distanceToSegment(center, points[i - 1], points[i]));
+		guideCost[index] = (Int)(GUIDE_COST * std::min(nearest / width, GUIDE_COST_LIMIT));
 	}
 }
 
@@ -863,7 +863,7 @@ static void makeRoutePoints(const Grid& grid, const LocomotorSet& locomotors, co
 
 	// Greedy: each waypoint as far along as the line to it is clear and not too long.
 	std::vector<Coord3D> corners;
-	Real maxLeg = max(grid.cellSize, length / (NUM_ROUTE_POINTS - 1));
+	Real maxLeg = std::max(grid.cellSize, length / (NUM_ROUTE_POINTS - 1));
 	for (Int attempt = 0; attempt < 8; ++attempt)
 	{
 		corners.clear();
@@ -918,8 +918,8 @@ static void makeRoutePoints(const Grid& grid, const LocomotorSet& locomotors, co
 static void makeCurvePoints(Object* scout, const Coord3D& base, Real baseRadius, const Coord3D& enemyBase, Real bend,
 	Coord3D points[NUM_ROUTE_POINTS])
 {
-	const Real dist = max(distance2D(base, enemyBase), 1.0f);
-	const Real start = min(0.3f, (baseRadius + INNER_PERIMETER_EXTRA) / dist);
+	const Real dist = std::max(distance2D(base, enemyBase), 1.0f);
+	const Real start = std::min(0.3f, (baseRadius + INNER_PERIMETER_EXTRA) / dist);
 	for (Int i = 0; i < NUM_ROUTE_POINTS; ++i)
 	{
 		const Real t = start + (1.0f - start) * i / (NUM_ROUTE_POINTS - 1);
@@ -1042,7 +1042,7 @@ static void getCellsAlong(const Grid& grid, const Coord3D points[NUM_ROUTE_POINT
 	path.clear();
 	for (Int i = 1; i < NUM_ROUTE_POINTS; ++i)
 	{
-		const Int numSteps = max(1, (Int)(distance2D(points[i - 1], points[i]) / (grid.cellSize * 0.5f)));
+		const Int numSteps = std::max(1, (Int)(distance2D(points[i - 1], points[i]) / (grid.cellSize * 0.5f)));
 		for (Int step = 0; step <= numSteps; ++step)
 		{
 			const Real t = (Real)step / numSteps;
@@ -1068,8 +1068,8 @@ static void placeRoutes(RouteBlock& block, Int sideIndex, Object* scout, const C
 	const Int goalCell = findOpenCell(grid, enemyBase);
 	const Coord3D goal = goalCell >= 0 ? grid.getCenter(goalCell) : enemyBase;
 	const Real dist = distance2D(base, enemyBase);
-	const Real spacing = clamp(MIN_PATH_SPACING, dist * PATH_SPACING_PART, MAX_PATH_SPACING);
-	const Real guideWidth = max(MIN_GUIDE_WIDTH, dist * GUIDE_WIDTH_PART);
+	const Real spacing = std::clamp(dist * PATH_SPACING_PART, MIN_PATH_SPACING, MAX_PATH_SPACING);
+	const Real guideWidth = std::max(MIN_GUIDE_WIDTH, dist * GUIDE_WIDTH_PART);
 	Real bends[ROUTE_COUNT];
 	chooseBends(grid, base, enemyBase, bends);
 
@@ -1192,7 +1192,7 @@ static void updateAlly(Player& player, Int sideIndex, Field& field, UnsignedInt 
 	placeArea(field, sideIndex, AREA_ENEMY_INNER_PERIMETER, enemyBase, enemyRadius + INNER_PERIMETER_EXTRA);
 	placeArea(field, sideIndex, AREA_ENEMY_OUTER_PERIMETER, enemyBase, enemyRadius + OUTER_PERIMETER_EXTRA);
 	placeArea(field, sideIndex, AREA_COMBAT_ZONE, *block->points[ROUTE_CENTER][NUM_ROUTE_POINTS / 2]->getLocation(),
-		clamp(250.0f, dist * 0.2f, 700.0f));
+		std::clamp(dist * 0.2f, 250.0f, 700.0f));
 
 	field.hasRoutes = TRUE;
 	field.hasEnemyBase = TRUE;

@@ -96,6 +96,8 @@
 
 #include <d3dx8.h>
 
+#include <Utility/algorithm_adapter.h>
+
 
 // ----------------------------------------------------------------------------
 // Misc. Forward Declarations
@@ -620,10 +622,10 @@ static Real getHeightAroundPos(WBHeightMap *heightMap, Real x, Real y)
 
 	// find best approximation of max terrain height we can see
 	Real terrainHeightMax = terrainHeight;
-	terrainHeightMax = max(terrainHeightMax, heightMap->getHeightMapHeight(x+TERRAIN_SAMPLE_SIZE, y-TERRAIN_SAMPLE_SIZE, nullptr));
-	terrainHeightMax = max(terrainHeightMax, heightMap->getHeightMapHeight(x-TERRAIN_SAMPLE_SIZE, y-TERRAIN_SAMPLE_SIZE, nullptr));
-	terrainHeightMax = max(terrainHeightMax, heightMap->getHeightMapHeight(x+TERRAIN_SAMPLE_SIZE, y+TERRAIN_SAMPLE_SIZE, nullptr));
-	terrainHeightMax = max(terrainHeightMax, heightMap->getHeightMapHeight(x-TERRAIN_SAMPLE_SIZE, y+TERRAIN_SAMPLE_SIZE, nullptr));
+	terrainHeightMax = std::max(heightMap->getHeightMapHeight(x+TERRAIN_SAMPLE_SIZE, y-TERRAIN_SAMPLE_SIZE, nullptr), terrainHeightMax);
+	terrainHeightMax = std::max(heightMap->getHeightMapHeight(x-TERRAIN_SAMPLE_SIZE, y-TERRAIN_SAMPLE_SIZE, nullptr), terrainHeightMax);
+	terrainHeightMax = std::max(heightMap->getHeightMapHeight(x+TERRAIN_SAMPLE_SIZE, y+TERRAIN_SAMPLE_SIZE, nullptr), terrainHeightMax);
+	terrainHeightMax = std::max(heightMap->getHeightMapHeight(x-TERRAIN_SAMPLE_SIZE, y+TERRAIN_SAMPLE_SIZE, nullptr), terrainHeightMax);
 
 	return terrainHeightMax;
 }
@@ -1069,7 +1071,7 @@ void WbView3d::updateFenceListObjects(MapObject *pObject)
 			AsciiString modelName = getModelNameAndScale(pMapObj, &scale, BODY_PRISTINE);
 			// set render object, or create if we need to
 			if( renderObj == nullptr && modelName.isEmpty() == FALSE &&
-					strncmp( modelName.str(), "No ", 3 ) )
+					!modelName.startsWith("No ") )
 			{
 
 				renderObj = m_assetManager->Create_Render_Obj( modelName.str(), scale, 0);
@@ -1203,7 +1205,7 @@ void WbView3d::invalBuildListItemInView(BuildListInfo *pBuildToInval)
 				}
 				// set render object, or create if we need to
 				if( renderObj == nullptr && modelName.isEmpty() == FALSE &&
-						strncmp( modelName.str(), "No ", 3 ) )
+						!modelName.startsWith("No ") )
 				{
 
 					renderObj = m_assetManager->Create_Render_Obj( modelName.str(), scale, playerColor);
@@ -1327,7 +1329,7 @@ AsciiString WbView3d::getModelNameAndScale(MapObject *pMapObj, Real *scale, Body
 #ifdef LOAD_TEST_ASSETS
 	char buffer[ _MAX_PATH ];
 
-	if (strncmp(TEST_STRING, pMapObj->getName().str(), strlen(TEST_STRING)) == 0)
+	if (pMapObj->getName().startsWith(TEST_STRING))
 	{
 		/* Handle test art models here */
 		strlcpy(buffer, pMapObj->getName().str(), ARRAY_SIZE(buffer));
@@ -1477,7 +1479,7 @@ void WbView3d::invalObjectInView(MapObject *pMapObjIn)
 			AsciiString modelName = getModelNameAndScale(pMapObj, &scale, curDamageState);
 			// set render object, or create if we need to
 			if( renderObj == nullptr && modelName.isEmpty() == FALSE &&
-					strncmp( modelName.str(), "No ", 3 ) )
+					!modelName.startsWith("No ") )
 			{
 
 				if (!getShowModels()) {

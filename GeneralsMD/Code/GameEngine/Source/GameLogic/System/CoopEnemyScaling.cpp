@@ -48,7 +48,7 @@ static Int getNumExtraPlayers(const GameInfo& gameInfo)
 		if (CoopCampaign::getSideNameForSlot(gameInfo, i, sideName))
 			++numPlayers;
 	}
-	return max(0, numPlayers - 1);
+	return std::max(0, numPlayers - 1);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -56,7 +56,7 @@ static Int getNumExtraPlayers(const GameInfo& gameInfo)
 static Int scaleUp(Int value, Int percent)
 {
 	const Int64 scaled = ((Int64)value * (100 + percent) + 50) / 100;
-	return (Int)min(scaled, (Int64)INT_MAX);
+	return (Int)std::min(scaled, (Int64)INT_MAX);
 }
 
 //-------------------------------------------------------------------------------------------------

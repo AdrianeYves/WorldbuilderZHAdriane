@@ -336,21 +336,6 @@ void GameInfo::reset()
 		if (m_slot[i])
 			m_slot[i]->reset();
 	}
-
-	m_preorderMask = 0;
-}
-
-Bool GameInfo::isPlayerPreorder(Int index)
-{
-	if (index >= 0 && index < MAX_SLOTS)
-		return ((m_preorderMask & (1 << index)) != 0);
-	return FALSE;
-}
-
-void GameInfo::markPlayerAsPreorder(Int index)
-{
-	if (index >= 0 && index < MAX_SLOTS)
-		m_preorderMask |= 1 << index;
 }
 
 
@@ -1655,6 +1640,22 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 
 //------------------------- SkirmishGameInfo ---------------------------------------------------------------
 
+void SkirmishGameInfo::restoreOriginalSetup()
+{
+	// TheSuperHackers @fix Caball009 19/03/2026 Random color, position and faction are based on the logical seed. For improved determinism,
+	// restarted games now set the original values so that the games start with the exact same logical seed values as the first time.
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		GameSlot* slot = getSlot(i);
+		if (slot->hasSavedOriginalSetup())
+		{
+			slot->setColor(slot->getOriginalColor());
+			slot->setStartPos(slot->getOriginalStartPos());
+			slot->setPlayerTemplate(slot->getOriginalPlayerTemplate());
+		}
+	}
+}
+
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
@@ -1676,7 +1677,9 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
 	xfer->xferVersion( &version, currentVersion );
 
 
-	xfer->xferInt(&m_preorderMask);
+	// TheSuperHackers @info The preorder mask is no longer used, but remains in the save data for compatibility.
+	Int obsoletePreorderMask = 0;
+	xfer->xferInt(&obsoletePreorderMask);
 	xfer->xferInt(&m_crcInterval);
 	xfer->xferBool(&m_inGame);
 	xfer->xferBool(&m_inProgress);

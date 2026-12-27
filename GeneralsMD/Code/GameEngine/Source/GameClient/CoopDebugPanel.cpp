@@ -211,8 +211,8 @@ static void drawButton(const AsciiString& text, Int x, Int y, Int width, Action 
 static void drawBackground(Int x, Int y, Int width, Int height)
 {
 	TheDisplay->drawFillRect(x, y, width, height, PANEL_COLOR_BACKGROUND);
-	s_region.hi.x = max(s_region.hi.x, x + width);
-	s_region.hi.y = max(s_region.hi.y, y + height);
+	s_region.hi.x = std::max(s_region.hi.x, x + width);
+	s_region.hi.y = std::max(s_region.hi.y, y + height);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -311,17 +311,17 @@ static void drawTeams(Int x, Int y, Int charWidth)
 	// Leave space for the control bar.
 	const Int rowHeight = getRowHeight();
 	const Int availableHeight = (Int)TheDisplay->getHeight() * 7 / 10 - y - 2 * MARGIN;
-	const Int maxRows = clamp(1, availableHeight / rowHeight - 3, (Int)MAX_TEAM_ROWS);
-	s_scroll = clamp(0, s_scroll, max(0, (Int)rows.size() - maxRows));
-	const Int numRows = min(maxRows, (Int)rows.size() - s_scroll);
+	const Int maxRows = std::clamp(availableHeight / rowHeight - 3, 1, (Int)MAX_TEAM_ROWS);
+	s_scroll = std::clamp(s_scroll, 0, std::max(0, (Int)rows.size() - maxRows));
+	const Int numRows = std::min(maxRows, (Int)rows.size() - s_scroll);
 
 	const Int sideWidth = 22 * charWidth;
 	const Int teamWidth = 32 * charWidth;
 	const Int stateWidth = 44 * charWidth;
 	const Int numberWidth = 8 * charWidth;
-	const Int width = min(sideWidth + teamWidth + stateWidth + 3 * numberWidth + 2 * MARGIN, (Int)TheDisplay->getWidth() - 2 * x);
+	const Int width = std::min(sideWidth + teamWidth + stateWidth + 3 * numberWidth + 2 * MARGIN, (Int)TheDisplay->getWidth() - 2 * x);
 
-	drawBackground(x, y, width, (max(numRows, 1) + 3) * rowHeight + 2 * MARGIN);
+	drawBackground(x, y, width, (std::max(numRows, 1) + 3) * rowHeight + 2 * MARGIN);
 	x += MARGIN;
 	y += MARGIN;
 
@@ -529,7 +529,7 @@ static Bool toScreen(Real x, Real y, ICoord2D& pixel)
 static void drawGroundLine(Real x1, Real y1, Real x2, Real y2, Color color)
 {
 	const Real length = sqrtf(sqr(x2 - x1) + sqr(y2 - y1));
-	const Int numSegments = clamp(1, (Int)(length / SEGMENT_LENGTH) + 1, MAX_SEGMENTS);
+	const Int numSegments = std::clamp((Int)(length / SEGMENT_LENGTH) + 1, 1, MAX_SEGMENTS);
 	ICoord2D from;
 	Bool isFromOnScreen = toScreen(x1, y1, from);
 	for (Int i = 1; i <= numSegments; ++i)
@@ -682,7 +682,7 @@ void draw()
 		return;
 
 	// Below the messages in the upper left corner.
-	const Int charWidth = max(5, s_font->height / 2);
+	const Int charWidth = std::max(5, s_font->height / 2);
 	const Int x = 10;
 	Int y = (Int)TheDisplay->getHeight() * 15 / 100;
 	const Int rowHeight = getRowHeight();

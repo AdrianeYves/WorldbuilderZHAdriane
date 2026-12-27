@@ -103,14 +103,14 @@ Bool findBuildPosition(const ThingTemplate& building, BuildListInfo& info, Objec
 	for (Int ring = 0; ring <= NUM_RINGS; ++ring)
 	{
 		const Real radius = ring * RING_STEP;
-		const Int numSpots = ring == 0 ? 1 : max(6, (Int)(2 * PI * radius / max(RING_STEP, radius * RING_SPOT_PART)));
+		const Int numSpots = ring == 0 ? 1 : std::max(6, (Int)(2 * PI * radius / std::max(RING_STEP, radius * RING_SPOT_PART)));
 		for (Int spot = 0; spot < numSpots; ++spot)
 		{
 			// Each ring starts at another angle, so that the spots of the rings do not line up.
 			const Real spotAngle = 2 * PI * (spot + 0.5f * (ring & 1)) / numSpots;
 			Coord3D test;
-			test.x = clamp(extent.lo.x + MAP_EDGE_MARGIN, hint.x + radius * Cos(spotAngle), extent.hi.x - MAP_EDGE_MARGIN);
-			test.y = clamp(extent.lo.y + MAP_EDGE_MARGIN, hint.y + radius * Sin(spotAngle), extent.hi.y - MAP_EDGE_MARGIN);
+			test.x = std::clamp(hint.x + radius * Cos(spotAngle), extent.lo.x + MAP_EDGE_MARGIN, extent.hi.x - MAP_EDGE_MARGIN);
+			test.y = std::clamp(hint.y + radius * Sin(spotAngle), extent.lo.y + MAP_EDGE_MARGIN, extent.hi.y - MAP_EDGE_MARGIN);
 			test.z = TheTerrainLogic->getGroundHeight(test.x, test.y);
 			for (Int i = 0; i < numAngles; ++i)
 			{
