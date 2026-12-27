@@ -703,3 +703,15 @@ Beyond this, most features are taken/ported from tria's ai prompted edit
 - Town Park landmark
 - New set option EndCaps = 1 - streets that stop at a main road of another type get an end cap
     > A CitySets.ini that is already there is not changed, the new set has to be added to it
+
+12/27/2026 -- Built-in city sets and Reset
+======================================================
+== City Sets ==
+- The city sets are now built into WorldBuilder, CitySets.ini starts as a copy of them and can be changed
+    > If the file can't be written the built-in sets are still used
+- New Reset button next to Reload - puts the built-in sets back in CitySets.ini
+    > Asks first, the file from before is kept as CitySets_old.ini
+    > A CitySets.ini that is already there only gets new sets with Reset, or when they are added by hand
+- Tropical Harbor - the town objects of MD_GLA04 with palms, TwoLaneDark and FourLaneDark roads, StoneWall02 walls
+- Drive-In Cinema landmark
+- Removed the planters from all sets
